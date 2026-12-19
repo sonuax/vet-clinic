@@ -13,6 +13,7 @@ from app.schemas.common import (
     Str32,
     Str50,
     Str100,
+    Text,
     two_places,
 )
 
@@ -27,6 +28,17 @@ BirthDate = Annotated[date, AfterValidator(not_in_future)]
 Weight = Annotated[Decimal, Field(gt=0, max_digits=5, decimal_places=2), AfterValidator(two_places)]
 
 
+def unique_names(values: list[str]) -> list[str]:
+    """Без повторів, незалежно від регістру."""
+    seen: dict[str, str] = {}
+    for value in values:
+        seen.setdefault(value.casefold(), value)
+    return list(seen.values())
+
+
+Allergies = Annotated[list[Str100], Field(max_length=30), AfterValidator(unique_names)]
+
+
 class PetCreate(InputModel):
     owner_id: Id | None = None
     name: Str100
@@ -36,10 +48,15 @@ class PetCreate(InputModel):
     microchip: Str32 | None = None
     birth_date: BirthDate | None = None
     weight_kg: Weight | None = None
+    allergies: Allergies = Field(default_factory=list)
+    chronic_conditions: Text | None = None
+    notes: Text | None = None
 
 
 class PetUpdate(PatchModel):
-    nullable: ClassVar[frozenset[str]] = frozenset({"breed", "microchip", "birth_date", "weight_kg"})
+    nullable: ClassVar[frozenset[str]] = frozenset(
+        {"breed", "microchip", "birth_date", "weight_kg", "chronic_conditions", "notes"}
+    )
 
     name: Str100 | None = None
     species: Str50 | None = None
@@ -48,6 +65,15 @@ class PetUpdate(PatchModel):
     microchip: Str32 | None = None
     birth_date: BirthDate | None = None
     weight_kg: Weight | None = None
+    allergies: Allergies | None = None
+    chronic_conditions: Text | None = None
+    notes: Text | None = None
+
+
+class OwnerContact(ORMModel):
+    full_name: str
+    email: str
+    phone: str | None
 
 
 class PetRead(ORMModel):
@@ -61,3 +87,7 @@ class PetRead(ORMModel):
     birth_date: date | None
     weight_kg: Decimal | None
     photo_url: str | None
+    allergies: list[str]
+    chronic_conditions: str | None
+    notes: str | None
+    owner: OwnerContact

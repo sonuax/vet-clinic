@@ -1,0 +1,36 @@
+import type { Procedure } from '../../api/clinic'
+import clockNow from '../../assets/clock-now.svg'
+import clock from '../../assets/clock.svg'
+import { timeLabel } from '../../pages/owner/schedule'
+
+interface Props {
+  dose: Procedure
+  isNext?: boolean
+  petName?: string
+  saving: boolean
+  /** без onDone кнопки немає (майбутні дні) */
+  onDone?: (id: number) => void
+}
+
+export function DoseRow({ dose, isNext, petName, saving, onDone }: Props) {
+  const time = new Date(dose.scheduled_at)
+  const state = isNext ? 'next' : dose.status !== 'PLANNED' || time < new Date() ? 'past' : ''
+  return (
+    <li className={`dose ${state}`}>
+      <span className="dose-mark">{dose.status === 'DONE' ? '✓' : <img src={isNext ? clockNow : clock} alt="" />}</span>
+      <span className="dose-time">{timeLabel(time)}</span>
+      <span className="dose-name">
+        {dose.name} {dose.dosage}
+        {petName && <span className="small muted"> · {petName}</span>}
+        {dose.dose_formula && <span className="dose-note small muted">{dose.dose_formula}</span>}
+        {dose.rescheduled && <span className="dose-note small muted">перенесено з нічних годин</span>}
+      </span>
+      {onDone && dose.status === 'PLANNED' && (
+        <button className="dose-done" disabled={saving} onClick={() => onDone(dose.id)}>
+          Виконано
+        </button>
+      )}
+      {dose.status === 'SKIPPED' && <span className="small muted">пропущено</span>}
+    </li>
+  )
+}

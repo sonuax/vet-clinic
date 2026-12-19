@@ -11,20 +11,27 @@ from app.models import Pet, Service, Sex, UserRole
 from app.services import users
 
 DEMO_USERS = [
-    ("admin@example.com", "Admin123!", "Адміністратор Демо", UserRole.ADMIN),
-    ("vet@example.com", "Vet12345!", "Ветеринар Демо", UserRole.VET),
-    ("owner@example.com", "Owner123!", "Власник Демо", UserRole.OWNER),
+    ("admin@example.com", "Admin123!", "Ірина Бондар", UserRole.ADMIN),
+    ("vet@example.com", "Vet12345!", "Андрій Мельник", UserRole.VET),
+    ("owner@example.com", "Owner123!", "Олена Коваль", UserRole.OWNER),
 ]
 
 
-# назва, ціна (грн), тривалість (хв)
+OLD_DEMO_NAMES = ["Адміністратор Демо", "Ветеринар Демо", "Власник Демо"]
+
+# назва, ціна (грн), тривалість (хв), чи обов'язковий опис скарги
 DEMO_SERVICES = [
-    ("Первинний огляд", "450.00", 30),
-    ("Повторний огляд", "300.00", 20),
-    ("Вакцинація", "600.00", 20),
-    ("УЗД", "700.00", 30),
-    ("Чищення зубів", "1500.00", 60),
+    ("Профілактичний огляд", "450.00", 30, False),
+    ("Прийом при захворюванні", "650.00", 40, True),
+    ("Вакцинація", "600.00", 20, False),
+    ("Аналізи", "350.00", 15, False),
+    ("УЗД", "900.00", 40, False),
+    ("Чистка зубів", "1800.00", 60, False),
+    ("Обробка від паразитів", "400.00", 20, False),
 ]
+
+# демо-послуги з попередніх версій: не видаляємо (на них є прийоми), а деактивуємо
+RETIRED_SERVICES = ["Первинний огляд", "Повторний огляд", "Чищення зубів", "Термінова допомога"]
 
 DEMO_OWNER_EMAIL = "owner@example.com"
 
@@ -61,17 +68,28 @@ DEMO_PETS = [
 def seed_users(db: Session) -> int:
     created = 0
     for email, password, full_name, role in DEMO_USERS:
-        if users.get_by_email(db, email) is None:
+        user = users.get_by_email(db, email)
+        # імена з попередніх версій seed; змінені вручну не чіпаємо
+        if user and user.full_name in OLD_DEMO_NAMES:
+            user.full_name = full_name
+        if user is None:
             users.create_user(db, email=email, password=password, full_name=full_name, role=role)
             created += 1
     return created
 
 
 def seed_services(db: Session) -> int:
-    existing = set(db.scalars(select(Service.name)))
+    existing = {service.name: service for service in db.scalars(select(Service))}
+    for name in RETIRED_SERVICES:
+        if name in existing:
+            existing[name].is_active = False
+    # УЗД мала інші демо-значення; змінені адміністратором не чіпаємо
+    scan = existing.get("УЗД")
+    if scan and (scan.price, scan.duration_minutes) == (Decimal("700.00"), 30):
+        scan.price, scan.duration_minutes = Decimal("900.00"), 40
     new = [
-        Service(name=name, price=Decimal(price), duration_minutes=minutes)
-        for name, price, minutes in DEMO_SERVICES
+        Service(name=name, price=Decimal(price), duration_minutes=minutes, requires_reason=required)
+        for name, price, minutes, required in DEMO_SERVICES
         if name not in existing
     ]
     db.add_all(new)

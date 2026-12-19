@@ -1,0 +1,318 @@
+import { useEffect, useState } from 'react'
+import { Link, useParams } from 'react-router-dom'
+import * as api from '../../api/clinic'
+import pillIcon from '../../assets/course-pill.svg'
+import stethoscope from '../../assets/course-steth.svg'
+import crumb from '../../assets/crumb.svg'
+import doseAlert from '../../assets/dose-alert.svg'
+import doseCheck from '../../assets/dose-check.svg'
+import doseNext from '../../assets/dose-next.svg'
+import legendNext from '../../assets/legend-next.svg'
+import alert from '../../assets/health-alert.svg'
+import plus from '../../assets/plus.svg'
+import rowChevron from '../../assets/row-chevron.svg'
+import { Vaccinations } from '../../components/Vaccinations'
+import '../../styles/owner.css'
+import '../../styles/pages.css'
+import { PetPhoto } from './PetPhoto'
+import {
+  addDays, age, courseProgress, dayKey, dayLabel, fromKey, fullDate, longDate, monday, number, shortDate, timeLabel, weekdayLabel,
+} from './schedule'
+import { useMarkDone } from './useMarkDone'
+
+interface Data {
+  pet: api.Pet
+  plans: api.TreatmentPlan[]
+  vets: api.Vet[]
+  services: api.Service[]
+  appointments: api.Appointment[]
+  records: api.MedicalRecord[]
+}
+
+const SEX = { MALE: 'самець', FEMALE: 'самка', UNKNOWN: 'невідома' }
+
+export default function PetPage() {
+  const petId = Number(useParams().petId)
+  const [data, setData] = useState<Data | null>(null)
+  const [error, setError] = useState('')
+  const { procedures, setProcedures, saving, markError, complete } = useMarkDone([])
+
+  useEffect(() => {
+    let cancelled = false
+    async function load() {
+      const [pets, plans, vets, services, appointments, records] = await Promise.all([
+        api.fetchPets(),
+        api.fetchPlans(),
+        api.fetchVets(),
+        api.fetchServices(),
+        api.fetchAppointments(),
+        api.fetchRecords(),
+      ])
+      const pet = pets.find((item) => item.id === petId)
+      if (!pet) throw new Error('Тварину не знайдено')
+      const doses = await api.fetchPetProcedures(pet.id)
+      if (cancelled) return
+      const own = <T extends { pet_id: number }>(items: T[]) => items.filter((item) => item.pet_id === pet.id)
+      setProcedures(doses)
+      setData({ pet, plans: own(plans), vets, services, appointments: own(appointments), records: own(records) })
+    }
+    load().catch((err) => !cancelled && setError(err.message))
+    return () => {
+      cancelled = true
+    }
+  }, [petId, setProcedures])
+
+  if (error) return <p className="error" role="alert">{error}</p>
+  if (!data || data.pet.id !== petId) return <p className="muted">Завантаження…</p>
+
+  const { pet, plans, vets } = data
+  const active = plans.filter((plan) => plan.status === 'ACTIVE' && plan.prescriptions.some((item) => item.kind !== 'VACCINATION'))
+  const finished = plans.filter((plan) => plan.status !== 'ACTIVE')
+  const vetName = (id: number) => vets.find((vet) => vet.id === id)?.full_name ?? 'Лікар'
+  const facts = [
+    ['Вид', [pet.species, pet.breed].filter(Boolean).join(' · ')],
+    ['Вік', pet.birth_date ? age(pet.birth_date) : '—'],
+    ['Стать', SEX[pet.sex]],
+    ['Вага', pet.weight_kg ? `${number(pet.weight_kg)} кг` : '—'],
+    ['Чип', pet.microchip ? (pet.microchip.length > 7 ? `…${pet.microchip.slice(-7)}` : pet.microchip) : '—'],
+  ]
+
+  return (
+    <div className="page">
+      <header className="pet-profile">
+        <PetPhoto pet={pet} size={150} radius={26} />
+        <div className="pet-profile-main">
+          <nav className="crumbs small">
+            <Link className="muted" to="/owner/pets">Мої тварини</Link>
+            <img src={crumb} alt="" />
+            <strong>{pet.name}</strong>
+          </nav>
+          <div className="name-line">
+            <h1 className="display">{pet.name}</h1>
+            {pet.allergies.length > 0 && (
+              <span className="allergy-pill">
+                <img src={alert} alt="" />
+                Алергія: {pet.allergies.join(', ')}
+              </span>
+            )}
+          </div>
+          <dl>
+            {facts.map(([label, value]) => (
+              <div key={label}>
+                <dt className="small muted">{label}</dt>
+                <dd>{value}</dd>
+              </div>
+            ))}
+          </dl>
+          {pet.chronic_conditions && <p className="small"><strong>Хронічні захворювання:</strong> {pet.chronic_conditions}</p>}
+          {pet.notes && <p className="small"><strong>Особливості:</strong> {pet.notes}</p>}
+        </div>
+        <div className="pet-profile-actions">
+          <Link className="btn btn-accent" to={`/owner/appointments/new?pet=${pet.id}`}>
+            <img src={plus} alt="" />
+            Записатися
+          </Link>
+          <Link className="btn btn-secondary" to={`/owner/pets?edit=${pet.id}`}>
+            Редагувати
+          </Link>
+        </div>
+      </header>
+
+      <div className="split pet-details">
+        <div className="column">
+          {markError && <p className="small error" role="alert">{markError}</p>}
+          {active.length === 0 && (
+            <section>
+              <h2 className="block-title">Курс лікування</h2>
+              <p className="muted">Активного курсу немає.</p>
+            </section>
+          )}
+          {active.map((plan) => (
+            <Course
+              key={plan.id}
+              plan={plan}
+              vet={vetName(plan.vet_id)}
+              doses={procedures.filter((dose) => dose.plan_id === plan.id)}
+              saving={saving}
+              onDone={complete}
+            />
+          ))}
+          {active.length > 0 && (
+            <p className="legend small muted">
+              <span><img src={doseCheck} alt="" /> виконано</span>
+              <span><img src={doseAlert} alt="" /> пропущено</span>
+              <span><img src={legendNext} alt="" /> наступна</span>
+            </p>
+          )}
+          <section>
+            <h2 className="block-title">Завершені курси</h2>
+            {finished.length === 0 && <p className="muted">Ще немає.</p>}
+            <ul className="lined">
+              {finished.map((plan) => (
+                <li key={plan.id}>
+                  <strong>{plan.title}</strong>
+                  <p className="small muted">
+                    {vetName(plan.vet_id)} · з {longDate(fromKey(plan.start_date))} · {plan.status === 'COMPLETED' ? 'завершено' : 'скасовано'}
+                  </p>
+                </li>
+              ))}
+            </ul>
+          </section>
+        </div>
+
+        <aside className="column">
+          <Vaccinations plans={plans} procedures={procedures} />
+          <Visits data={data} />
+        </aside>
+      </div>
+    </div>
+  )
+}
+
+interface CourseProps {
+  plan: api.TreatmentPlan
+  vet: string
+  doses: api.Procedure[]
+  saving: number[]
+  onDone: (id: number) => void
+}
+
+/** На вузькому екрані тиждень прокручується: одразу показуємо сьогоднішній день. */
+function showToday(column: HTMLDivElement | null) {
+  const box = column?.parentElement?.parentElement
+  if (column && box) box.scrollLeft += column.getBoundingClientRect().right - box.getBoundingClientRect().right
+}
+
+function Course({ plan, vet, doses, saving, onDone }: CourseProps) {
+  const now = new Date()
+  const today = dayKey(now)
+  const [start, setStart] = useState(monday(today))
+  const days = Array.from({ length: 7 }, (_, index) => addDays(start, index))
+  const progress = courseProgress(plan.prescriptions.filter((item) => item.kind !== 'VACCINATION'))
+  const done = doses.filter((dose) => dose.status === 'DONE').length
+  const next = doses.find((dose) => dose.status === 'PLANNED' && new Date(dose.scheduled_at) >= now)
+  const share = doses.length ? (done / doses.length) * 100 : 0
+
+  return (
+    <section className="course">
+      <div className="block-head">
+        <h2 className="block-title">Курс лікування</h2>
+        <span className="small muted">
+          {plan.title} · {vet}
+          {progress && ` · ${longDate(fromKey(progress.start))} — ${longDate(fromKey(progress.end))}`}
+        </span>
+      </div>
+      <div className="progress">
+        <span className="bar">
+          <span style={{ width: `${share}%` }} />
+        </span>
+        <strong className="small">
+          {progress?.current && `день ${progress.day} з ${progress.total} · `}виконано {done} з {doses.length}
+        </strong>
+      </div>
+      <ul className="course-items">
+        {plan.prescriptions.map((item) => {
+          const formula = doses.find((dose) => dose.prescription_id === item.id && dose.dose_formula)?.dose_formula
+          return (
+            <li key={item.id} className="small">
+              <img src={item.kind === 'PROCEDURE' ? stethoscope : pillIcon} alt="" />
+              <span>
+                <strong>
+                  {item.name} {item.dosage}
+                </strong>
+                <span className="muted">
+                  {[item.interval_hours ? `кожні ${item.interval_hours} год` : 'одноразово', formula].filter(Boolean).join(' · ')}
+                </span>
+              </span>
+            </li>
+          )
+        })}
+      </ul>
+      <div className="block-head">
+        <span className="small muted">
+          {longDate(fromKey(days[0]))} — {longDate(fromKey(days[6]))}
+        </span>
+        <button className="round" aria-label="Попередній тиждень" onClick={() => setStart(addDays(start, -7))}>‹</button>
+        <button className="round" aria-label="Наступний тиждень" onClick={() => setStart(addDays(start, 7))}>›</button>
+      </div>
+      <div className="week-scroll">
+        <div className="week">
+          {days.map((day) => (
+            <div key={day} ref={day === today ? showToday : undefined} className={day === today ? 'week-column today' : 'week-column'}>
+              <div className="week-head">
+                <span className="small">{day === today ? 'сьогодні' : weekdayLabel(fromKey(day))}</span>
+                <b>{dayLabel(fromKey(day))}</b>
+              </div>
+              {doses
+                .filter((dose) => dayKey(new Date(dose.scheduled_at)) === day)
+                .map((dose) => {
+                  const icon = dose.status === 'DONE' ? doseCheck : dose.status === 'SKIPPED' ? doseAlert : dose === next ? doseNext : null
+                  return (
+                    <div key={dose.id} className={`cell ${dose === next ? 'next' : ''} ${dose.status === 'SKIPPED' ? 'skipped' : ''}`}>
+                      <div>
+                        <strong>{timeLabel(new Date(dose.scheduled_at))}</strong>
+                        {icon && <img src={icon} alt={dose.status === 'DONE' ? 'виконано' : dose.status === 'SKIPPED' ? 'пропущено' : 'наступна'} />}
+                      </div>
+                      <span className="cell-name">{dose.name}</span>
+                      {dose.dose_mg && <span>{number(dose.dose_mg)} мг</span>}
+                      {/* наперед не відмічаємо, щоб не сплутати день */}
+                      {dose.status === 'PLANNED' && day <= today && (
+                        <button className="dose-done" disabled={saving.includes(dose.id)} onClick={() => onDone(dose.id)}>
+                          Виконано
+                        </button>
+                      )}
+                    </div>
+                  )
+                })}
+            </div>
+          ))}
+        </div>
+      </div>
+    </section>
+  )
+}
+
+function Visits({ data }: { data: Data }) {
+  const [open, setOpen] = useState('')
+  const now = new Date()
+  const linked = new Set<number>()
+  const visits = data.appointments
+    .filter((item) => item.status !== 'CANCELLED' && (item.status !== 'SCHEDULED' || new Date(item.starts_at) <= now))
+    .map((item) => {
+      const record = data.records.find((entry) => entry.appointment_id === item.id)
+      if (record) linked.add(record.id)
+      const title = data.services.find((service) => service.id === item.service_id)?.name ?? 'Прийом'
+      return { key: `a${item.id}`, date: new Date(item.starts_at), title, record }
+    })
+  // висновки без запису на прийом теж є візитами
+  const walkIns = data.records
+    .filter((record) => !linked.has(record.id))
+    .map((record) => ({ key: `r${record.id}`, date: new Date(record.created_at), title: 'Огляд', record }))
+  const rows = [...visits, ...walkIns].sort((a, b) => b.date.getTime() - a.date.getTime())
+
+  return (
+    <section className="visits">
+      <h2 className="block-title">Історія візитів</h2>
+      {rows.length === 0 && <p className="muted">Візитів ще не було.</p>}
+      <ul>
+        {rows.map((row) => (
+          <li key={row.key}>
+            <button aria-expanded={open === row.key} onClick={() => setOpen(open === row.key ? '' : row.key)}>
+              <span className="small muted">{shortDate(row.date)}</span>
+              <span className="small">
+                <strong>{row.title}</strong>
+                <span className="muted">{row.record?.diagnosis ?? 'висновку немає'}</span>
+              </span>
+              <img src={rowChevron} alt="" />
+            </button>
+            {open === row.key && (
+              <p className="small">
+                {fullDate(row.date)} · {row.record ? row.record.notes || row.record.diagnosis : 'Лікар ще не додав висновок.'}
+              </p>
+            )}
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}

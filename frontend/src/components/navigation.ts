@@ -14,27 +14,28 @@ export interface Tab {
   /** шлях відносно кабінету ролі; порожній — головна */
   path: string
   label: string
+  /** підпис у нижній панелі телефона, якщо повний задовгий */
+  short?: string
   icon: string
 }
 
 export const TABS: Record<Role, Tab[]> = {
   OWNER: [
     { path: '', label: 'Головна', icon: home },
-    { path: 'pets', label: 'Мої тварини', icon: paw },
+    { path: 'pets', label: 'Мої тварини', short: 'Тварини', icon: paw },
     { path: 'appointments', label: 'Записи', icon: calendar },
-    { path: 'treatment', label: 'Лікування', icon: pill },
     { path: 'reminders', label: 'Нагадування', icon: bell },
   ],
   VET: [
     { path: '', label: 'Розклад', icon: calendar },
     { path: 'patients', label: 'Пацієнти', icon: paw },
-    { path: 'records', label: 'Медкартки', icon: clipboard },
-    { path: 'plans', label: 'Плани лікування', icon: pill },
+    { path: 'records', label: 'Медкартки', short: 'Картки', icon: clipboard },
+    { path: 'plans', label: 'Плани лікування', short: 'Плани', icon: pill },
     { path: 'reminders', label: 'Нагадування', icon: bell },
   ],
   ADMIN: [
     { path: '', label: 'Дашборд', icon: chart },
-    { path: 'users', label: 'Користувачі', icon: users },
+    { path: 'users', label: 'Користувачі', short: 'Люди', icon: users },
     { path: 'services', label: 'Послуги', icon: tag },
     { path: 'appointments', label: 'Прийоми', icon: calendar },
     { path: 'reports', label: 'Звіти', icon: clipboard },

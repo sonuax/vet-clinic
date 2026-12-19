@@ -1,6 +1,6 @@
 from decimal import Decimal
 
-from sqlalchemy import CheckConstraint, Numeric, String, true
+from sqlalchemy import CheckConstraint, Numeric, String, false, true
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.base import Base
@@ -18,3 +18,5 @@ class Service(Base):
     price: Mapped[Decimal] = mapped_column(Numeric(10, 2))
     duration_minutes: Mapped[int]
     is_active: Mapped[bool] = mapped_column(server_default=true())
+    # запис на таку послугу вимагає опису скарги (Appointment.reason)
+    requires_reason: Mapped[bool] = mapped_column(server_default=false())

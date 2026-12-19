@@ -1,7 +1,8 @@
 from datetime import date, datetime
 from decimal import Decimal
 
-from sqlalchemy import ForeignKey, Numeric, String, func
+from sqlalchemy import ForeignKey, Numeric, String, Text, func
+from sqlalchemy.dialects.postgresql import ARRAY
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base, TZDateTime, str_enum
@@ -21,6 +22,9 @@ class Pet(Base):
     birth_date: Mapped[date | None]
     weight_kg: Mapped[Decimal | None] = mapped_column(Numeric(5, 2))
     photo: Mapped[str | None] = mapped_column(String(64))  # ім'я файлу в MEDIA_DIR/pets
+    allergies: Mapped[list[str]] = mapped_column(ARRAY(String(100)), default=list, server_default="{}")
+    chronic_conditions: Mapped[str | None] = mapped_column(Text)
+    notes: Mapped[str | None] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(TZDateTime, server_default=func.now())
 
     owner: Mapped["User"] = relationship(back_populates="pets")

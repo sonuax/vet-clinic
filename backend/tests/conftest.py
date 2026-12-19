@@ -133,7 +133,7 @@ def world(db):
     pet = db.scalar(select(Pet).where(Pet.owner_id == people["owner"].id).order_by(Pet.id))
     other_pet = Pet(owner_id=people["other_owner"].id, name="Чужий", species="Кіт")
     db.add(other_pet)
-    service = db.scalar(select(Service).where(Service.name == "Первинний огляд"))
+    service = db.scalar(select(Service).where(Service.name == "Профілактичний огляд"))
     db.commit()
 
     return SimpleNamespace(

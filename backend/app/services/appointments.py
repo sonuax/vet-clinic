@@ -9,6 +9,7 @@ from app.models import (
     Appointment,
     AppointmentStatus,
     MedicalRecord,
+    Service,
     User,
     UserRole,
 )
@@ -58,6 +59,11 @@ def _check_times(starts_at: datetime, ends_at: datetime) -> None:
         raise InvalidDataError("Час завершення має бути пізніше за початок")
 
 
+def _check_reason(service: Service | None, reason: str | None) -> None:
+    if service is not None and service.requires_reason and not reason:
+        raise InvalidDataError(f"Для послуги «{service.name}» опишіть, що турбує")
+
+
 def create_appointment(db: Session, actor: User, data: AppointmentCreate) -> Appointment:
     pets.get_pet(db, actor, data.pet_id)
     # власник не задає тривалість сам, інакше міг би «втиснутися» у зайнятий час
@@ -70,6 +76,7 @@ def create_appointment(db: Session, actor: User, data: AppointmentCreate) -> App
             raise InvalidDataError("Вкажіть ends_at або service_id")
         ends_at = data.starts_at + timedelta(minutes=service.duration_minutes)
     _check_times(data.starts_at, ends_at)
+    _check_reason(service, data.reason)
     scheduling.check_not_past(data.starts_at)
     scheduling.check_working_time(data.starts_at, ends_at)
     scheduling.lock_pet(db, data.pet_id)
@@ -97,6 +104,11 @@ def update_appointment(
     service = None
     if data.service_id is not None and data.service_id != appointment.service_id:
         service = scheduling.get_active_service(db, data.service_id)
+
+    # старі записи без опису можна закривати й переносити: перевіряємо лише зміну послуги чи опису
+    if data.status != AppointmentStatus.CANCELLED and (service or "reason" in data.model_fields_set):
+        final = service or (db.get(Service, appointment.service_id) if appointment.service_id else None)
+        _check_reason(final, data.reason if "reason" in data.model_fields_set else appointment.reason)
 
     starts_at = data.starts_at or appointment.starts_at
     # нова послуга задає нову тривалість; перенесення лише початку її зберігає

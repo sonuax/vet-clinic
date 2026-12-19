@@ -6,7 +6,7 @@ export function Logo({ accent = false }: { accent?: boolean }) {
       <span className="logo-mark">
         <img src={paw} alt="" />
       </span>
-      <span>
+      <span className="logo-text">
         Vet<span className={accent ? 'logo-accent' : undefined}>Connect</span>
       </span>
     </span>

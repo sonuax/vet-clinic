@@ -7,7 +7,7 @@ import type { Pet } from '../../api/clinic'
 const PHOTOS: [RegExp, string][] = [
   [/к[іи]т|к[іи]шк|кот/i, cat],
   [/соб|пес/i, dog],
-  [/папуг/i, parrot],
+  [/папуг|птах/i, parrot],
 ]
 
 export function PetPhoto({ pet, size, radius }: { pet: Pet; size: number; radius?: number }) {

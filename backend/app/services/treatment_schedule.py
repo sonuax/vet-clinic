@@ -4,6 +4,7 @@
 """
 
 from dataclasses import dataclass
+import re
 from datetime import date, datetime, time, timedelta, timezone
 from decimal import ROUND_HALF_UP, Decimal
 
@@ -214,12 +215,22 @@ def _planned_for_pet(db: Session, pet_id: int) -> list[Item]:
     ]
 
 
+def allergy_warnings(pet: Pet, name: str) -> list[str]:
+    """Алергія збігається з назвою або є в ній окремим словом («пеніцилін G»), без урахування регістру."""
+    return [
+        f"Алергія: у тварини алергія на «{allergy}», а призначено «{name}»"
+        for allergy in pet.allergies
+        if re.search(rf"(?<!\w){re.escape(allergy.casefold())}(?!\w)", name.casefold())
+    ]
+
+
 def preview(db: Session, actor: User, pet_id: int, prescriptions: list) -> dict:
     """Графік без збереження: процедури, конфлікти та попередження."""
     pet = pets.get_pet(db, actor, pet_id)
     items: list[Item] = []
     warnings: list[str] = []
     for index, prescription in enumerate(prescriptions):
+        warnings += allergy_warnings(pet, prescription.name)
         built, notes = build(pet, prescription, ("new", index))
         items += built
         warnings += notes
