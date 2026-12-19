@@ -1,3 +1,71 @@
-from fastapi import APIRouter
+from typing import Annotated
+
+from fastapi import APIRouter, Depends
+
+from app.core.deps import (
+    CurrentUser,
+    DbSession,
+    PageParams,
+    PathId,
+    QueryId,
+    Search,
+    VetUser,
+    require_roles,
+)
+from app.models import User, UserRole
+from app.schemas.common import Page
+from app.schemas.medical_record import (
+    MedicalRecordCreate,
+    MedicalRecordRead,
+    MedicalRecordUpdate,
+)
+from app.services import medical_records
 
 router = APIRouter(prefix="/medical-records", tags=["medical-records"])
+
+Staff = Annotated[User, Depends(require_roles(UserRole.ADMIN, UserRole.VET))]
+
+
+@router.get("", response_model=Page[MedicalRecordRead])
+def list_records(
+    db: DbSession,
+    actor: CurrentUser,
+    page: PageParams,
+    pet_id: QueryId = None,
+    vet_id: QueryId = None,
+    search: Search = None,
+):
+    return medical_records.list_records(
+        db,
+        actor,
+        pet_id=pet_id,
+        vet_id=vet_id,
+        search=search,
+        limit=page.limit,
+        offset=page.offset,
+    )
+
+
+@router.post("", response_model=MedicalRecordRead, status_code=201)
+def create_record(data: MedicalRecordCreate, db: DbSession, actor: VetUser):
+    record = medical_records.create_record(db, actor, data)
+    db.commit()
+    return record
+
+
+@router.get("/{record_id}", response_model=MedicalRecordRead)
+def get_record(record_id: PathId, db: DbSession, actor: CurrentUser):
+    return medical_records.get_record(db, actor, record_id)
+
+
+@router.patch("/{record_id}", response_model=MedicalRecordRead)
+def update_record(record_id: PathId, data: MedicalRecordUpdate, db: DbSession, actor: VetUser):
+    record = medical_records.update_record(db, actor, record_id, data)
+    db.commit()
+    return record
+
+
+@router.delete("/{record_id}", status_code=204)
+def delete_record(record_id: PathId, db: DbSession, actor: Staff) -> None:
+    medical_records.delete_record(db, actor, record_id)
+    db.commit()

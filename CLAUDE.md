@@ -18,11 +18,30 @@ React, TypeScript, Vite. APScheduler буде додано пізніше для
 ## Архітектура
 
 - `routers/` — лише HTTP: розбір запиту, перевірка ролі, виклик сервісу, відповідь.
-- `services/` — уся бізнес-логіка та запити до БД. Не залежать від FastAPI.
+- `services/` — уся бізнес-логіка та запити до БД. Не залежать від FastAPI: кидають помилки з
+  `services/errors.py`, а `main.py` перетворює їх на 404/403/409/422. Послуги клініки — `catalog.py`.
 - `models/` — SQLAlchemy 2 (`Mapped`, `mapped_column`); переліки в `models/enums.py`.
 - `schemas/` — Pydantic; моделі SQLAlchemy не віддаються назовні без схеми.
 - `core/` — налаштування, паролі й JWT, залежності `CurrentUser`, `require_roles(...)`.
 - Frontend: запити лише через `src/api/`, сесія в `context/AuthContext`, сторінки в `pages/<роль>/`.
+
+## API
+
+Усі шляхи під `/api`. Вхідні схеми наслідують `InputModel` (зайві поля → 422), PATCH — `PatchModel`.
+Списки повертають `{items, total, limit, offset}` (`limit` 1–100, типово 20).
+
+| Ресурс | Читання | Зміни | Фільтри |
+|---|---|---|---|
+| `/auth/register`, `/auth/login` | — | без токена; реєстрація створює лише OWNER | |
+| `/users` | ADMIN | ADMIN: створення (типово VET), PATCH, деактивація (не себе) | role, is_active, search |
+| `/users/vets` | усі | — (лише id та ім'я активних лікарів) | |
+| `/pets` | OWNER свої; VET, ADMIN усі | створення й PATCH: OWNER свої, VET, ADMIN; видалення: OWNER своїх, ADMIN | owner_id, species, search |
+| `/services` | усі (OWNER лише активні) | ADMIN | is_active, search |
+| `/appointments` | OWNER своїх тварин; VET, ADMIN усі | створення: усі; PATCH: VET, ADMIN, OWNER лише скасовує SCHEDULED; видалення: ADMIN | pet_id, vet_id, status, date_from, date_to |
+| `/medical-records` | як прийоми | створення: VET; PATCH: автор; видалення: автор або ADMIN | pet_id, vet_id, search |
+| `/treatment-plans` (+ `/{id}/prescriptions`) | як прийоми | створення: VET; PATCH і призначення: автор; видалення: автор або ADMIN | pet_id, vet_id, status |
+
+Чужі для OWNER записи повертають 404, а не 403. Записи з пов'язаною історією не видаляються (409).
 
 ## Ролі та сутності
 
@@ -54,8 +73,9 @@ React, TypeScript, Vite. APScheduler буде додано пізніше для
 
 ## Стан
 
-Готово: моделі, міграції 0001–0002, seed (користувачі, 5 послуг, 3 тварини демо-власника), вхід за JWT, перевірка ролей, `GET /api/users` (ADMIN),
-сторінка входу, три порожні кабінети.
+Готово: міграції 0001–0002, seed, JWT і ролі, реєстрація власника, CRUD з таблиці вище з тестами
+на кожен роутер, сторінка входу, три порожні кабінети.
 
-Ще ні: генерація процедур із призначень, відправлення нагадувань, CRUD для послуг, тварин, прийомів, карток і планів лікування (роутери порожні),
-`services/scheduling.py`, `services/reminders.py` з APScheduler, звіти.
+Ще ні: перевірка накладок прийомів (`services/scheduling.py`), генерація процедур із призначень,
+нагадування з APScheduler (`services/reminders.py`), звіти (роутери `reminders` і `reports` порожні),
+функціонал кабінетів і сторінка реєстрації на фронтенді.

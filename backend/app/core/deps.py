@@ -3,13 +3,14 @@
 from collections.abc import Callable
 from typing import Annotated
 
-from fastapi import Depends, HTTPException, status
+from fastapi import Depends, HTTPException, Path, Query, status
 from fastapi.security import OAuth2PasswordBearer
 from sqlalchemy.orm import Session
 
 from app.core.security import decode_access_token
 from app.db.session import get_db
 from app.models import User, UserRole
+from app.schemas.common import MAX_ID
 
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/auth/login")
 
@@ -40,3 +41,22 @@ def require_roles(*roles: UserRole) -> Callable[[User], User]:
         return user
 
     return checker
+
+
+class Pagination:
+    def __init__(
+        self,
+        limit: Annotated[int, Query(ge=1, le=100)] = 20,
+        offset: Annotated[int, Query(ge=0, le=MAX_ID)] = 0,
+    ):
+        self.limit = limit
+        self.offset = offset
+
+
+PageParams = Annotated[Pagination, Depends()]
+PathId = Annotated[int, Path(ge=1, le=MAX_ID)]
+QueryId = Annotated[int | None, Query(ge=1, le=MAX_ID)]
+Search = Annotated[str | None, Query(max_length=100, pattern=r"^[^\x00]*$")]
+
+AdminUser = Annotated[User, Depends(require_roles(UserRole.ADMIN))]
+VetUser = Annotated[User, Depends(require_roles(UserRole.VET))]

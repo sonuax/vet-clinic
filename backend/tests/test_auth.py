@@ -82,3 +82,30 @@ def test_require_roles_accepts_any_listed_role():
     assert checker(User(role=UserRole.VET)).role == UserRole.VET
     with pytest.raises(HTTPException):
         checker(User(role=UserRole.OWNER))
+
+
+NEW_OWNER = {"email": "New@Example.com", "password": "Password1!", "full_name": "Новий власник"}
+
+
+def test_register_creates_owner(client):
+    response = client.post("/api/auth/register", json=NEW_OWNER)
+    assert response.status_code == 201
+    assert response.json()["role"] == "OWNER"
+    assert response.json()["email"] == "new@example.com"
+    assert login(client, "new@example.com", "Password1!").status_code == 200
+    assert client.post("/api/auth/register", json=NEW_OWNER).status_code == 409
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        {"role": "ADMIN"},
+        {"is_active": True},
+        {"password": "short"},
+        {"password": "я" * 40},
+        {"email": "not-an-email"},
+        {"full_name": "   "},
+    ],
+)
+def test_register_rejects_bad_input(client, change):
+    assert client.post("/api/auth/register", json=NEW_OWNER | change).status_code == 422
