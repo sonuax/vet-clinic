@@ -17,6 +17,7 @@ class Appointment(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     pet_id: Mapped[int] = mapped_column(ForeignKey("pets.id"), index=True)
     vet_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
+    service_id: Mapped[int | None] = mapped_column(ForeignKey("services.id"), index=True)
     starts_at: Mapped[datetime] = mapped_column(TZDateTime)
     ends_at: Mapped[datetime] = mapped_column(TZDateTime)
     status: Mapped[AppointmentStatus] = mapped_column(
@@ -27,3 +28,4 @@ class Appointment(Base):
 
     pet: Mapped["Pet"] = relationship(back_populates="appointments")
     vet: Mapped["User"] = relationship()
+    service: Mapped["Service | None"] = relationship()

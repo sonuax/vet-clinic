@@ -1,10 +1,10 @@
 from datetime import date, datetime
 
-from sqlalchemy import ForeignKey, String, Text, func
+from sqlalchemy import CheckConstraint, ForeignKey, String, Text, func
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base, TZDateTime, str_enum
-from app.models.enums import ProcedureStatus, TreatmentPlanStatus
+from app.models.enums import PrescriptionKind, ProcedureStatus, TreatmentPlanStatus
 
 
 class TreatmentPlan(Base):
@@ -34,6 +34,38 @@ class TreatmentPlan(Base):
         passive_deletes=True,
         order_by="TreatmentProcedure.scheduled_at",
     )
+    prescriptions: Mapped[list["Prescription"]] = relationship(
+        back_populates="plan",
+        cascade="all, delete-orphan",
+        passive_deletes=True,
+    )
+
+
+class Prescription(Base):
+    """Призначення в плані лікування, з якого формуються окремі процедури."""
+
+    __tablename__ = "prescriptions"
+    __table_args__ = (
+        CheckConstraint("interval_hours > 0", name="interval_positive"),
+        CheckConstraint("duration_days > 0", name="duration_positive"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    plan_id: Mapped[int] = mapped_column(
+        ForeignKey("treatment_plans.id", ondelete="CASCADE"), index=True
+    )
+    kind: Mapped[PrescriptionKind] = mapped_column(str_enum(PrescriptionKind))
+    name: Mapped[str] = mapped_column(String(255))
+    dosage: Mapped[str | None] = mapped_column(String(100))
+    interval_hours: Mapped[int | None]
+    duration_days: Mapped[int | None]
+    first_dose_at: Mapped[datetime] = mapped_column(TZDateTime)
+    notes: Mapped[str | None] = mapped_column(Text)
+
+    plan: Mapped["TreatmentPlan"] = relationship(back_populates="prescriptions")
+    procedures: Mapped[list["TreatmentProcedure"]] = relationship(
+        back_populates="prescription", cascade="all, delete-orphan", passive_deletes=True
+    )
 
 
 class TreatmentProcedure(Base):
@@ -42,6 +74,9 @@ class TreatmentProcedure(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     plan_id: Mapped[int] = mapped_column(
         ForeignKey("treatment_plans.id", ondelete="CASCADE"), index=True
+    )
+    prescription_id: Mapped[int | None] = mapped_column(
+        ForeignKey("prescriptions.id", ondelete="CASCADE"), index=True
     )
     name: Mapped[str] = mapped_column(String(255))
     scheduled_at: Mapped[datetime] = mapped_column(TZDateTime)
@@ -52,3 +87,4 @@ class TreatmentProcedure(Base):
     completed_at: Mapped[datetime | None] = mapped_column(TZDateTime)
 
     plan: Mapped["TreatmentPlan"] = relationship(back_populates="procedures")
+    prescription: Mapped["Prescription | None"] = relationship(back_populates="procedures")
