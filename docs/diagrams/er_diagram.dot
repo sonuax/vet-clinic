@@ -14,19 +14,19 @@ reminders [label=<<table border="0" cellborder="1" cellspacing="0" cellpadding="
 users -> pets [taillabel="1", headlabel="0..*", fontsize=9];
 pets -> appointments [taillabel="1", headlabel="0..*", fontsize=9];
 users -> appointments [taillabel="1", headlabel="0..*", fontsize=9];
-services -> appointments [taillabel="1", headlabel="0..*", fontsize=9];
+services -> appointments [arrowtail=teeodot, taillabel="0..1", headlabel="0..*", fontsize=9];
 pets -> medical_records [taillabel="1", headlabel="0..*", fontsize=9];
 users -> medical_records [taillabel="1", headlabel="0..*", fontsize=9];
-appointments -> medical_records [taillabel="1", headlabel="0..1", fontsize=9];
+appointments -> medical_records [arrowhead=teeodot, arrowtail=teeodot, taillabel="0..1", headlabel="0..1", fontsize=9];
 pets -> treatment_plans [taillabel="1", headlabel="0..*", fontsize=9];
 users -> treatment_plans [taillabel="1", headlabel="0..*", fontsize=9];
-medical_records -> treatment_plans [taillabel="1", headlabel="0..*", fontsize=9];
+medical_records -> treatment_plans [arrowtail=teeodot, taillabel="0..1", headlabel="0..*", fontsize=9];
 treatment_plans -> prescriptions [taillabel="1", headlabel="0..*", fontsize=9];
 treatment_plans -> treatment_procedures [taillabel="1", headlabel="0..*", fontsize=9];
-prescriptions -> treatment_procedures [taillabel="1", headlabel="0..*", fontsize=9];
+prescriptions -> treatment_procedures [arrowtail=teeodot, taillabel="0..1", headlabel="0..*", fontsize=9];
 users -> reminders [taillabel="1", headlabel="0..*", fontsize=9];
-appointments -> reminders [taillabel="1", headlabel="0..*", fontsize=9];
-treatment_procedures -> reminders [taillabel="1", headlabel="0..*", fontsize=9];
+appointments -> reminders [arrowtail=teeodot, taillabel="0..1", headlabel="0..*", fontsize=9];
+treatment_procedures -> reminders [arrowtail=teeodot, taillabel="0..1", headlabel="0..*", fontsize=9];
 {rank=same; users; services;}
 {rank=same; pets; appointments; medical_records;}
 {rank=same; treatment_plans; prescriptions; treatment_procedures; reminders;}
