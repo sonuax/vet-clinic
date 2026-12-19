@@ -1,0 +1,25 @@
+from datetime import date, datetime
+from decimal import Decimal
+
+from sqlalchemy import ForeignKey, Numeric, String, func
+from sqlalchemy.orm import Mapped, mapped_column, relationship
+
+from app.db.base import Base, TZDateTime
+
+
+class Pet(Base):
+    __tablename__ = "pets"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    owner_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    name: Mapped[str] = mapped_column(String(100))
+    species: Mapped[str] = mapped_column(String(50))
+    breed: Mapped[str | None] = mapped_column(String(100))
+    birth_date: Mapped[date | None]
+    weight_kg: Mapped[Decimal | None] = mapped_column(Numeric(5, 2))
+    created_at: Mapped[datetime] = mapped_column(TZDateTime, server_default=func.now())
+
+    owner: Mapped["User"] = relationship(back_populates="pets")
+    appointments: Mapped[list["Appointment"]] = relationship(back_populates="pet")
+    medical_records: Mapped[list["MedicalRecord"]] = relationship(back_populates="pet")
+    treatment_plans: Mapped[list["TreatmentPlan"]] = relationship(back_populates="pet")
