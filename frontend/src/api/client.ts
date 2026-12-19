@@ -1,9 +1,16 @@
 const TOKEN_KEY = 'vet_clinic_token'
 
 export const tokenStorage = {
-  get: () => localStorage.getItem(TOKEN_KEY),
-  set: (token: string) => localStorage.setItem(TOKEN_KEY, token),
-  clear: () => localStorage.removeItem(TOKEN_KEY),
+  get: () => sessionStorage.getItem(TOKEN_KEY) ?? localStorage.getItem(TOKEN_KEY),
+  // без «Запам'ятати мене» токен живе лише до закриття вкладки
+  set: (token: string, remember: boolean) => {
+    tokenStorage.clear()
+    ;(remember ? localStorage : sessionStorage).setItem(TOKEN_KEY, token)
+  },
+  clear: () => {
+    sessionStorage.removeItem(TOKEN_KEY)
+    localStorage.removeItem(TOKEN_KEY)
+  },
 }
 
 export class ApiError extends Error {
@@ -23,8 +30,10 @@ export async function request<T>(path: string, init: RequestInit = {}): Promise<
   const response = await fetch(`/api${path}`, { ...init, headers })
   if (!response.ok) {
     const body = await response.json().catch(() => null)
-    const detail = typeof body?.detail === 'string' ? body.detail : 'Сервер недоступний або повернув помилку'
-    throw new ApiError(response.status, detail)
+    let message = 'Сервер недоступний або повернув помилку'
+    if (typeof body?.detail === 'string') message = body.detail
+    else if (response.status === 422) message = 'Перевірте правильність введених даних'
+    throw new ApiError(response.status, message)
   }
   return response.json() as Promise<T>
 }

@@ -5,7 +5,7 @@ import { ApiError, tokenStorage } from '../api/client'
 interface AuthState {
   user: authApi.User | null
   loading: boolean
-  login: (email: string, password: string) => Promise<void>
+  login: (email: string, password: string, remember: boolean) => Promise<void>
   logout: () => void
 }
 
@@ -28,9 +28,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       .finally(() => setLoading(false))
   }, [])
 
-  async function login(email: string, password: string) {
+  async function login(email: string, password: string, remember: boolean) {
     const { access_token } = await authApi.login(email, password)
-    tokenStorage.set(access_token)
+    tokenStorage.set(access_token, remember)
     setUser(await authApi.fetchMe())
   }
 

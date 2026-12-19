@@ -1,5 +1,5 @@
-import { Cabinet } from '../../components/Cabinet'
+import PlaceholderPage from '../PlaceholderPage'
 
 export default function VetDashboard() {
-  return <Cabinet title="Кабінет ветеринара" />
+  return <PlaceholderPage title="Розклад" />
 }
