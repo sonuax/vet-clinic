@@ -18,3 +18,10 @@ export const login = (email: string, password: string) =>
   })
 
 export const fetchMe = () => request<User>('/auth/me')
+
+export const register = (data: { full_name: string; email: string; password: string }) =>
+  request<User>('/auth/register', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(data),
+  })

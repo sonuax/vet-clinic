@@ -1,0 +1,31 @@
+.shell { min-height: 100vh; display: flex; flex-direction: column; padding: 20px 32px; }
+
+.topbar { display: flex; align-items: center; gap: 12px; min-height: 44px; margin-bottom: 20px; }
+.logo { display: flex; align-items: center; gap: 10px; font-size: 24px; font-weight: 900; color: var(--primary-dark); }
+.logo-mark { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; background: var(--primary); }
+.logo-accent { color: var(--accent); }
+.topbar-spacer { flex: 1; }
+.role-label { padding: 4px 14px; border-radius: 999px; background: var(--soft); font-size: 13px; font-weight: 800; }
+.icon-button { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 999px; background: var(--surface); }
+.user-menu { position: relative; }
+.user-button { display: flex; align-items: center; gap: 10px; padding: 4px 16px 4px 4px; border: 0; border-radius: 999px; background: var(--surface); color: var(--text); font-size: 13px; font-weight: 800; }
+.avatar { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 999px; background: var(--soft); }
+.user-popup { position: absolute; right: 0; top: calc(100% + 6px); z-index: 5; min-width: 200px; display: grid; gap: 8px; padding: 14px; border: 1.5px solid var(--border); border-radius: 18px; background: var(--surface); }
+
+.tabs { display: flex; align-items: flex-end; gap: 6px; height: 60px; overflow-x: auto; }
+.tab { display: flex; flex-shrink: 0; align-items: center; gap: 10px; height: 50px; padding: 0 26px; border-radius: 22px 22px 0 0; background: var(--primary-light); color: var(--primary-dark); font-weight: 800; transition: height 0.15s, filter 0.15s; }
+.tab:nth-child(even) { background: var(--soft); }
+.tab:hover { height: 54px; }
+.tab.active { height: 60px; background: var(--surface); color: var(--primary); font-weight: 900; }
+.tab img { width: 20px; height: 20px; }
+
+.sheet { flex: 1; padding: 32px 40px; border-radius: 32px; background: var(--surface); }
+.sheet.first-tab { border-top-left-radius: 0; }
+
+.page-title { font-size: clamp(56px, 6vw, 88px); }
+h1.page-title + p { margin-top: 14px; }
+
+@media (max-width: 700px) {
+  .shell { padding: 12px; }
+  .sheet { padding: 24px 20px; }
+}

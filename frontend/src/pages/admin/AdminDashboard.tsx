@@ -1,5 +1,5 @@
-import { Cabinet } from '../../components/Cabinet'
+import PlaceholderPage from '../PlaceholderPage'
 
 export default function AdminDashboard() {
-  return <Cabinet title="Кабінет адміністратора" />
+  return <PlaceholderPage title="Дашборд" />
 }

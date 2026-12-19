@@ -1,13 +1,13 @@
 import react from '@vitejs/plugin-react'
-import { defineConfig } from 'vite'
+import { defineConfig, loadEnv } from 'vite'
 
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
   plugins: [react()],
   server: {
     port: 5173,
     strictPort: true,
     proxy: {
-      '/api': 'http://localhost:8001',
+      '/api': loadEnv(mode, '.', '').VITE_API_TARGET || 'http://localhost:8001',
     },
   },
-})
+}))
