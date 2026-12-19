@@ -1,18 +1,24 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import allPaw from '../../assets/all-pets-paw.svg'
 import bellLarge from '../../assets/bell-large.svg'
 import buttonPaw from '../../assets/button-paw.svg'
 import chevron from '../../assets/chevron.svg'
-import clockNow from '../../assets/clock-now.svg'
-import clock from '../../assets/clock.svg'
 import plus from '../../assets/plus.svg'
-import { markDone, type Procedure } from '../../api/clinic'
+import { DoseRow } from '../../components/owner/DoseRow'
+import { PetSwitch } from '../../components/owner/PetSwitch'
 import { useAuth } from '../../context/AuthContext'
 import '../../styles/owner.css'
 import { PetPhoto } from './PetPhoto'
 import { dayKey, dayLabel, daysBetween, longDate, monthLabel, plural, timeLabel } from './schedule'
+import { useMarkDone } from './useMarkDone'
 import { useOwnerData, type OwnerData } from './useOwnerData'
+
+/** Кличний відмінок для поширених закінчень імен; інші імена лишаються як є. */
+function vocative(name: string) {
+  const endings: [RegExp, string][] = [[/ія$/, 'іє'], [/я$/, 'ю'], [/а$/, 'о'], [/[йь]$/, 'ю'], [/ко$/, 'ку'], [/ро$/, 'ре']]
+  const rule = endings.find(([ending]) => ending.test(name))
+  return rule ? name.replace(...rule) : name
+}
 
 export default function OwnerDashboard() {
   const { data, error } = useOwnerData()
@@ -24,9 +30,7 @@ export default function OwnerDashboard() {
 function Home({ data }: { data: OwnerData }) {
   const { user } = useAuth()
   const [selected, setSelected] = useState<number | null>(null)
-  const [procedures, setProcedures] = useState<Procedure[]>(data.procedures)
-  const [saving, setSaving] = useState<number[]>([])
-  const [markError, setMarkError] = useState('')
+  const { procedures, saving, markError, complete } = useMarkDone(data.procedures)
   const now = new Date()
   const today = dayKey(now)
 
@@ -42,19 +46,6 @@ function Home({ data }: { data: OwnerData }) {
   const next = planned.find((dose) => new Date(dose.scheduled_at) >= now)
   // прострочені теж ще треба виконати
   const remaining = planned.length
-
-  async function complete(id: number) {
-    setSaving((ids) => [...ids, id])
-    setMarkError('')
-    try {
-      const updated = await markDone(id)
-      setProcedures((items) => items.map((item) => (item.id === id ? updated : item)))
-    } catch (err) {
-      setMarkError(err instanceof Error ? err.message : 'Не вдалося зберегти')
-    } finally {
-      setSaving((ids) => ids.filter((item) => item !== id))
-    }
-  }
 
   const upcoming = prescriptions
     .map((entry) => ({ ...entry, date: new Date(entry.item.first_dose_at) }))
@@ -84,10 +75,10 @@ function Home({ data }: { data: OwnerData }) {
     <div className="home">
       <div className="home-head">
         <div className="home-intro">
-          <h1 className="display page-title">Привіт, {user?.full_name.split(' ')[0]}!</h1>
+          <h1 className="display page-title">Привіт, {vocative(user?.full_name.trim().split(/\s+/)[0] ?? '')}!</h1>
           <p className="home-summary muted">{data.pets.length ? summary : 'Додайте першу тварину, щоб записатися на прийом.'}</p>
           <div className="home-actions">
-            <Link className="btn btn-accent" to="/owner/appointments">
+            <Link className="btn btn-accent" to="/owner/appointments/new">
               <img src={plus} alt="" />
               Записатися на прийом
             </Link>
@@ -98,29 +89,7 @@ function Home({ data }: { data: OwnerData }) {
           </div>
         </div>
 
-        {data.pets.length > 0 && (
-          <div className="pet-switch">
-            <span className="small muted">Показати для</span>
-            <div className="pet-list">
-              <button className="pet-option" aria-pressed={selected === null} onClick={() => setSelected(null)}>
-                <span className="pet-ring">
-                  <span className="pet-all">
-                    <img src={allPaw} alt="" />
-                  </span>
-                </span>
-                Усі
-              </button>
-              {data.pets.map((pet) => (
-                <button key={pet.id} className="pet-option" aria-pressed={selected === pet.id} onClick={() => setSelected(pet.id)}>
-                  <span className="pet-ring">
-                    <PetPhoto pet={pet} size={58} />
-                  </span>
-                  {pet.name}
-                </button>
-              ))}
-            </div>
-          </div>
-        )}
+        {data.pets.length > 0 && <PetSwitch pets={data.pets} selected={selected} onSelect={setSelected} />}
       </div>
 
       <div className="home-columns">
@@ -129,30 +98,16 @@ function Home({ data }: { data: OwnerData }) {
           {doses.length === 0 && <p className="muted">Призначень на сьогодні немає.</p>}
           {markError && <p className="small error" role="alert">{markError}</p>}
           <ul className="rows">
-            {doses.map((dose) => {
-              const time = new Date(dose.scheduled_at)
-              const state = dose === next ? 'next' : dose.status !== 'PLANNED' || time < now ? 'past' : ''
-              return (
-                <li key={dose.id} className={`dose ${state}`}>
-                  <span className="dose-mark">
-                    {dose.status === 'DONE' ? '✓' : <img src={state === 'next' ? clockNow : clock} alt="" />}
-                  </span>
-                  <span className="dose-time">{timeLabel(time)}</span>
-                  <span className="dose-name">
-                    {dose.name} {dose.dosage}
-                    {selected === null && <span className="small muted"> · {petById.get(dose.pet_id)?.name}</span>}
-                    {dose.dose_formula && <span className="dose-note small muted">{dose.dose_formula}</span>}
-                    {dose.rescheduled && <span className="dose-note small muted">перенесено з нічних годин</span>}
-                  </span>
-                  {dose.status === 'PLANNED' && (
-                    <button className="dose-done" disabled={saving.includes(dose.id)} onClick={() => complete(dose.id)}>
-                      Виконано
-                    </button>
-                  )}
-                  {dose.status === 'SKIPPED' && <span className="small muted">пропущено</span>}
-                </li>
-              )
-            })}
+            {doses.map((dose) => (
+              <DoseRow
+                key={dose.id}
+                dose={dose}
+                isNext={dose === next}
+                petName={selected === null ? petById.get(dose.pet_id)?.name : undefined}
+                saving={saving.includes(dose.id)}
+                onDone={complete}
+              />
+            ))}
           </ul>
         </section>
 

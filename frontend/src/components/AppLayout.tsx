@@ -20,7 +20,6 @@ export function AppLayout() {
   const words = user.full_name.split(/\s+/)
   const initials = words.slice(0, 2).map((word) => word[0]).join('').toUpperCase()
   const reminders = tabs.find((tab) => tab.path === 'reminders')
-  const onFirstTab = pathname.replace(/\/$/, '') === tabUrl(user.role, '')
 
   return (
     <div className="shell">
@@ -36,9 +35,9 @@ export function AppLayout() {
           </Link>
         )}
         <div className="user-menu">
-          <button className="user-button" aria-expanded={menuOpen} onClick={() => setMenuOpen(!menuOpen)}>
+          <button className="user-button" aria-label={`Меню: ${user.full_name}`} aria-expanded={menuOpen} onClick={() => setMenuOpen(!menuOpen)}>
             <span className="avatar">{initials}</span>
-            {words[0]}
+            <span className="user-name">{words[0]}</span>
           </button>
           {menuOpen && (
             <div className="user-popup">
@@ -54,13 +53,14 @@ export function AppLayout() {
 
       <nav className="tabs">
         {tabs.map((tab) => (
-          <NavLink key={tab.path} className="tab" to={tabUrl(user.role, tab.path)} end={!tab.path}>
-            <img src={tab.icon} alt="" />
-            {tab.label}
+          <NavLink key={tab.path} className="tab" to={tabUrl(user.role, tab.path)} end={!tab.path} title={tab.label} aria-label={tab.label}>
+            <span className="tab-icon"><img src={tab.icon} alt="" /></span>
+            <span className="tab-label">{tab.label}</span>
+            <span className="tab-short">{tab.short ?? tab.label}</span>
           </NavLink>
         ))}
       </nav>
-      <main className={onFirstTab ? 'sheet first-tab' : 'sheet'}>
+      <main className="sheet">
         <div className="appear" key={pathname}>
           <Outlet />
         </div>

@@ -18,14 +18,32 @@
 .tab:hover { height: 54px; }
 .tab.active { height: 60px; background: var(--surface); color: var(--primary); font-weight: 900; }
 .tab img { width: 20px; height: 20px; }
+.tab-icon { display: grid; place-items: center; }
+.tab-short { display: none; }
 
-.sheet { flex: 1; padding: 32px 40px; border-radius: 32px; background: var(--surface); }
-.sheet.first-tab { border-top-left-radius: 0; }
+.sheet { flex: 1; padding: 32px 40px; border-radius: 0 32px 32px; background: var(--surface); }
 
-.page-title { font-size: clamp(56px, 6vw, 88px); }
+.page-title { font-size: clamp(40px, 6vw, 88px); }
 h1.page-title + p { margin-top: 14px; }
 
-@media (max-width: 700px) {
-  .shell { padding: 12px; }
-  .sheet { padding: 24px 20px; }
+
+/* планшет: неактивні вкладки лише з іконкою */
+@media (min-width: 720px) and (max-width: 1024px) {
+  .tab:not(.active) { padding: 0 22px; }
+  .tab:not(.active) .tab-label { display: none; }
+}
+
+/* телефон: вкладки стають нижньою панеллю */
+@media (max-width: 719.98px) {
+  .shell { padding: 12px 0 0; }
+  .topbar { margin-bottom: 12px; padding: 0 12px; }
+  .logo-text, .user-name, .role-label { display: none; }
+  .user-button { padding: 4px; }
+  .tabs { position: fixed; inset: auto 0 0; z-index: 4; align-items: stretch; gap: 0; height: auto; padding: 6px 4px calc(6px + env(safe-area-inset-bottom)); overflow: visible; border-top: 1.5px solid var(--border); background: var(--surface); }
+  .tab, .tab:hover, .tab.active, .tab:nth-child(even) { flex: 1 1 0; flex-direction: column; justify-content: center; gap: 2px; min-width: 0; height: auto; padding: 0; border-radius: 0; background: none; font-size: 11px; line-height: 1.3; }
+  .tab-icon { width: 36px; height: 36px; border-radius: 999px; }
+  .tab.active .tab-icon { background: var(--primary-light); }
+  .tab-label { display: none; }
+  .tab-short { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .sheet { padding: 24px 16px calc(92px + env(safe-area-inset-bottom)); border-radius: 0; }
 }

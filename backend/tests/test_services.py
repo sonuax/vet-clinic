@@ -27,7 +27,7 @@ def test_inactive_is_hidden_from_owner(client, world):
         role: client.get("/api/services", headers=world.auth[role]).json()["total"]
         for role in ("owner", "vet", "admin")
     }
-    assert totals == {"owner": 4, "vet": 5, "admin": 5}
+    assert totals == {"owner": 6, "vet": 7, "admin": 7}
     response = client.get("/api/services?is_active=false", headers=world.auth["owner"])
     assert response.json()["total"] == 0
 

@@ -1,0 +1,293 @@
+import { useEffect, useState, type ReactNode } from 'react'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import * as api from '../../api/clinic'
+import confirmCheck from '../../assets/confirm-check.svg'
+import slotsClock from '../../assets/slots-clock.svg'
+import stepCheck from '../../assets/step-check.svg'
+import summaryBell from '../../assets/summary-bell.svg'
+import summaryComplaint from '../../assets/summary-complaint.svg'
+import summaryDate from '../../assets/summary-date.svg'
+import summaryService from '../../assets/summary-service.svg'
+import summaryVet from '../../assets/summary-vet.svg'
+import '../../styles/owner.css'
+import '../../styles/pages.css'
+import { PetPhoto } from './PetPhoto'
+import { addDays, dayKey, dayLabel, fromKey, initials, isSunday, longDate, number, price, timeLabel, weekdayLabel } from './schedule'
+
+interface Data {
+  pets: api.Pet[]
+  services: api.Service[]
+  vets: api.Vet[]
+}
+
+/** Порядок із макета; нові послуги адміністратора — в кінці */
+const ORDER = ['Профілактичний огляд', 'Прийом при захворюванні', 'Вакцинація', 'Аналізи', 'УЗД', 'Чистка зубів', 'Обробка від паразитів']
+const position = (service: api.Service) => (ORDER.indexOf(service.name) + 1 || ORDER.length + 1)
+
+const message = (err: unknown) => (err instanceof Error ? err.message : 'Сталася помилка')
+
+/** Форма запису за макетом «03». */
+export default function BookingPage() {
+  const [data, setData] = useState<Data | null>(null)
+  const [error, setError] = useState('')
+
+  useEffect(() => {
+    Promise.all([api.fetchPets(), api.fetchServices(), api.fetchVets()])
+      .then(([pets, services, vets]) => setData({ pets, services: services.sort((a, b) => position(a) - position(b)), vets }))
+      .catch((err) => setError(message(err)))
+  }, [])
+
+  if (error) return <p className="error" role="alert">{error}</p>
+  if (!data) return <p className="muted">Завантаження…</p>
+  return <Booking data={data} />
+}
+
+function Booking({ data }: { data: Data }) {
+  const navigate = useNavigate()
+  const requested = Number(useSearchParams()[0].get('pet'))
+  const [petId, setPetId] = useState((data.pets.find((item) => item.id === requested) ?? data.pets[0])?.id)
+  const [serviceId, setServiceId] = useState(data.services[0]?.id)
+  const [vetId, setVetId] = useState(data.vets[0]?.id)
+  const today = dayKey(new Date())
+  const [week, setWeek] = useState(0)
+  const [day, setDay] = useState(isSunday(today) ? addDays(today, 1) : today)
+  const [loaded, setLoaded] = useState<{ key: string; slots: string[] } | null>(null)
+  const [time, setTime] = useState('')
+  const [version, setVersion] = useState(0)
+  const [error, setError] = useState('')
+  const [saving, setSaving] = useState(false)
+  const [reason, setReason] = useState('')
+  const [changingPet, setChangingPet] = useState(false)
+
+  const key = `${vetId}-${day}-${serviceId}-${version}`
+  // відповідь на попередній вибір не показується під новим
+  const slots = loaded?.key === key ? loaded.slots : null
+
+  useEffect(() => {
+    if (!vetId || !serviceId) return
+    let cancelled = false
+    api
+      .fetchSlots(vetId, day, serviceId)
+      .then((items) => !cancelled && setLoaded({ key, slots: items.map((slot) => slot.starts_at) }))
+      .catch((err) => !cancelled && setError(message(err)))
+    return () => {
+      cancelled = true
+    }
+  }, [vetId, day, serviceId, key])
+
+  const pet = data.pets.find((item) => item.id === petId)
+  const service = data.services.find((item) => item.id === serviceId)
+  const vet = data.vets.find((item) => item.id === vetId)
+  const selected = slots?.includes(time) ? time : ''
+  const needsReason = service?.requires_reason ?? false
+  const complaint = needsReason ? reason.trim() : ''
+  const described = !needsReason || complaint !== ''
+
+  if (!pet) {
+    return (
+      <div>
+        <h1 className="display page-title">Запис на прийом</h1>
+        <p className="muted">
+          Спочатку <Link className="inline-link" to="/owner/pets">додайте тварину</Link>.
+        </p>
+      </div>
+    )
+  }
+
+  function choose(change: () => void) {
+    change()
+    setTime('')
+    setError('')
+  }
+
+  async function confirm() {
+    setSaving(true)
+    setError('')
+    try {
+      await api.createAppointment({ pet_id: pet!.id, vet_id: vetId, service_id: serviceId, starts_at: selected, ...(complaint && { reason: complaint }) })
+      navigate('/owner/appointments', {
+        state: { message: `Запис створено: ${longDate(new Date(selected))} о ${timeLabel(new Date(selected))}.` },
+      })
+    } catch (err) {
+      setError(message(err))
+    } finally {
+      setVersion((value) => value + 1)
+      setSaving(false)
+    }
+  }
+
+  const days = Array.from({ length: 7 }, (_, index) => addDays(today, week * 7 + index))
+
+  return (
+    <div className="split booking">
+      <div className="booking-steps">
+        <Link className="inline-link small" to="/owner/appointments">← Мої записи</Link>
+        <div className="page-head">
+          <h1 className="display booking-title">Запис на прийом</h1>
+          <ol className="steps">
+            <Step number={1} done>Тварина</Step>
+            <Step number={2} done={Boolean(service) && described}>Послуга</Step>
+            <Step number={3} done={Boolean(selected)}>Час</Step>
+          </ol>
+        </div>
+
+        <h2 className="block-title">Послуга</h2>
+        <div className="services">
+          {data.services.map((item) => (
+            <button key={item.id} className="service" aria-pressed={item.id === serviceId} onClick={() => choose(() => setServiceId(item.id))}>
+              <strong>{item.name}</strong>
+              <span className="small">{item.duration_minutes} хв · {price(item.price)}</span>
+            </button>
+          ))}
+        </div>
+
+        {needsReason && (
+          <div className="reason">
+            <div className="reason-head">
+              <label className="block-title" htmlFor="reason">Що турбує?</label>
+              <span className="small">обов’язково для прийому при захворюванні</span>
+            </div>
+            <div className="reason-box">
+              <textarea id="reason" required rows={2} maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} />
+              <span className="small muted">{reason.length} / 500</span>
+            </div>
+          </div>
+        )}
+
+        <h2 className="block-title">Лікар, дата і час</h2>
+        <div className="chips">
+          {data.vets.map((item) => (
+            <button key={item.id} className="chip" aria-pressed={item.id === vetId} onClick={() => choose(() => setVetId(item.id))}>
+              <span className="initials">{initials(item.full_name)}</span>
+              {item.full_name}
+            </button>
+          ))}
+        </div>
+
+        <div className="block-head">
+          <span className="small muted">
+            {longDate(fromKey(days[0]))} — {longDate(fromKey(days[6]))}
+          </span>
+          <button className="round" aria-label="Попередні дні" disabled={week === 0} onClick={() => setWeek(week - 1)}>
+            ‹
+          </button>
+          <button className="round" aria-label="Наступні дні" onClick={() => setWeek(week + 1)}>
+            ›
+          </button>
+        </div>
+        <div className="days">
+          {days.map((item) => (
+            <button
+              key={item}
+              // неділя лише притлумлена: вихідні задає сервер і просто не віддає слотів
+              className={isSunday(item) ? 'day off' : 'day'}
+              aria-pressed={item === day}
+              onClick={() => choose(() => setDay(item))}
+            >
+              <span className="small">{weekdayLabel(fromKey(item))}</span>
+              <b>{dayLabel(fromKey(item))}</b>
+            </button>
+          ))}
+        </div>
+        {!slots && <p className="muted">Шукаємо вільний час…</p>}
+        {slots?.length === 0 && <p className="muted">На цей день вільного часу немає. Оберіть інший.</p>}
+        {slots && slots.length > 0 && (
+          <div className="slots">
+            {slots.map((slot) => (
+              <button key={slot} className="slot" aria-pressed={slot === selected}
+                onClick={() => {
+                  setTime(slot)
+                  setError('')
+                              }}
+              >
+                {timeLabel(new Date(slot))}
+              </button>
+            ))}
+          </div>
+        )}
+        <p className="hint small muted">
+          <img src={slotsClock} alt="" />
+          Слоти рахуються з урахуванням тривалості послуги{service && `: ${service.name} — ${service.duration_minutes} хв`}
+        </p>
+      </div>
+
+      <aside className="summary">
+        <h2>Ваш запис</h2>
+        <div className="summary-pet">
+          <PetPhoto pet={pet} size={60} radius={16} />
+          <span className="row-body">
+            <strong>{pet.name}</strong>
+            <span className="small muted">
+              {[pet.breed ?? pet.species, pet.weight_kg && `${number(pet.weight_kg)} кг`].filter(Boolean).join(' · ')}
+            </span>
+          </span>
+          {data.pets.length > 1 && (
+            <button className="text-button danger" aria-expanded={changingPet} onClick={() => setChangingPet(!changingPet)}>
+              Змінити
+            </button>
+          )}
+        </div>
+        {changingPet && (
+          <div className="chips">
+            {data.pets.map((item) => (
+              <button key={item.id} className="chip" aria-pressed={item.id === petId}
+                onClick={() => {
+                  choose(() => setPetId(item.id))
+                  setChangingPet(false)
+                }}
+              >
+                <PetPhoto pet={item} size={30} />
+                {item.name}
+              </button>
+            ))}
+          </div>
+        )}
+        <SummaryLine icon={summaryService} label="Послуга">
+          {service ? `${service.name} · ${service.duration_minutes} хв` : '—'}
+        </SummaryLine>
+        {complaint && <SummaryLine icon={summaryComplaint} label="Скарга">{complaint}</SummaryLine>}
+        <SummaryLine icon={summaryVet} label="Лікар">{vet?.full_name ?? '—'}</SummaryLine>
+        <SummaryLine icon={summaryDate} label="Коли">
+          {selected ? `${weekdayLabel(new Date(selected))}, ${longDate(new Date(selected))} · ${timeLabel(new Date(selected))}` : 'Оберіть час'}
+        </SummaryLine>
+        <div className="summary-total">
+          <span>До сплати</span>
+          <span className="display">{service ? price(service.price) : '—'}</span>
+        </div>
+        <p className="summary-note small">
+          <img src={summaryBell} alt="" />
+          Нагадування про прийом з’являться згодом
+        </p>
+        <span className="topbar-spacer" />
+        {error && <p className="summary-message error" role="alert">{error}</p>}
+        <button className="btn btn-accent" disabled={!selected || !described || saving} onClick={confirm}>
+          <img src={confirmCheck} alt="" />
+          {saving ? 'Зачекайте…' : 'Підтвердити запис'}
+        </button>
+      </aside>
+    </div>
+  )
+}
+
+function Step({ number, done, children }: { number: number; done: boolean; children: ReactNode }) {
+  return (
+    <li className={done ? 'done' : ''}>
+      <span>{done ? <img src={stepCheck} alt="" /> : number}</span>
+      {children}
+    </li>
+  )
+}
+
+function SummaryLine({ icon, label, children }: { icon: string; label: string; children: ReactNode }) {
+  return (
+    <div className="summary-line">
+      <span>
+        <img src={icon} alt="" />
+      </span>
+      <div>
+        <small>{label}</small>
+        <strong>{children}</strong>
+      </div>
+    </div>
+  )
+}

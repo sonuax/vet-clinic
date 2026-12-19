@@ -14,6 +14,7 @@ class ServiceCreate(InputModel):
     price: Price
     duration_minutes: Minutes
     is_active: bool = True
+    requires_reason: bool = False
 
 
 class ServiceUpdate(PatchModel):
@@ -21,6 +22,7 @@ class ServiceUpdate(PatchModel):
     price: Price | None = None
     duration_minutes: Minutes | None = None
     is_active: bool | None = None
+    requires_reason: bool | None = None
 
 
 class ServiceRead(ORMModel):
@@ -29,3 +31,4 @@ class ServiceRead(ORMModel):
     price: Decimal
     duration_minutes: int
     is_active: bool
+    requires_reason: bool

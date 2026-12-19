@@ -22,13 +22,13 @@
 
 .rows { display: flex; flex-direction: column; gap: 14px; margin: 0; padding: 0; list-style: none; }
 .row { display: flex; align-items: center; gap: 14px; }
-.row-body { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.row-body { flex: 1 1 auto; min-width: 0; overflow-wrap: break-word; }
 .row-body strong { display: block; font-weight: 900; }
 
 .dose { display: flex; align-items: center; gap: 12px; padding: 4px 12px; border-radius: 14px; }
 .dose-mark { color: var(--primary-dark); font-weight: 900; display: grid; place-items: center; flex-shrink: 0; width: 26px; height: 26px; border-radius: 999px; background: var(--bg); }
 .dose-time { font-weight: 900; color: var(--primary-dark); }
-.dose-name { flex: 1; min-width: 0; overflow-wrap: anywhere; font-weight: 600; }
+.dose-name { flex: 1 1 auto; min-width: 0; overflow-wrap: break-word; font-weight: 600; }
 .dose-note { display: block; font-weight: 400; }
 .dose-done { flex-shrink: 0; padding: 4px 12px; border: 1.5px solid var(--primary); border-radius: 999px; background: var(--surface); color: var(--primary); font-size: 13px; font-weight: 800; }
 .dose.past .dose-time, .dose.past .dose-name { color: var(--text-muted); }
@@ -47,4 +47,12 @@
   .home-columns > section + section { border-left: 0; border-top: 1.5px solid var(--border); padding-top: 24px; }
   .pet-switch { align-items: flex-start; }
   .pet-list { justify-content: flex-start; }
+}
+
+@media (max-width: 719.98px) {
+  .home-actions { align-self: stretch; flex-direction: column; }
+  .home-intro { align-self: stretch; }
+  .pet-switch { align-self: stretch; align-items: stretch; min-width: 0; }
+  .pet-list { flex-wrap: nowrap; overflow-x: auto; padding-block: 4px; }
+  .pet-option { flex-shrink: 0; }
 }

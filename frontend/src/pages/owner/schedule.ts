@@ -1,4 +1,5 @@
 /* Дати в часовому поясі клініки. Графік лікування рахує бекенд. */
+import type { Prescription } from '../../api/clinic'
 
 const TIME_ZONE = 'Europe/Kyiv'
 const HOUR = 3_600_000
@@ -26,4 +27,55 @@ export function plural(count: number, one: string, few: string, many: string) {
   if (units === 1 && tens !== 11) return one
   if (units >= 2 && units <= 4 && (tens < 12 || tens > 14)) return few
   return many
+}
+
+const weekdayFormat = format('uk-UA', { weekday: 'short' })
+
+/** Ключ доби через days днів */
+export const addDays = (key: string, days: number) => new Date(Date.parse(key) + days * 24 * HOUR).toISOString().slice(0, 10)
+/** Полудень UTC — та сама календарна доба в часовому поясі клініки */
+export const fromKey = (key: string) => new Date(`${key}T12:00:00Z`)
+export const weekdayLabel = (date: Date) => weekdayFormat.format(date)
+export const isSunday = (key: string) => fromKey(key).getUTCDay() === 0
+
+const HOUR_MS = HOUR
+/** Понеділок тижня, в який входить доба */
+export const monday = (key: string) => addDays(key, -((fromKey(key).getUTCDay() + 6) % 7))
+export const shortDate = (date: Date) => format('uk-UA', { day: '2-digit', month: '2-digit' }).format(date)
+export const fullDate = (date: Date) => format('uk-UA', { day: '2-digit', month: '2-digit', year: 'numeric' }).format(date)
+export const price = (value: string) => `${Number(value).toLocaleString('uk-UA')} ₴`
+export const number = (value: string) => Number(value).toLocaleString('uk-UA')
+export const initials = (name: string) => name.split(/\s+/).slice(0, 2).map((word) => word[0]).join('').toUpperCase()
+
+export function inDays(date: Date) {
+  const days = daysBetween(dayKey(new Date()), dayKey(date))
+  if (days === 0) return 'сьогодні'
+  if (days === 1) return 'завтра'
+  return `через ${days} ${plural(days, 'день', 'дні', 'днів')}`
+}
+
+export function age(birth: string) {
+  const born = new Date(birth)
+  const now = new Date()
+  let months = (now.getFullYear() - born.getFullYear()) * 12 + now.getMonth() - born.getMonth()
+  if (now.getDate() < born.getDate()) months -= 1
+  if (months < 12) return `${months} ${plural(months, 'місяць', 'місяці', 'місяців')}`
+  const years = Math.floor(months / 12)
+  return `${years} ${plural(years, 'рік', 'роки', 'років')}`
+}
+
+/** Перший і останній день курсу за призначеннями; «день N з M» — лише якщо сьогодні всередині */
+export function courseProgress(prescriptions: Prescription[]) {
+  if (!prescriptions.length) return null
+  const spans = prescriptions.map((item) => {
+    const first = Date.parse(item.first_dose_at)
+    const count =
+      item.interval_hours && item.duration_days ? Math.max(1, Math.floor((item.duration_days * 24) / item.interval_hours)) : 1
+    return [first, first + (count - 1) * (item.interval_hours ?? 0) * HOUR_MS]
+  })
+  const start = dayKey(new Date(Math.min(...spans.map((span) => span[0]))))
+  const end = dayKey(new Date(Math.max(...spans.map((span) => span[1]))))
+  const day = daysBetween(start, dayKey(new Date())) + 1
+  const total = daysBetween(start, end) + 1
+  return { start, end, day, total, current: day >= 1 && day <= total }
 }
