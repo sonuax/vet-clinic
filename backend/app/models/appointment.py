@@ -1,0 +1,29 @@
+from datetime import datetime
+
+from sqlalchemy import CheckConstraint, ForeignKey, Index, String, func
+from sqlalchemy.orm import Mapped, mapped_column, relationship
+
+from app.db.base import Base, TZDateTime, str_enum
+from app.models.enums import AppointmentStatus
+
+
+class Appointment(Base):
+    __tablename__ = "appointments"
+    __table_args__ = (
+        CheckConstraint("ends_at > starts_at", name="time_order"),
+        Index("ix_appointments_vet_id_starts_at", "vet_id", "starts_at"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    pet_id: Mapped[int] = mapped_column(ForeignKey("pets.id"), index=True)
+    vet_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
+    starts_at: Mapped[datetime] = mapped_column(TZDateTime)
+    ends_at: Mapped[datetime] = mapped_column(TZDateTime)
+    status: Mapped[AppointmentStatus] = mapped_column(
+        str_enum(AppointmentStatus), server_default=AppointmentStatus.SCHEDULED.value
+    )
+    reason: Mapped[str | None] = mapped_column(String(500))
+    created_at: Mapped[datetime] = mapped_column(TZDateTime, server_default=func.now())
+
+    pet: Mapped["Pet"] = relationship(back_populates="appointments")
+    vet: Mapped["User"] = relationship()
