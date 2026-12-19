@@ -165,6 +165,33 @@ def test_saved_schedule_and_day_filter(client, world):
     assert procedures(client, world, "other_owner") == []
 
 
+def test_weight_change_recalculates_future_doses(client, world, monkeypatch):
+    set_weight(client, world, 4.8)
+    create(client, world, rx(dose_mg_per_kg=15), rx(name="Без норми", interval_hours=None))
+    dosed = [row for row in procedures(client, world) if row["name"] == "Амоксицилін"]
+    done, overdue = dosed[2]["id"], dosed[0]["id"]  # done — майбутня, відмічена наперед
+    client.patch(
+        f"/api/treatment-procedures/{done}", json={"status": "DONE"}, headers=world.auth["owner"]
+    )
+    monkeypatch.setattr(scheduling, "now", lambda: utc("2027-01-10T12:00"))
+
+    def doses():
+        return {row["id"]: row for row in procedures(client, world)}
+
+    set_weight(client, world, 6)
+    after = doses()
+    for kept in (done, overdue):
+        assert after[kept]["dose_formula"] == "4,8 кг × 15 мг/кг = 72 мг"
+    assert after[dosed[1]["id"]]["dose_formula"] == "6 кг × 15 мг/кг = 90 мг"
+    assert [r["dose_mg"] for r in after.values() if r["name"] == "Без норми"] == [None]
+    # вагу прибрали — майбутні без дози; повернули — доза знову є
+    set_weight(client, world, None)
+    assert doses()[dosed[1]["id"]]["dose_mg"] is None
+    assert doses()[done]["dose_mg"] is not None
+    set_weight(client, world, 4)
+    assert Decimal(doses()[dosed[1]["id"]]["dose_mg"]) == 60
+
+
 def test_change_keeps_history(client, world, db, monkeypatch):
     plan = create(client, world, rx())
     first, second, third = procedures(client, world)[:3]
@@ -187,7 +214,9 @@ def test_change_keeps_history(client, world, db, monkeypatch):
     future = [
         row for row in after.values() if row["id"] not in (first["id"], second["id"], third["id"])
     ]
-    assert [datetime.fromisoformat(r["scheduled_at"]).hour for r in future] == [8] * 5  # 11.01 08:00 уже пропущено
+    assert [
+        datetime.fromisoformat(r["scheduled_at"]).astimezone(timezone.utc).hour for r in future
+    ] == [8] * 5  # 11.01 08:00 уже пропущено
     assert client.delete(url, headers=world.auth["vet"]).status_code == 409
     plan_url = f"/api/treatment-plans/{plan['id']}"
     assert client.delete(plan_url, headers=world.auth["admin"]).status_code == 409
