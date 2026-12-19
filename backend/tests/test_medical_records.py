@@ -35,7 +35,7 @@ def test_appointment_link(client, world):
         "pet_id": world.pet.id,
         "vet_id": world.vet.id,
         "service_id": world.service.id,
-        "starts_at": "2027-01-10T10:00:00Z",
+        "starts_at": "2027-01-11T10:00:00Z",
     }
     headers = world.auth["vet"]
     appointment_id = client.post("/api/appointments", json=booking, headers=headers).json()["id"]

@@ -1,19 +1,30 @@
+import datetime as dt
 from datetime import datetime
-from typing import ClassVar
+from typing import Annotated, ClassVar
 
-from pydantic import AwareDatetime
+from pydantic import AfterValidator, AwareDatetime, BaseModel
 
 from app.models import AppointmentStatus
 from app.schemas.common import Id, InputModel, ORMModel, PatchModel, Str500
+
+
+def reasonable_year(value: datetime) -> datetime:
+    # на межі діапазону datetime переведення між поясами переповнюється
+    if not 2000 <= value.year <= 9000:
+        raise ValueError("Некоректний рік")
+    return value
+
+
+Moment = Annotated[AwareDatetime, AfterValidator(reasonable_year)]
 
 
 class AppointmentCreate(InputModel):
     pet_id: Id
     vet_id: Id
     service_id: Id | None = None
-    starts_at: AwareDatetime
+    starts_at: Moment
     # якщо не вказано, обчислюється з тривалості послуги
-    ends_at: AwareDatetime | None = None
+    ends_at: Moment | None = None
     reason: Str500 | None = None
 
 
@@ -22,8 +33,8 @@ class AppointmentUpdate(PatchModel):
 
     vet_id: Id | None = None
     service_id: Id | None = None
-    starts_at: AwareDatetime | None = None
-    ends_at: AwareDatetime | None = None
+    starts_at: Moment | None = None
+    ends_at: Moment | None = None
     status: AppointmentStatus | None = None
     reason: Str500 | None = None
 
@@ -37,3 +48,16 @@ class AppointmentRead(ORMModel):
     ends_at: datetime
     status: AppointmentStatus
     reason: str | None
+
+
+class Slot(BaseModel):
+    starts_at: datetime
+    ends_at: datetime
+
+
+class AvailableSlots(BaseModel):
+    vet_id: int
+    service_id: int
+    date: dt.date
+    duration_minutes: int
+    slots: list[Slot]

@@ -1,11 +1,19 @@
-from fastapi import APIRouter
+import datetime as dt
+from typing import Annotated
+
+from fastapi import APIRouter, Query
 from pydantic import AwareDatetime
 
 from app.core.deps import AdminUser, CurrentUser, DbSession, PageParams, PathId, QueryId
 from app.models import AppointmentStatus
-from app.schemas.appointment import AppointmentCreate, AppointmentRead, AppointmentUpdate
-from app.schemas.common import Page
-from app.services import appointments
+from app.schemas.appointment import (
+    AppointmentCreate,
+    AppointmentRead,
+    AppointmentUpdate,
+    AvailableSlots,
+)
+from app.schemas.common import MAX_ID, Page
+from app.services import appointments, scheduling
 
 router = APIRouter(prefix="/appointments", tags=["appointments"])
 
@@ -39,6 +47,18 @@ def create_appointment(data: AppointmentCreate, db: DbSession, actor: CurrentUse
     appointment = appointments.create_appointment(db, actor, data)
     db.commit()
     return appointment
+
+
+# має бути оголошений раніше за /{appointment_id}
+@router.get("/available-slots", response_model=AvailableSlots)
+def available_slots(
+    db: DbSession,
+    actor: CurrentUser,
+    vet_id: Annotated[int, Query(ge=1, le=MAX_ID)],
+    service_id: Annotated[int, Query(ge=1, le=MAX_ID)],
+    day: Annotated[dt.date, Query(alias="date", ge=dt.date(2000, 1, 1), le=dt.date(9000, 1, 1))],
+):
+    return scheduling.available_slots(db, vet_id, day, service_id)
 
 
 @router.get("/{appointment_id}", response_model=AppointmentRead)

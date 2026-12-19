@@ -2,7 +2,7 @@ from datetime import datetime
 
 import pytest
 
-START = "2027-01-10T10:00:00Z"
+START = "2027-01-11T10:00:00Z"
 
 
 def payload(world, **changes):
@@ -41,7 +41,7 @@ def test_owner_books_only_own_pet(client, world):
         {"service_id": 999999},
         {"service_id": None},
         {"ends_at": START},
-        {"starts_at": "2027-01-10T10:00:00"},
+        {"starts_at": "2027-01-11T10:00:00"},
         {"status": "COMPLETED"},
     ],
 )

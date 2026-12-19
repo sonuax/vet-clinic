@@ -1,4 +1,4 @@
-"""CRUD прийомів. Перевірка накладок буде в services/scheduling.py."""
+"""CRUD прийомів. Правила часу й накладок — у services/scheduling.py."""
 
 from datetime import datetime, timedelta
 
@@ -9,12 +9,11 @@ from app.models import (
     Appointment,
     AppointmentStatus,
     MedicalRecord,
-    Service,
     User,
     UserRole,
 )
 from app.schemas.appointment import AppointmentCreate, AppointmentUpdate
-from app.services import pets
+from app.services import pets, scheduling
 from app.services.common import apply_changes, paginate
 from app.services.errors import ConflictError, ForbiddenError, InvalidDataError, NotFoundError
 
@@ -54,19 +53,6 @@ def list_appointments(
     return paginate(db, query, limit, offset)
 
 
-def _check_vet(db: Session, vet_id: int) -> None:
-    vet = db.get(User, vet_id)
-    if vet is None or vet.role != UserRole.VET or not vet.is_active:
-        raise InvalidDataError("vet_id має вказувати на активного лікаря")
-
-
-def _active_service(db: Session, service_id: int) -> Service:
-    service = db.get(Service, service_id)
-    if service is None or not service.is_active:
-        raise InvalidDataError("service_id має вказувати на активну послугу")
-    return service
-
-
 def _check_times(starts_at: datetime, ends_at: datetime) -> None:
     if ends_at <= starts_at:
         raise InvalidDataError("Час завершення має бути пізніше за початок")
@@ -74,14 +60,23 @@ def _check_times(starts_at: datetime, ends_at: datetime) -> None:
 
 def create_appointment(db: Session, actor: User, data: AppointmentCreate) -> Appointment:
     pets.get_pet(db, actor, data.pet_id)
-    _check_vet(db, data.vet_id)
-    service = _active_service(db, data.service_id) if data.service_id else None
+    # власник не задає тривалість сам, інакше міг би «втиснутися» у зайнятий час
+    if actor.role == UserRole.OWNER and (data.service_id is None or data.ends_at is not None):
+        raise InvalidDataError("Вкажіть service_id без ends_at: тривалість визначає послуга")
+    service = scheduling.get_active_service(db, data.service_id) if data.service_id else None
     ends_at = data.ends_at
     if ends_at is None:
         if service is None:
             raise InvalidDataError("Вкажіть ends_at або service_id")
         ends_at = data.starts_at + timedelta(minutes=service.duration_minutes)
     _check_times(data.starts_at, ends_at)
+    scheduling.check_not_past(data.starts_at)
+    scheduling.check_working_time(data.starts_at, ends_at)
+    scheduling.lock_pet(db, data.pet_id)
+    scheduling.get_active_vet(db, data.vet_id, lock=True)
+    scheduling.ensure_pet_free(db, data.pet_id, data.starts_at, ends_at)
+    scheduling.ensure_vet_free(db, data.vet_id, data.starts_at, ends_at)
+
     appointment = Appointment(**data.model_dump(exclude={"ends_at"}), ends_at=ends_at)
     db.add(appointment)
     db.flush()
@@ -98,16 +93,46 @@ def update_appointment(
             raise ForbiddenError("Власник може лише скасувати прийом")
         if appointment.status != AppointmentStatus.SCHEDULED:
             raise ConflictError("Скасувати можна лише запланований прийом")
-    if data.vet_id is not None and data.vet_id != appointment.vet_id:
-        _check_vet(db, data.vet_id)
-    if data.service_id is not None and data.service_id != appointment.service_id:
-        _active_service(db, data.service_id)
 
-    # перенесення лише початку зберігає тривалість прийому
-    duration = appointment.ends_at - appointment.starts_at
+    service = None
+    if data.service_id is not None and data.service_id != appointment.service_id:
+        service = scheduling.get_active_service(db, data.service_id)
+
     starts_at = data.starts_at or appointment.starts_at
+    # нова послуга задає нову тривалість; перенесення лише початку її зберігає
+    if service is not None:
+        duration = timedelta(minutes=service.duration_minutes)
+    else:
+        duration = appointment.ends_at - appointment.starts_at
     ends_at = data.ends_at or starts_at + duration
     _check_times(starts_at, ends_at)
+
+    status = data.status or appointment.status
+    vet_id = data.vet_id or appointment.vet_id
+    time_changed = (starts_at, ends_at) != (appointment.starts_at, appointment.ends_at)
+    vet_changed = vet_id != appointment.vet_id
+    revived = appointment.status == AppointmentStatus.CANCELLED != status
+    rescheduled = status == AppointmentStatus.SCHEDULED != appointment.status
+
+    # зміна лише статусу чи причини не перевіряє розклад: минулі прийоми теж треба закривати
+    if status != AppointmentStatus.CANCELLED:
+        if starts_at != appointment.starts_at or rescheduled:
+            scheduling.check_not_past(starts_at)
+        if time_changed:
+            scheduling.check_working_time(starts_at, ends_at)
+        if time_changed or revived:
+            scheduling.lock_pet(db, appointment.pet_id)
+            scheduling.ensure_pet_free(
+                db, appointment.pet_id, starts_at, ends_at, exclude_id=appointment.id
+            )
+        if time_changed or vet_changed or revived:
+            if vet_changed:
+                scheduling.get_active_vet(db, vet_id, lock=True)
+            else:
+                scheduling.lock_vet(db, vet_id)
+            scheduling.ensure_vet_free(db, vet_id, starts_at, ends_at, exclude_id=appointment.id)
+    elif vet_changed:
+        scheduling.get_active_vet(db, vet_id)
 
     apply_changes(appointment, data)
     appointment.ends_at = ends_at

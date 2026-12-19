@@ -1,5 +1,6 @@
 """Тести працюють з окремою базою <назва>_test на тому ж PostgreSQL."""
 
+from datetime import datetime, time, timezone
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -17,7 +18,7 @@ from app.db.seed import seed
 from app.db.session import get_db
 from app.main import app
 from app.models import Pet, Service, User, UserRole
-from app.services import users
+from app.services import scheduling, users
 
 BACKEND_DIR = Path(__file__).resolve().parents[1]
 
@@ -29,6 +30,25 @@ def fast_password_hashing():
     with pytest.MonkeyPatch.context() as patch:
         patch.setattr(bcrypt, "gensalt", lambda: original(rounds=4))
         yield
+
+
+# «зараз» у тестах, щоб фіксовані дати 2027 року завжди були в майбутньому
+TEST_NOW = datetime(2026, 12, 1, 8, 0, tzinfo=timezone.utc)
+
+
+@pytest.fixture(autouse=True)
+def clinic_schedule(monkeypatch):
+    """Тести не залежать від сьогоднішньої дати й локального .env."""
+    settings = get_settings()
+    for name, value in {
+        "clinic_timezone": "Europe/Kyiv",
+        "clinic_open": time(9, 0),
+        "clinic_close": time(18, 0),
+        "slot_step_minutes": 15,
+        "clinic_days_off": {7},
+    }.items():
+        monkeypatch.setattr(settings, name, value)
+    monkeypatch.setattr(scheduling, "now", lambda: TEST_NOW)
 
 
 @pytest.fixture(scope="session")
