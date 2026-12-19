@@ -87,6 +87,13 @@ def dose_formula(weight: Decimal | None, rate: Decimal | None, dose: Decimal | N
     return f"{_number(weight)} кг × {_number(rate)} мг/кг = {_number(dose)} мг"
 
 
+def dose_for(weight: Decimal | None, rate: Decimal | None) -> Decimal | None:
+    """Доза в мг до 0,1; None, якщо немає ваги чи норми або виходить менше 0,1 мг."""
+    if weight is None or rate is None:
+        return None
+    return (weight * rate).quantize(Decimal("0.1"), ROUND_HALF_UP) or None
+
+
 def build(pet: Pet, prescription, source: object) -> tuple[list[Item], list[str]]:
     """Процедури одного призначення (модель або вхідна схема) та попередження."""
     warnings: list[str] = []
@@ -94,17 +101,13 @@ def build(pet: Pet, prescription, source: object) -> tuple[list[Item], list[str]
     if prescription.interval_hours and not prescription.duration_days:
         warnings.append(f"«{name}»: не вказано тривалість курсу, заплановано лише першу процедуру")
 
-    dose = weight = None
     rate = prescription.dose_mg_per_kg
-    if rate is not None:
-        if pet.weight_kg is None:
-            warnings.append(f"«{name}»: у тварини не вказана вага, дозу не розраховано")
-        else:
-            dose = (pet.weight_kg * rate).quantize(Decimal("0.1"), ROUND_HALF_UP)
-            weight = pet.weight_kg
-            if not dose:
-                dose = weight = None
-                warnings.append(f"«{name}»: доза менша за 0,1 мг, перевірте вагу та норму")
+    dose = dose_for(pet.weight_kg, rate)
+    weight = pet.weight_kg if dose is not None else None
+    if rate is not None and pet.weight_kg is None:
+        warnings.append(f"«{name}»: у тварини не вказана вага, дозу не розраховано")
+    elif rate is not None and dose is None:
+        warnings.append(f"«{name}»: доза менша за 0,1 мг, перевірте вагу та норму")
 
     by_time: dict[datetime, Item] = {}
     merged = 0
@@ -271,6 +274,29 @@ def regenerate(db: Session, plan: TreatmentPlan, prescription: Prescription) -> 
         for item in items
         if item.scheduled_at > current and item.scheduled_at not in kept_times
     )
+    db.flush()
+
+
+def recalculate_doses(db: Session, pet: Pet) -> None:
+    """Після зміни ваги оновлює дози лише майбутніх PLANNED процедур тварини."""
+    query = (
+        select(TreatmentProcedure, Prescription.dose_mg_per_kg)
+        .join(Prescription, TreatmentProcedure.prescription_id == Prescription.id)
+        .join(TreatmentPlan, TreatmentProcedure.plan_id == TreatmentPlan.id)
+        .where(
+            TreatmentPlan.pet_id == pet.id,
+            Prescription.dose_mg_per_kg.is_not(None),
+            TreatmentProcedure.status == ProcedureStatus.PLANNED,
+            TreatmentProcedure.scheduled_at > scheduling.now(),
+        )
+        # щоб одночасна відмітка DONE не отримала нову дозу
+        .with_for_update(of=TreatmentProcedure)
+    )
+    for procedure, rate in db.execute(query):
+        dose = dose_for(pet.weight_kg, rate)
+        procedure.dose_mg = dose
+        procedure.dose_weight_kg = pet.weight_kg if dose is not None else None
+        procedure.dose_mg_per_kg = rate if dose is not None else None
     db.flush()
 
 

@@ -3,7 +3,7 @@ from sqlalchemy.orm import Session
 
 from app.models import Appointment, MedicalRecord, Pet, TreatmentPlan, User, UserRole
 from app.schemas.pet import PetCreate, PetUpdate
-from app.services import photos
+from app.services import photos, treatment_schedule
 from app.services.common import apply_changes, paginate
 from app.services.errors import ConflictError, ForbiddenError, InvalidDataError, NotFoundError
 
@@ -78,8 +78,11 @@ def create_pet(db: Session, actor: User, data: PetCreate) -> Pet:
 def update_pet(db: Session, actor: User, pet_id: int, data: PetUpdate) -> Pet:
     pet = get_pet(db, actor, pet_id)
     _check_microchip(db, data.microchip, pet.id)
+    previous_weight = pet.weight_kg
     apply_changes(pet, data)
     db.flush()
+    if pet.weight_kg != previous_weight:
+        treatment_schedule.recalculate_doses(db, pet)
     return pet
 
 
