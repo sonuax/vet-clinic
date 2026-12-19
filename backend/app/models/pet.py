@@ -4,7 +4,8 @@ from decimal import Decimal
 from sqlalchemy import ForeignKey, Numeric, String, func
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
-from app.db.base import Base, TZDateTime
+from app.db.base import Base, TZDateTime, str_enum
+from app.models.enums import Sex
 
 
 class Pet(Base):
@@ -15,6 +16,8 @@ class Pet(Base):
     name: Mapped[str] = mapped_column(String(100))
     species: Mapped[str] = mapped_column(String(50))
     breed: Mapped[str | None] = mapped_column(String(100))
+    sex: Mapped[Sex] = mapped_column(str_enum(Sex), server_default=Sex.UNKNOWN.value)
+    microchip: Mapped[str | None] = mapped_column(String(32), unique=True)
     birth_date: Mapped[date | None]
     weight_kg: Mapped[Decimal | None] = mapped_column(Numeric(5, 2))
     created_at: Mapped[datetime] = mapped_column(TZDateTime, server_default=func.now())

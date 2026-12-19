@@ -7,6 +7,24 @@ class UserRole(StrEnum):
     OWNER = "OWNER"
 
 
+class Sex(StrEnum):
+    MALE = "MALE"
+    FEMALE = "FEMALE"
+    UNKNOWN = "UNKNOWN"
+
+
+class PrescriptionKind(StrEnum):
+    MEDICATION = "MEDICATION"
+    PROCEDURE = "PROCEDURE"
+    VACCINATION = "VACCINATION"
+
+
+class ReminderChannel(StrEnum):
+    EMAIL = "EMAIL"
+    TELEGRAM = "TELEGRAM"
+    IN_APP = "IN_APP"
+
+
 class AppointmentStatus(StrEnum):
     SCHEDULED = "SCHEDULED"
     COMPLETED = "COMPLETED"
