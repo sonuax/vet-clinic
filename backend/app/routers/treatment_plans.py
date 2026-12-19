@@ -13,6 +13,7 @@ from app.core.deps import (
 )
 from app.models import TreatmentPlanStatus, User, UserRole
 from app.schemas.common import Page
+from app.schemas.procedure import PreviewRequest, PreviewResponse
 from app.schemas.treatment import (
     PrescriptionCreate,
     PrescriptionRead,
@@ -21,7 +22,7 @@ from app.schemas.treatment import (
     TreatmentPlanRead,
     TreatmentPlanUpdate,
 )
-from app.services import treatment_plans
+from app.services import treatment_plans, treatment_schedule
 
 router = APIRouter(prefix="/treatment-plans", tags=["treatment-plans"])
 
@@ -53,6 +54,12 @@ def create_plan(data: TreatmentPlanCreate, db: DbSession, actor: VetUser):
     plan = treatment_plans.create_plan(db, actor, data)
     db.commit()
     return plan
+
+
+@router.post("/preview", response_model=PreviewResponse)
+def preview_schedule(data: PreviewRequest, db: DbSession, actor: Staff):
+    """Графік без збереження."""
+    return treatment_schedule.preview(db, actor, data.pet_id, data.prescriptions)
 
 
 @router.get("/{plan_id}", response_model=TreatmentPlanRead)

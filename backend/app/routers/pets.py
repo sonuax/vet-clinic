@@ -1,12 +1,12 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, UploadFile
 
 from app.core.deps import CurrentUser, DbSession, PageParams, PathId, QueryId, Search, require_roles
 from app.models import User, UserRole
 from app.schemas.common import Page
 from app.schemas.pet import PetCreate, PetRead, PetUpdate
-from app.services import pets
+from app.services import pets, photos
 
 router = APIRouter(prefix="/pets", tags=["pets"])
 
@@ -52,7 +52,17 @@ def update_pet(pet_id: PathId, data: PetUpdate, db: DbSession, actor: CurrentUse
     return pet
 
 
+@router.post("/{pet_id}/photo", response_model=PetRead)
+def upload_photo(pet_id: PathId, file: UploadFile, db: DbSession, actor: CurrentUser):
+    content = file.file.read(photos.MAX_PHOTO_BYTES + 1)
+    pet, previous = pets.set_photo(db, actor, pet_id, content)
+    db.commit()
+    photos.delete(previous)
+    return pet
+
+
 @router.delete("/{pet_id}", status_code=204)
 def delete_pet(pet_id: PathId, db: DbSession, actor: PetRemover) -> None:
-    pets.delete_pet(db, actor, pet_id)
+    photo = pets.delete_pet(db, actor, pet_id)
     db.commit()
+    photos.delete(photo)

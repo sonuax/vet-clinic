@@ -1,7 +1,9 @@
 from fastapi import APIRouter, FastAPI, Request
 from fastapi.responses import JSONResponse
+from fastapi.staticfiles import StaticFiles
 from sqlalchemy.exc import IntegrityError
 
+from app.core.config import get_settings
 from app.routers import (
     appointments,
     auth,
@@ -11,6 +13,7 @@ from app.routers import (
     reports,
     services,
     treatment_plans,
+    treatment_procedures,
     users,
 )
 from app.services.errors import (
@@ -51,6 +54,7 @@ for module in (
     appointments,
     medical_records,
     treatment_plans,
+    treatment_procedures,
     reminders,
     reports,
 ):
@@ -63,3 +67,6 @@ def health() -> dict[str, str]:
 
 
 app.include_router(api)
+
+# фото тварин; теки ще може не бути, вона з'являється з першим завантаженням
+app.mount("/media", StaticFiles(directory=get_settings().media_dir, check_dir=False), name="media")

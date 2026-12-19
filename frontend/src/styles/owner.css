@@ -26,9 +26,11 @@
 .row-body strong { display: block; font-weight: 900; }
 
 .dose { display: flex; align-items: center; gap: 12px; padding: 4px 12px; border-radius: 14px; }
-.dose-mark { display: grid; place-items: center; flex-shrink: 0; width: 26px; height: 26px; border-radius: 999px; background: var(--bg); }
+.dose-mark { color: var(--primary-dark); font-weight: 900; display: grid; place-items: center; flex-shrink: 0; width: 26px; height: 26px; border-radius: 999px; background: var(--bg); }
 .dose-time { font-weight: 900; color: var(--primary-dark); }
-.dose-name { flex: 1; font-weight: 600; }
+.dose-name { flex: 1; min-width: 0; overflow-wrap: anywhere; font-weight: 600; }
+.dose-note { display: block; font-weight: 400; }
+.dose-done { flex-shrink: 0; padding: 4px 12px; border: 1.5px solid var(--primary); border-radius: 999px; background: var(--surface); color: var(--primary); font-size: 13px; font-weight: 800; }
 .dose.past .dose-time, .dose.past .dose-name { color: var(--text-muted); }
 .dose.next { padding-block: 10px; background: var(--primary-light); }
 .dose.next .dose-mark { background: var(--accent); }

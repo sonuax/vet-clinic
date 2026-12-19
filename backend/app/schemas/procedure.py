@@ -1,0 +1,73 @@
+from datetime import datetime
+from decimal import Decimal
+from typing import Literal
+
+from pydantic import AwareDatetime, Field, computed_field
+
+from app.models import ProcedureStatus
+from app.schemas.common import Id, InputModel, ORMModel
+from app.schemas.treatment import PrescriptionCreate
+from app.services.treatment_schedule import dose_formula
+
+
+class Dose(ORMModel):
+    dose_mg: Decimal | None
+    dose_weight_kg: Decimal | None = Field(exclude=True)
+    dose_mg_per_kg: Decimal | None = Field(exclude=True)
+
+    @computed_field
+    @property
+    def dose_formula(self) -> str | None:
+        return dose_formula(self.dose_weight_kg, self.dose_mg_per_kg, self.dose_mg)
+
+
+class ProcedureRead(Dose):
+    id: int
+    plan_id: int
+    pet_id: int
+    prescription_id: int | None
+    name: str
+    dosage: str | None
+    scheduled_at: datetime
+    status: ProcedureStatus
+    completed_at: datetime | None
+    rescheduled: bool
+
+
+class ProcedureMark(InputModel):
+    status: Literal[ProcedureStatus.DONE, ProcedureStatus.SKIPPED]
+    completed_at: AwareDatetime | None = None
+
+
+class PreviewRequest(InputModel):
+    pet_id: Id
+    prescriptions: list[PrescriptionCreate] = Field(min_length=1, max_length=50)
+
+
+class PreviewItem(Dose):
+    prescription_id: int | None
+    name: str
+    dosage: str | None
+    scheduled_at: datetime
+    rescheduled: bool
+
+
+class ConflictItem(ORMModel):
+    prescription_id: int | None
+    name: str
+    scheduled_at: datetime
+
+
+class Conflict(ORMModel):
+    first: ConflictItem
+    second: ConflictItem
+    gap_minutes: int
+    move: ConflictItem
+    suggested_at: datetime | None
+    shift_minutes: int | None
+
+
+class PreviewResponse(ORMModel):
+    procedures: list[PreviewItem]
+    conflicts: list[Conflict]
+    warnings: list[str]

@@ -20,9 +20,14 @@ class Pet(Base):
     microchip: Mapped[str | None] = mapped_column(String(32), unique=True)
     birth_date: Mapped[date | None]
     weight_kg: Mapped[Decimal | None] = mapped_column(Numeric(5, 2))
+    photo: Mapped[str | None] = mapped_column(String(64))  # ім'я файлу в MEDIA_DIR/pets
     created_at: Mapped[datetime] = mapped_column(TZDateTime, server_default=func.now())
 
     owner: Mapped["User"] = relationship(back_populates="pets")
     appointments: Mapped[list["Appointment"]] = relationship(back_populates="pet")
     medical_records: Mapped[list["MedicalRecord"]] = relationship(back_populates="pet")
     treatment_plans: Mapped[list["TreatmentPlan"]] = relationship(back_populates="pet")
+
+    @property
+    def photo_url(self) -> str | None:
+        return f"/media/pets/{self.photo}" if self.photo else None

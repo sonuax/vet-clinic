@@ -7,10 +7,11 @@ import chevron from '../../assets/chevron.svg'
 import clockNow from '../../assets/clock-now.svg'
 import clock from '../../assets/clock.svg'
 import plus from '../../assets/plus.svg'
+import { markDone, type Procedure } from '../../api/clinic'
 import { useAuth } from '../../context/AuthContext'
 import '../../styles/owner.css'
 import { PetPhoto } from './PetPhoto'
-import { dayKey, dayLabel, daysBetween, dosesOn, longDate, monthLabel, plural, timeLabel } from './schedule'
+import { dayKey, dayLabel, daysBetween, longDate, monthLabel, plural, timeLabel } from './schedule'
 import { useOwnerData, type OwnerData } from './useOwnerData'
 
 export default function OwnerDashboard() {
@@ -23,6 +24,9 @@ export default function OwnerDashboard() {
 function Home({ data }: { data: OwnerData }) {
   const { user } = useAuth()
   const [selected, setSelected] = useState<number | null>(null)
+  const [procedures, setProcedures] = useState<Procedure[]>(data.procedures)
+  const [saving, setSaving] = useState<number[]>([])
+  const [markError, setMarkError] = useState('')
   const now = new Date()
   const today = dayKey(now)
 
@@ -33,11 +37,24 @@ function Home({ data }: { data: OwnerData }) {
     plan.prescriptions.map((item) => ({ item, plan, pet: petById.get(plan.pet_id)! })),
   )
 
-  const doses = prescriptions
-    .flatMap(({ item, plan, pet }) => dosesOn(item, plan, today).map((time) => ({ time, item, pet })))
-    .sort((a, b) => a.time.getTime() - b.time.getTime())
-  const nextDose = doses.findIndex((dose) => dose.time >= now)
-  const remaining = nextDose === -1 ? 0 : doses.length - nextDose
+  const doses = procedures.filter((dose) => visible(dose.pet_id))
+  const planned = doses.filter((dose) => dose.status === 'PLANNED')
+  const next = planned.find((dose) => new Date(dose.scheduled_at) >= now)
+  // прострочені теж ще треба виконати
+  const remaining = planned.length
+
+  async function complete(id: number) {
+    setSaving((ids) => [...ids, id])
+    setMarkError('')
+    try {
+      const updated = await markDone(id)
+      setProcedures((items) => items.map((item) => (item.id === id ? updated : item)))
+    } catch (err) {
+      setMarkError(err instanceof Error ? err.message : 'Не вдалося зберегти')
+    } finally {
+      setSaving((ids) => ids.filter((item) => item !== id))
+    }
+  }
 
   const upcoming = prescriptions
     .map((entry) => ({ ...entry, date: new Date(entry.item.first_dose_at) }))
@@ -110,19 +127,29 @@ function Home({ data }: { data: OwnerData }) {
         <section className="appear">
           <h2 className="section-title">Сьогодні</h2>
           {doses.length === 0 && <p className="muted">Призначень на сьогодні немає.</p>}
+          {markError && <p className="small error" role="alert">{markError}</p>}
           <ul className="rows">
-            {doses.map((dose, index) => {
-              const state = index === nextDose ? 'next' : dose.time < now ? 'past' : ''
+            {doses.map((dose) => {
+              const time = new Date(dose.scheduled_at)
+              const state = dose === next ? 'next' : dose.status !== 'PLANNED' || time < now ? 'past' : ''
               return (
-                <li key={`${dose.item.id}-${dose.time.getTime()}`} className={`dose ${state}`}>
+                <li key={dose.id} className={`dose ${state}`}>
                   <span className="dose-mark">
-                    <img src={state === 'next' ? clockNow : clock} alt="" />
+                    {dose.status === 'DONE' ? '✓' : <img src={state === 'next' ? clockNow : clock} alt="" />}
                   </span>
-                  <span className="dose-time">{timeLabel(dose.time)}</span>
+                  <span className="dose-time">{timeLabel(time)}</span>
                   <span className="dose-name">
-                    {dose.item.name} {dose.item.dosage}
-                    {selected === null && <span className="small muted"> · {dose.pet.name}</span>}
+                    {dose.name} {dose.dosage}
+                    {selected === null && <span className="small muted"> · {petById.get(dose.pet_id)?.name}</span>}
+                    {dose.dose_formula && <span className="dose-note small muted">{dose.dose_formula}</span>}
+                    {dose.rescheduled && <span className="dose-note small muted">перенесено з нічних годин</span>}
                   </span>
+                  {dose.status === 'PLANNED' && (
+                    <button className="dose-done" disabled={saving.includes(dose.id)} onClick={() => complete(dose.id)}>
+                      Виконано
+                    </button>
+                  )}
+                  {dose.status === 'SKIPPED' && <span className="small muted">пропущено</span>}
                 </li>
               )
             })}

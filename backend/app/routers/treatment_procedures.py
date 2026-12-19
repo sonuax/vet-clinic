@@ -1,0 +1,46 @@
+from datetime import date
+from typing import Annotated
+
+from fastapi import APIRouter, Query
+
+from app.core.deps import CurrentUser, DbSession, PageParams, PathId, QueryId
+from app.models import TreatmentPlanStatus
+from app.schemas.common import Page
+from app.schemas.procedure import ProcedureMark, ProcedureRead
+from app.services import treatment_schedule
+
+router = APIRouter(prefix="/treatment-procedures", tags=["treatment-procedures"])
+
+# межі років не дають переповнити дату під час переведення в інший пояс
+Day = Annotated[date | None, Query(alias="date", ge=date(2000, 1, 1), le=date(2100, 1, 1))]
+
+
+@router.get("", response_model=Page[ProcedureRead])
+def list_procedures(
+    db: DbSession,
+    actor: CurrentUser,
+    page: PageParams,
+    day: Day = None,
+    pet_id: QueryId = None,
+    plan_id: QueryId = None,
+    plan_status: TreatmentPlanStatus | None = None,
+):
+    return treatment_schedule.list_procedures(
+        db,
+        actor,
+        day=day,
+        pet_id=pet_id,
+        plan_id=plan_id,
+        plan_status=plan_status,
+        limit=page.limit,
+        offset=page.offset,
+    )
+
+
+@router.patch("/{procedure_id}", response_model=ProcedureRead)
+def mark_procedure(
+    procedure_id: PathId, data: ProcedureMark, db: DbSession, actor: CurrentUser
+):
+    procedure = treatment_schedule.mark(db, actor, procedure_id, data.status, data.completed_at)
+    db.commit()
+    return procedure
