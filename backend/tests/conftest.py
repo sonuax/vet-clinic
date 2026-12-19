@@ -1,20 +1,34 @@
 """Тести працюють з окремою базою <назва>_test на тому ж PostgreSQL."""
 
 from pathlib import Path
+from types import SimpleNamespace
 
+import bcrypt
 import pytest
 from alembic import command
 from alembic.config import Config
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine, make_url, text
+from sqlalchemy import create_engine, make_url, select, text
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
+from app.core.security import create_access_token
 from app.db.seed import seed
 from app.db.session import get_db
 from app.main import app
+from app.models import Pet, Service, User, UserRole
+from app.services import users
 
 BACKEND_DIR = Path(__file__).resolve().parents[1]
+
+
+@pytest.fixture(scope="session", autouse=True)
+def fast_password_hashing():
+    """Мінімальна вартість bcrypt, щоб тести не витрачали час на хешування."""
+    original = bcrypt.gensalt
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(bcrypt, "gensalt", lambda: original(rounds=4))
+        yield
 
 
 @pytest.fixture(scope="session")
@@ -46,7 +60,10 @@ def db(engine):
     """Кожен тест виконується в транзакції, яка потім відкочується."""
     with engine.connect() as connection:
         transaction = connection.begin()
-        with Session(bind=connection, join_transaction_mode="create_savepoint") as session:
+        # expire_on_commit=False, як у SessionLocal застосунку
+        with Session(
+            bind=connection, join_transaction_mode="create_savepoint", expire_on_commit=False
+        ) as session:
             seed(session)
             yield session
         transaction.rollback()
@@ -54,7 +71,46 @@ def db(engine):
 
 @pytest.fixture
 def client(db):
-    app.dependency_overrides[get_db] = lambda: db
+    def request_session():
+        # кожен запит поводиться як нова сесія: без кешу й без незакомічених змін
+        db.expire_all()
+        yield db
+        db.rollback()
+
+    app.dependency_overrides[get_db] = request_session
     with TestClient(app) as client:
         yield client
     app.dependency_overrides.clear()
+
+
+def bearer(user: User) -> dict[str, str]:
+    return {"Authorization": f"Bearer {create_access_token(user.id)}"}
+
+
+@pytest.fixture
+def world(db):
+    """Користувачі кожної ролі, другі власник і лікар, тварини обох власників."""
+    extra = {
+        "other_owner": ("other@example.com", UserRole.OWNER),
+        "other_vet": ("vet2@example.com", UserRole.VET),
+    }
+    people = {
+        name: users.create_user(db, email=email, password="Password1!", full_name=name, role=role)
+        for name, (email, role) in extra.items()
+    }
+    for name in ("admin", "vet", "owner"):
+        people[name] = users.get_by_email(db, f"{name}@example.com")
+
+    pet = db.scalar(select(Pet).where(Pet.owner_id == people["owner"].id).order_by(Pet.id))
+    other_pet = Pet(owner_id=people["other_owner"].id, name="Чужий", species="Кіт")
+    db.add(other_pet)
+    service = db.scalar(select(Service).where(Service.name == "Первинний огляд"))
+    db.commit()
+
+    return SimpleNamespace(
+        **people,
+        pet=pet,
+        other_pet=other_pet,
+        service=service,
+        auth={name: bearer(user) for name, user in people.items()},
+    )

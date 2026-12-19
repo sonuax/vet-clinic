@@ -1,0 +1,79 @@
+from datetime import date, datetime
+from typing import Annotated, ClassVar
+
+from pydantic import AwareDatetime, Field
+
+from app.models import PrescriptionKind, TreatmentPlanStatus
+from app.schemas.common import Id, InputModel, ORMModel, PatchModel, Str100, Str255, Text
+
+IntervalHours = Annotated[int, Field(gt=0, le=8760)]
+DurationDays = Annotated[int, Field(gt=0, le=3650)]
+
+
+class PrescriptionCreate(InputModel):
+    kind: PrescriptionKind
+    name: Str255
+    dosage: Str100 | None = None
+    interval_hours: IntervalHours | None = None
+    duration_days: DurationDays | None = None
+    first_dose_at: AwareDatetime
+    notes: Text | None = None
+
+
+class PrescriptionUpdate(PatchModel):
+    nullable: ClassVar[frozenset[str]] = frozenset(
+        {"dosage", "interval_hours", "duration_days", "notes"}
+    )
+
+    kind: PrescriptionKind | None = None
+    name: Str255 | None = None
+    dosage: Str100 | None = None
+    interval_hours: IntervalHours | None = None
+    duration_days: DurationDays | None = None
+    first_dose_at: AwareDatetime | None = None
+    notes: Text | None = None
+
+
+class PrescriptionRead(ORMModel):
+    id: int
+    plan_id: int
+    kind: PrescriptionKind
+    name: str
+    dosage: str | None
+    interval_hours: int | None
+    duration_days: int | None
+    first_dose_at: datetime
+    notes: str | None
+
+
+class TreatmentPlanCreate(InputModel):
+    pet_id: Id
+    medical_record_id: Id | None = None
+    title: Str255
+    description: Text | None = None
+    start_date: date
+    end_date: date | None = None
+    prescriptions: list[PrescriptionCreate] = Field(default_factory=list, max_length=50)
+
+
+class TreatmentPlanUpdate(PatchModel):
+    nullable: ClassVar[frozenset[str]] = frozenset({"description", "end_date"})
+
+    title: Str255 | None = None
+    description: Text | None = None
+    start_date: date | None = None
+    end_date: date | None = None
+    status: TreatmentPlanStatus | None = None
+
+
+class TreatmentPlanRead(ORMModel):
+    id: int
+    pet_id: int
+    vet_id: int
+    medical_record_id: int | None
+    title: str
+    description: str | None
+    start_date: date
+    end_date: date | None
+    status: TreatmentPlanStatus
+    prescriptions: list[PrescriptionRead]

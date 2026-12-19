@@ -38,6 +38,7 @@ class TreatmentPlan(Base):
         back_populates="plan",
         cascade="all, delete-orphan",
         passive_deletes=True,
+        order_by="Prescription.id",
     )
 
 
