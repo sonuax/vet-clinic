@@ -26,6 +26,13 @@ class Settings(BaseSettings):
     # вихідні дні тижня: 1 — понеділок … 7 — неділя
     clinic_days_off: set[Annotated[int, Field(ge=1, le=7)]] = {7}
 
+    # графік лікування: нічне вікно (місцевий час) і мінімум між різними призначеннями
+    night_start: time = time(23, 0)
+    night_end: time = time(7, 0)
+    procedure_min_gap_minutes: int = Field(default=30, ge=0, le=720)
+
+    media_dir: Path = BACKEND_DIR / "media"
+
     @field_validator("clinic_timezone")
     @classmethod
     def known_timezone(cls, value: str) -> str:

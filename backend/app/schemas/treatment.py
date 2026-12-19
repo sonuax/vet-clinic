@@ -1,4 +1,5 @@
 from datetime import date, datetime
+from decimal import Decimal
 from typing import Annotated, ClassVar
 
 from pydantic import AwareDatetime, Field
@@ -9,11 +10,14 @@ from app.schemas.common import Id, InputModel, ORMModel, PatchModel, Str100, Str
 IntervalHours = Annotated[int, Field(gt=0, le=8760)]
 DurationDays = Annotated[int, Field(gt=0, le=3650)]
 
+DoseRate = Annotated[Decimal, Field(gt=0, le=10000, max_digits=8, decimal_places=3)]
+
 
 class PrescriptionCreate(InputModel):
     kind: PrescriptionKind
     name: Str255
     dosage: Str100 | None = None
+    dose_mg_per_kg: DoseRate | None = None
     interval_hours: IntervalHours | None = None
     duration_days: DurationDays | None = None
     first_dose_at: AwareDatetime
@@ -22,12 +26,13 @@ class PrescriptionCreate(InputModel):
 
 class PrescriptionUpdate(PatchModel):
     nullable: ClassVar[frozenset[str]] = frozenset(
-        {"dosage", "interval_hours", "duration_days", "notes"}
+        {"dosage", "dose_mg_per_kg", "interval_hours", "duration_days", "notes"}
     )
 
     kind: PrescriptionKind | None = None
     name: Str255 | None = None
     dosage: Str100 | None = None
+    dose_mg_per_kg: DoseRate | None = None
     interval_hours: IntervalHours | None = None
     duration_days: DurationDays | None = None
     first_dose_at: AwareDatetime | None = None
@@ -40,6 +45,7 @@ class PrescriptionRead(ORMModel):
     kind: PrescriptionKind
     name: str
     dosage: str | None
+    dose_mg_per_kg: Decimal | None
     interval_hours: int | None
     duration_days: int | None
     first_dose_at: datetime

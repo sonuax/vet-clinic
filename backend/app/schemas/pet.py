@@ -60,3 +60,4 @@ class PetRead(ORMModel):
     microchip: str | None
     birth_date: date | None
     weight_kg: Decimal | None
+    photo_url: str | None

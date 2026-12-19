@@ -1,5 +1,7 @@
 """Тести працюють з окремою базою <назва>_test на тому ж PostgreSQL."""
 
+import os
+import tempfile
 from datetime import datetime, time, timezone
 from pathlib import Path
 from types import SimpleNamespace
@@ -13,6 +15,10 @@ from sqlalchemy import create_engine, make_url, select, text
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
+
+# фото з тестів не повинні потрапляти в backend/media; встановити до імпорту app.main
+os.environ["MEDIA_DIR"] = tempfile.mkdtemp(prefix="vet-media-")
+
 from app.core.security import create_access_token
 from app.db.seed import seed
 from app.db.session import get_db
@@ -46,6 +52,9 @@ def clinic_schedule(monkeypatch):
         "clinic_close": time(18, 0),
         "slot_step_minutes": 15,
         "clinic_days_off": {7},
+        "night_start": time(23, 0),
+        "night_end": time(7, 0),
+        "procedure_min_gap_minutes": 30,
     }.items():
         monkeypatch.setattr(settings, name, value)
     monkeypatch.setattr(scheduling, "now", lambda: TEST_NOW)

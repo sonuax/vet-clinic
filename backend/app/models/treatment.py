@@ -1,6 +1,7 @@
 from datetime import date, datetime
+from decimal import Decimal
 
-from sqlalchemy import CheckConstraint, ForeignKey, String, Text, func
+from sqlalchemy import CheckConstraint, ForeignKey, Numeric, String, Text, false, func
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base, TZDateTime, str_enum
@@ -49,6 +50,7 @@ class Prescription(Base):
     __table_args__ = (
         CheckConstraint("interval_hours > 0", name="interval_positive"),
         CheckConstraint("duration_days > 0", name="duration_positive"),
+        CheckConstraint("dose_mg_per_kg > 0", name="dose_positive"),
     )
 
     id: Mapped[int] = mapped_column(primary_key=True)
@@ -58,6 +60,7 @@ class Prescription(Base):
     kind: Mapped[PrescriptionKind] = mapped_column(str_enum(PrescriptionKind))
     name: Mapped[str] = mapped_column(String(255))
     dosage: Mapped[str | None] = mapped_column(String(100))
+    dose_mg_per_kg: Mapped[Decimal | None] = mapped_column(Numeric(8, 3))
     interval_hours: Mapped[int | None]
     duration_days: Mapped[int | None]
     first_dose_at: Mapped[datetime] = mapped_column(TZDateTime)
@@ -86,6 +89,20 @@ class TreatmentProcedure(Base):
     )
     notes: Mapped[str | None] = mapped_column(Text)
     completed_at: Mapped[datetime | None] = mapped_column(TZDateTime)
+    # перенесено з нічних годин
+    rescheduled: Mapped[bool] = mapped_column(server_default=false())
+    # доза та з чого її розраховано (вага й норма на момент генерації)
+    dose_mg: Mapped[Decimal | None] = mapped_column(Numeric(10, 1))
+    dose_weight_kg: Mapped[Decimal | None] = mapped_column(Numeric(5, 2))
+    dose_mg_per_kg: Mapped[Decimal | None] = mapped_column(Numeric(8, 3))
 
     plan: Mapped["TreatmentPlan"] = relationship(back_populates="procedures")
     prescription: Mapped["Prescription | None"] = relationship(back_populates="procedures")
+
+    @property
+    def pet_id(self) -> int:
+        return self.plan.pet_id
+
+    @property
+    def dosage(self) -> str | None:
+        return self.prescription.dosage if self.prescription else None

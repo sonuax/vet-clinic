@@ -8,6 +8,7 @@ export default defineConfig(({ mode }) => ({
     strictPort: true,
     proxy: {
       '/api': loadEnv(mode, '.', '').VITE_API_TARGET || 'http://localhost:8001',
+      '/media': loadEnv(mode, '.', '').VITE_API_TARGET || 'http://localhost:8001',
     },
   },
 }))

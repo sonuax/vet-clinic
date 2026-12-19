@@ -3,6 +3,7 @@ from sqlalchemy.orm import Session
 
 from app.models import Appointment, MedicalRecord, Pet, TreatmentPlan, User, UserRole
 from app.schemas.pet import PetCreate, PetUpdate
+from app.services import photos
 from app.services.common import apply_changes, paginate
 from app.services.errors import ConflictError, ForbiddenError, InvalidDataError, NotFoundError
 
@@ -82,10 +83,21 @@ def update_pet(db: Session, actor: User, pet_id: int, data: PetUpdate) -> Pet:
     return pet
 
 
-def delete_pet(db: Session, actor: User, pet_id: int) -> None:
+def set_photo(db: Session, actor: User, pet_id: int, content: bytes) -> tuple[Pet, str | None]:
+    """Повертає тварину та ім'я попереднього файлу: його видаляють після commit."""
+    pet = get_pet(db, actor, pet_id)
+    previous = pet.photo
+    pet.photo = photos.save(content)
+    db.flush()
+    return pet, previous
+
+
+def delete_pet(db: Session, actor: User, pet_id: int) -> str | None:
+    """Повертає ім'я файлу фото: його видаляють після commit."""
     pet = get_pet(db, actor, pet_id)
     for model in (Appointment, MedicalRecord, TreatmentPlan):
         if db.scalar(select(model.id).where(model.pet_id == pet.id).limit(1)) is not None:
             raise ConflictError("Тварина має медичну історію або прийоми, видалення неможливе")
     db.delete(pet)
     db.flush()
+    return pet.photo

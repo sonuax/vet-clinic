@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import * as api from '../../api/clinic'
+import { dayKey } from './schedule'
 
 export interface OwnerData {
   pets: api.Pet[]
@@ -7,6 +8,7 @@ export interface OwnerData {
   plans: api.TreatmentPlan[]
   services: api.Named[]
   vets: api.Vet[]
+  procedures: api.Procedure[]
 }
 
 export function useOwnerData() {
@@ -20,8 +22,11 @@ export function useOwnerData() {
       api.fetchActivePlans(),
       api.fetchServices(),
       api.fetchVets(),
+      api.fetchProcedures(dayKey(new Date())),
     ])
-      .then(([pets, appointments, plans, services, vets]) => setData({ pets, appointments, plans, services, vets }))
+      .then(([pets, appointments, plans, services, vets, procedures]) =>
+        setData({ pets, appointments, plans, services, vets, procedures }),
+      )
       .catch((err) => setError(err instanceof Error ? err.message : 'Не вдалося завантажити дані'))
   }, [])
 

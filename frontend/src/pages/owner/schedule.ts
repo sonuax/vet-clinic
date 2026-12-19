@@ -1,9 +1,4 @@
-/*
- * Дати в часовому поясі клініки та розклад прийому ліків.
- * Дози поки обчислюються з призначень; коли бекенд почне генерувати TreatmentProcedure,
- * «Сьогодні» треба перевести на них (разом зі статусом «виконано»).
- */
-import type { Prescription, TreatmentPlan } from '../../api/clinic'
+/* Дати в часовому поясі клініки. Графік лікування рахує бекенд. */
 
 const TIME_ZONE = 'Europe/Kyiv'
 const HOUR = 3_600_000
@@ -31,21 +26,4 @@ export function plural(count: number, one: string, few: string, many: string) {
   if (units === 1 && tens !== 11) return one
   if (units >= 2 && units <= 4 && (tens < 12 || tens > 14)) return few
   return many
-}
-
-export function dosesOn(prescription: Prescription, plan: TreatmentPlan, today: string): Date[] {
-  const first = Date.parse(prescription.first_dose_at)
-  if (plan.end_date && today > plan.end_date) return []
-  if (!prescription.interval_hours) {
-    return dayKey(new Date(first)) === today ? [new Date(first)] : []
-  }
-  const step = prescription.interval_hours * HOUR
-  const end = prescription.duration_days ? first + prescription.duration_days * 24 * HOUR : Infinity
-  // доба клініки повністю лежить у [північ UTC − 4 год, північ UTC + 28 год]
-  const from = Date.parse(today) - 4 * HOUR
-  const doses: Date[] = []
-  for (let time = first + Math.max(0, Math.ceil((from - first) / step)) * step; time < end && time <= from + 32 * HOUR; time += step) {
-    if (dayKey(new Date(time)) === today) doses.push(new Date(time))
-  }
-  return doses
 }
