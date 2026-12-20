@@ -94,7 +94,7 @@ export function ReminderGroups({
                         )
                       })}
                     </span>
-                    <span className="lead small" title="За скільки до події надійде нагадування">{LEAD[event.kind]}</span>
+                    <span className="reminder-lead small" title="За скільки до події надійде нагадування">{LEAD[event.kind]}</span>
                     <span className="send-time small muted">
                       <img src={clock} alt="" />
                       {withDate && `${shortDate(event.at)} · `}
