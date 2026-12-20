@@ -466,3 +466,77 @@ def test_poller_requests_updates_and_handles_them(client, world, db, bot, monkey
     poller.run()
     assert calls[0][0].endswith("/getUpdates") and calls[0][1]["timeout"] == 20 and calls[0][2] == 30
     assert handled[0]["update_id"] == 5
+
+
+# ---- тестове нагадування ----
+
+
+@pytest.fixture(autouse=True)
+def reset_test_limit():
+    reminders._last_test.clear()
+
+
+def send_test(client, world, role="owner"):
+    return client.post("/api/reminders/test", headers=world.auth[role])
+
+
+def test_test_reminder_goes_to_every_enabled_channel(client, world, db, sent):
+    connect_telegram(db, world.owner)
+    response = send_test(client, world)
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert {(r["channel"], r["ok"]) for r in body["results"]} == {("IN_APP", True), ("EMAIL", True), ("TELEGRAM", True)}
+    assert body["retry_after"] == 30
+    assert sent["email"][0][0] == "owner@example.com" and "Тестове" in sent["email"][0][1]
+    assert sent["telegram"][0][0] == "777" and "Тестове" in sent["telegram"][0][1]
+    # тест нічого не створює в списку нагадувань
+    assert client.get("/api/reminders", headers=world.auth["owner"]).json()["total"] == 0
+
+
+def test_test_reminder_skips_channels_owner_turned_off(client, world, db, sent):
+    client.patch("/api/auth/me", json={"notify_email": False}, headers=world.auth["owner"])
+    body = send_test(client, world).json()
+    assert [r["channel"] for r in body["results"]] == ["IN_APP"]  # Telegram не підключено, email вимкнено
+    assert sent == {"email": [], "telegram": []}
+
+
+def test_test_reminder_reports_each_channel_error(client, world, db, sent, monkeypatch):
+    connect_telegram(db, world.owner)
+    monkeypatch.setattr(delivery, "send_email", lambda *a: (_ for _ in ()).throw(delivery.DeliveryError("SMTP: ConnectionRefusedError")))
+    monkeypatch.setattr(telegram, "send_message", lambda *a: (_ for _ in ()).throw(RuntimeError("secret detail")))
+    results = {r["channel"]: r for r in send_test(client, world).json()["results"]}
+    assert results["IN_APP"]["ok"] is True
+    assert results["EMAIL"] == {"channel": "EMAIL", "ok": False, "error": "SMTP: ConnectionRefusedError"}
+    assert results["TELEGRAM"]["ok"] is False and "secret detail" not in results["TELEGRAM"]["error"]
+
+
+def test_test_reminder_not_configured_channels_show_error(client, world, db):
+    # SMTP і токен у тестах порожні, але власник підключив Telegram і не вимикав email
+    connect_telegram(db, world.owner)
+    results = {r["channel"]: r for r in send_test(client, world).json()["results"]}
+    assert "SMTP_HOST" in results["EMAIL"]["error"] and "TELEGRAM_BOT_TOKEN" in results["TELEGRAM"]["error"]
+
+
+def test_test_reminder_limited_to_once_per_30_seconds(client, world, sent, monkeypatch):
+    travel(monkeypatch, "2026-12-01T08:00:00")
+    assert send_test(client, world).status_code == 200
+    travel(monkeypatch, "2026-12-01T08:00:10")
+    early = send_test(client, world)
+    assert early.status_code == 429 and "20" in early.json()["detail"]
+    assert len(sent["email"]) == 1  # другий запит нічого не надіслав
+    # ліміт на користувача, а не загальний
+    assert send_test(client, world, "other_owner").status_code == 200
+    travel(monkeypatch, "2026-12-01T08:00:31")
+    assert send_test(client, world).status_code == 200
+
+
+def test_failed_test_still_counts_toward_limit(client, world, sent, monkeypatch):
+    monkeypatch.setattr(delivery, "send_email", lambda *a: (_ for _ in ()).throw(delivery.DeliveryError("x")))
+    assert send_test(client, world).status_code == 200
+    assert send_test(client, world).status_code == 429
+
+
+def test_only_owner_sends_test_reminder(client, world):
+    for role in ("vet", "admin"):
+        assert send_test(client, world, role).status_code == 403
+    assert client.post("/api/reminders/test").status_code == 401

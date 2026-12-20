@@ -27,6 +27,14 @@ export interface Reminder {
   procedure_id: number | null
 }
 
+/** За скільки до події приходить нагадування. */
+export const LEAD: Record<ReminderKind, string> = {
+  APPOINTMENT_24H: 'за 24 год',
+  APPOINTMENT_2H: 'за 2 год',
+  PROCEDURE: 'за 30 хв',
+  VACCINATION: 'за 3 дні',
+}
+
 const DAY = 24 * 3_600_000
 
 /** Майбутні: ще не надіслані, на тиждень уперед (щеплення нагадуються за 3 дні, тож із запасом). */
@@ -38,6 +46,14 @@ export const fetchSent = () =>
   list<Reminder>(
     `/reminders?status=SENT&status=FAILED&newest_first=true&date_from=${encodeURIComponent(new Date(Date.now() - 30 * DAY).toISOString())}`,
   )
+
+export interface TestResult {
+  results: { channel: ReminderChannel; ok: boolean; error: string | null }[]
+  retry_after: number
+}
+
+/** Тестове повідомлення в усі ввімкнені канали; не частіше разу на 30 секунд. */
+export const sendTest = () => request<TestResult>('/reminders/test', { method: 'POST' })
 
 export const fetchChannels = () => request<{ email: boolean; telegram: boolean }>('/reminders/channels')
 export const fetchUnread = () => request<{ count: number }>('/reminders/unread-count')

@@ -80,7 +80,7 @@ CSS-змінні в `src/index.css`, стилі екранів у `src/styles/`;
 | `/treatment-plans/preview` | — | POST: VET, ADMIN; нічого не зберігає | |
 | `/treatment-procedures` | як прийоми | PATCH (DONE/SKIPPED): OWNER своїх тварин, VET, ADMIN | date, pet_id, plan_id, plan_status |
 | `/pets/{id}/photo` | статика `/media/pets/` (без токена) | POST: як PATCH тварини | |
-| `/reminders` (+ `/channels`, `/unread-count`, `/{id}/read`, `/read-all`) | OWNER свої; VET своїх пацієнтів; ADMIN усі | прочитано: лише OWNER, лише отримане IN_APP | status (повторюване), channel, pet_id, date_from, date_to (за `remind_at`), newest_first |
+| `/reminders` (+ `/test`, `/channels`, `/unread-count`, `/{id}/read`, `/read-all`) | OWNER свої; VET своїх пацієнтів; ADMIN усі | прочитано: лише OWNER, лише отримане IN_APP | status (повторюване), channel, pet_id, date_from, date_to (за `remind_at`), newest_first |
 | `/auth/me` | усі | PATCH `notify_email`/`notify_telegram`, POST `/me/telegram/link`, DELETE `/me/telegram`: лише OWNER | |
 | `/reports/dashboard`, `/reports/summary`, `/reports/summary.csv`, `/reports/appointments` | ADMIN | — | period; date_from, date_to; vet_id, status |
 | `/treatment-plans` (+ `/{id}/prescriptions`) | як прийоми | створення: VET; PATCH і призначення: автор; видалення: автор або ADMIN | pet_id, vet_id, status |
@@ -145,6 +145,7 @@ CSS-змінні в `src/index.css`, стилі екранів у `src/styles/`;
 - `process_due` (щохвилини з `scheduler.py`): PENDING з `remind_at <= now`, по одному з `FOR UPDATE SKIP LOCKED`, commit після кожного. Успіх → SENT (для IN_APP це просто позначка), помилка → `error`, `attempts`+1, до `REMINDER_MAX_RETRIES` (3) повторів із паузою `REMINDER_RETRY_MINUTES`×спроба; далі FAILED. Помилки без сенсу повторювати (`retry=False`) → FAILED одразу. Подія вже минула → CANCELLED, користувач заблокований → CANCELLED.
 - Telegram: `/start <код>` у боті прив'язує чат (код одноразовий, 15 хв, у БД лише sha256); `/stop` відключає; один чат — один обліковий запис. Polling — потік у `telegram.Poller`; токен ніколи не потрапляє в тексти помилок.
 - Без токена чи SMTP сервер запускається, канал вимкнено з попередженням. У тестах `SCHEDULER_ENABLED=false`, відправлення підмінюють (`delivery.send_email`, `telegram.send_message`).
+- `POST /reminders/test` (OWNER): тестове повідомлення в усі ввімкнені канали (IN_APP, EMAIL, TELEGRAM) із результатом по кожному; не частіше разу на 30 с на користувача (429, ліміт у пам'яті процесу, рахується й після помилки). У списку нагадувань нічого не створює. У рядках списку біля часу — підпис «за 24 год / 2 год / 30 хв / 3 дні» (`LEAD` в `api/reminders.ts`).
 - Дашборд адміна: `reminders_sent` (за `sent_at` у періоді), `reminders_failed`, `reminders_change`.
 - Запускати один процес API: два процеси ділили б оновлення бота.
 
