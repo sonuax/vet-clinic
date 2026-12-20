@@ -21,5 +21,9 @@ class InvalidDataError(ServiceError):
     pass
 
 
+class RateLimitError(ServiceError):
+    """Занадто часті запити."""
+
+
 class UnavailableError(ServiceError):
     """Функція тимчасово недоступна: наприклад, канал не налаштовано."""

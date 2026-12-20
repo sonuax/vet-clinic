@@ -34,6 +34,19 @@ class ChannelAvailability(BaseModel):
     telegram: bool
 
 
+class SendTestChannel(BaseModel):
+    channel: ReminderChannel
+    ok: bool
+    # текст помилки, якщо ok = false
+    error: str | None
+
+
+class SendTestResult(BaseModel):
+    results: list[SendTestChannel]
+    # через скільки секунд можна надіслати наступне тестове
+    retry_after: int
+
+
 class UnreadCount(BaseModel):
     count: int
 

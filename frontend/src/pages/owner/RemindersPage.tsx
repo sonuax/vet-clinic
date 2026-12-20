@@ -14,6 +14,7 @@ import '../../styles/pages.css'
 
 const WHEN = ['Прийом: за 24 год', 'Прийом: за 2 год', 'Процедури: за 30 хв', 'Щеплення: за 3 дні']
 const POLL_MS = 3000
+const CHANNEL_NAME = { TELEGRAM: 'Telegram', EMAIL: 'Email', IN_APP: 'На сайті' }
 
 export default function RemindersPage() {
   const { user, setUser } = useAuth()
@@ -27,6 +28,15 @@ export default function RemindersPage() {
   const [busy, setBusy] = useState(false)
   const [link, setLink] = useState<string | null>(null)
   const waiting = useRef(false)
+  const [test, setTest] = useState<api.TestResult['results'] | null>(null)
+  const [cooldown, setCooldown] = useState(0)
+
+  // кнопка тесту розблокується через 30 секунд після натискання
+  useEffect(() => {
+    if (cooldown <= 0) return
+    const timer = setTimeout(() => setCooldown(cooldown - 1), 1000)
+    return () => clearTimeout(timer)
+  }, [cooldown])
 
   const load = useCallback(() => {
     setItems(null)
@@ -93,6 +103,24 @@ export default function RemindersPage() {
       setLink(null)
       await load()
     })
+
+  const sendTest = async () => {
+    setBusy(true)
+    setError('')
+    try {
+      const response = await api.sendTest()
+      setTest(response.results)
+      setCooldown(response.retry_after)
+    } catch (err) {
+      setTest(null)
+      setError(err instanceof Error ? err.message : 'Не вдалося надіслати тест')
+      // сервер каже, скільки лишилося: «зачекайте ще N с»
+      const left = err instanceof Error ? Number(err.message.match(/ще (\d+) с/)?.[1]) : NaN
+      if (left) setCooldown(left)
+    } finally {
+      setBusy(false)
+    }
+  }
 
   const read = (id?: number) =>
     run(async () => {
@@ -161,6 +189,21 @@ export default function RemindersPage() {
           busy={busy}
         />
         <Channel icon={summaryBell} title="На сайті" note="завжди увімкнено" on busy={busy} />
+        <button className="btn btn-secondary test-send" disabled={busy || cooldown > 0} onClick={sendTest}>
+          {cooldown > 0 ? `Надіслати ще раз через ${cooldown} с` : 'Надіслати тестове нагадування'}
+        </button>
+        {test && (
+          <ul className="test-results small" aria-live="polite">
+            {test.map((item) => (
+              <li key={item.channel} className={item.ok ? 'ok' : 'bad'}>
+                <b aria-hidden>{item.ok ? '✓' : '✕'}</b>
+                <span>
+                  <strong>{CHANNEL_NAME[item.channel]}</strong>: {item.ok ? 'надіслано' : (item.error ?? 'помилка').replace(/^Telegram:\s*/, '')}
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
         <h3>Коли нагадувати</h3>
         {WHEN.map((label) => (
           <p key={label} className="timing small">{label}</p>

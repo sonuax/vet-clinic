@@ -8,7 +8,7 @@ from fastapi import APIRouter, Depends, Query
 from app.core.deps import CurrentUser, DbSession, PageParams, PathId, QueryId, require_roles
 from app.models import ReminderChannel, ReminderStatus, UserRole
 from app.schemas.common import Page
-from app.schemas.reminder import ChannelAvailability, ReminderRead, UnreadCount
+from app.schemas.reminder import ChannelAvailability, ReminderRead, SendTestResult, UnreadCount
 from app.services import delivery, reminders
 
 router = APIRouter(prefix="/reminders", tags=["reminders"])
@@ -45,6 +45,12 @@ def list_reminders(
 @router.get("/channels", response_model=ChannelAvailability)
 def channels(actor: CurrentUser):
     return {"email": delivery.email_enabled(), "telegram": delivery.telegram_enabled()}
+
+
+@router.post("/test", response_model=SendTestResult)
+def send_test(actor: OwnerUser):
+    """Тестове нагадування в усі ввімкнені канали; результат по кожному каналу."""
+    return reminders.send_test(actor)
 
 
 @router.get("/unread-count", response_model=UnreadCount)

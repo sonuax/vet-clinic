@@ -25,6 +25,7 @@ from app.services.errors import (
     ForbiddenError,
     InvalidDataError,
     NotFoundError,
+    RateLimitError,
     ServiceError,
     UnavailableError,
 )
@@ -48,6 +49,7 @@ ERROR_STATUS = {
     ForbiddenError: 403,
     ConflictError: 409,
     InvalidDataError: 422,
+    RateLimitError: 429,
     UnavailableError: 503,
 }
 

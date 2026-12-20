@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import type { ReminderChannel, ReminderEvent, ReminderKind } from '../../api/reminders'
+import { LEAD, type ReminderChannel, type ReminderEvent, type ReminderKind } from '../../api/reminders'
 import bell from '../../assets/ch-bell.svg'
 import mail from '../../assets/ch-mail.svg'
 import send from '../../assets/ch-send.svg'
@@ -94,6 +94,7 @@ export function ReminderGroups({
                         )
                       })}
                     </span>
+                    <span className="lead small" title="За скільки до події надійде нагадування">{LEAD[event.kind]}</span>
                     <span className="send-time small muted">
                       <img src={clock} alt="" />
                       {withDate && `${shortDate(event.at)} · `}

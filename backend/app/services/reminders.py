@@ -8,6 +8,8 @@
 """
 
 import logging
+import math
+import threading
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 
@@ -33,7 +35,7 @@ from app.models import (
     UserRole,
 )
 from app.services import delivery, scheduling
-from app.services.errors import NotFoundError, ForbiddenError
+from app.services.errors import ForbiddenError, NotFoundError, RateLimitError
 
 log = logging.getLogger("vetclinic.reminders")
 
@@ -323,6 +325,49 @@ def process_due(db: Session) -> int:
         db.commit()
         handled += 1
     return handled
+
+
+# ---- тестове нагадування ----
+
+TEST_INTERVAL = timedelta(seconds=30)
+_last_test: dict[int, datetime] = {}
+_test_lock = threading.Lock()
+
+
+def send_test(owner: User) -> dict:
+    """Одразу надсилає коротке тестове повідомлення в усі ввімкнені канали власника.
+
+    Не більше одного разу на 30 секунд (рахується навіть після помилки, щоб не засипати
+    чужу скриньку). Ліміт зберігається в пам'яті процесу: сервер запускають одним процесом.
+    """
+    now = scheduling.now()
+    with _test_lock:
+        last = _last_test.get(owner.id)
+        if last is not None and now - last < TEST_INTERVAL:
+            wait = math.ceil((TEST_INTERVAL - (now - last)).total_seconds())
+            raise RateLimitError(f"Тестове нагадування можна надсилати раз на 30 секунд, зачекайте ще {wait} с")
+        _last_test[owner.id] = now
+
+    title = "Тестове нагадування"
+    body = f"{title}\nЯкщо ви це бачите, нагадування надходитимуть сюди.\n\nVetConnect"
+    results = [{"channel": ReminderChannel.IN_APP, "ok": True, "error": None}]
+
+    def attempt(channel: ReminderChannel, send) -> None:
+        try:
+            send()
+        except delivery.DeliveryError as error:
+            results.append({"channel": channel, "ok": False, "error": str(error)})
+        except Exception:
+            log.exception("Тестове нагадування, канал %s", channel)
+            results.append({"channel": channel, "ok": False, "error": "Несподівана помилка, дивіться журнал сервера"})
+        else:
+            results.append({"channel": channel, "ok": True, "error": None})
+
+    if owner.notify_email:
+        attempt(ReminderChannel.EMAIL, lambda: delivery.send_email(owner.email, f"Нагадування: {title}", body))
+    if owner.notify_telegram and owner.telegram_chat_id:
+        attempt(ReminderChannel.TELEGRAM, lambda: delivery.send_telegram(owner.telegram_chat_id, body))
+    return {"results": results, "retry_after": int(TEST_INTERVAL.total_seconds())}
 
 
 # ---- списки й позначки «прочитано» ----
