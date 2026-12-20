@@ -1,0 +1,343 @@
+import { useEffect, useState, type FormEvent } from 'react'
+import { useNavigate, useSearchParams } from 'react-router-dom'
+import * as api from '../../api/clinic'
+import add from '../../assets/plan-add.svg'
+import alertIcon from '../../assets/plan-alert.svg'
+import moon from '../../assets/plan-moon.svg'
+import save from '../../assets/plan-save.svg'
+import scale from '../../assets/plan-scale.svg'
+import '../../styles/owner.css'
+import '../../styles/pages.css'
+import '../../styles/vet.css'
+import { PetPhoto } from '../owner/PetPhoto'
+import { addDays, dayKey, dayLabel, fromClinicInput, fromKey, number, plural, shortDate, timeLabel, weekdayLabel } from '../owner/schedule'
+
+const KINDS = { MEDICATION: 'Препарат', PROCEDURE: 'Процедура', VACCINATION: 'Вакцинація' }
+const NAME_LABEL = { MEDICATION: 'Назва препарату', PROCEDURE: 'Назва процедури', VACCINATION: 'Назва вакцини' }
+
+const empty = () => ({
+  name: '',
+  dosage: '',
+  rate: '',
+  interval: '',
+  duration: '',
+  first: `${addDays(dayKey(new Date()), 1)}T09:00`,
+})
+type Draft = ReturnType<typeof empty>
+
+const message = (err: unknown) => (err instanceof Error ? err.message : 'Сталася помилка')
+const every = (item: api.PrescriptionInput) =>
+  item.interval_hours && item.duration_days
+    ? `кожні ${item.interval_hours} год · ${item.duration_days} ${plural(item.duration_days, 'день', 'дні', 'днів')}`
+    : `одноразово ${shortDate(new Date(item.first_dose_at))}`
+
+/** «Новий план лікування» за макетом «06»: зберегти можна лише те, що показано в попередньому перегляді. */
+export default function NewPlanPage() {
+  const navigate = useNavigate()
+  const [params, setParams] = useSearchParams()
+  const [pets, setPets] = useState<api.Pet[] | null>(null)
+  const [title, setTitle] = useState('')
+  const [kind, setKind] = useState<api.Prescription['kind']>('MEDICATION')
+  const [draft, setDraft] = useState<Draft>(empty)
+  const [items, setItems] = useState<api.PrescriptionInput[]>([])
+  const [preview, setPreview] = useState<api.Preview | null>(null)
+  const [week, setWeek] = useState(0)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+
+  useEffect(() => {
+    api.fetchPets().then(setPets).catch((err) => setError(message(err)))
+  }, [])
+
+  if (!pets) return <p className={error ? 'error' : 'muted'}>{error || 'Завантаження…'}</p>
+
+  const pet = pets.find((item) => item.id === Number(params.get('pet')))
+  const rate = Number(draft.rate.replace(',', '.'))
+  const dose = pet?.weight_kg && rate > 0 ? Math.round(Number(pet.weight_kg) * rate * 10 + 1e-6) / 10 : null
+  const set = (key: keyof Draft) => (event: { target: { value: string } }) => setDraft({ ...draft, [key]: event.target.value })
+
+  const fromDraft = (): api.PrescriptionInput => ({
+    kind,
+    name: draft.name.trim(),
+    dosage: draft.dosage.trim() || null,
+    dose_mg_per_kg: kind === 'MEDICATION' && rate > 0 ? rate : null,
+    interval_hours: Number(draft.interval) || null,
+    duration_days: Number(draft.duration) || null,
+    first_dose_at: fromClinicInput(draft.first),
+  })
+
+  /** Будь-яка зміна призначень скасовує перегляд */
+  function change(next: api.PrescriptionInput[]) {
+    setItems(next)
+    setPreview(null)
+  }
+
+  function addItem(event: FormEvent) {
+    event.preventDefault()
+    change([...items, fromDraft()])
+    setDraft(empty())
+  }
+
+  async function show(list: api.PrescriptionInput[]) {
+    if (!pet) return
+    setBusy(true)
+    setError('')
+    try {
+      setPreview(await api.previewPlan(pet.id, list))
+      setWeek(0)
+    } catch (err) {
+      setPreview(null)
+      setError(message(err))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  function showPreview() {
+    // заповнене, але ще не додане призначення теж потрапляє в перегляд
+    const list = draft.name.trim() ? [...items, fromDraft()] : items
+    if (draft.name.trim()) {
+      setItems(list)
+      setDraft(empty())
+    }
+    show(list)
+  }
+
+  function shift(index: number, by: number) {
+    const list = items.map((item, i) =>
+      i === index ? { ...item, first_dose_at: new Date(Date.parse(item.first_dose_at) + by * 60_000).toISOString() } : item,
+    )
+    change(list)
+    show(list)
+  }
+
+  async function savePlan() {
+    if (!pet) return
+    setBusy(true)
+    setError('')
+    try {
+      const plan = await api.createPlan({
+        pet_id: pet.id,
+        title: title.trim() || items.map((item) => item.name).join(', ').slice(0, 255),
+        start_date: items.map((item) => dayKey(new Date(item.first_dose_at))).sort()[0],
+        prescriptions: items,
+      })
+      navigate(`/vet/plans/${plan.id}`)
+    } catch (err) {
+      setError(message(err))
+      setBusy(false)
+    }
+  }
+
+  const allergies = preview?.warnings.filter((text) => text.startsWith('Алергія')) ?? []
+  const notes = preview?.warnings.filter((text) => !text.startsWith('Алергія')) ?? []
+  // перетини однієї пари призначень показуємо одним рядком
+  const conflicts = new Map<string, api.Preview['conflicts']>()
+  for (const item of preview?.conflicts ?? []) {
+    const key = `${item.first.name}|${item.second.name}|${item.move.prescription_index}`
+    conflicts.set(key, [...(conflicts.get(key) ?? []), item])
+  }
+  const clashing = new Set(preview?.conflicts.flatMap((item) => [item.first, item.second]).map((item) => `${item.prescription_index}|${item.scheduled_at}`))
+  const firstDay = preview?.procedures.length ? dayKey(new Date(preview.procedures[0].scheduled_at)) : null
+  const lastDay = preview?.procedures.length ? dayKey(new Date(preview.procedures.at(-1)!.scheduled_at)) : null
+  const days = firstDay ? Array.from({ length: 7 }, (_, index) => addDays(firstDay, week * 7 + index)) : []
+
+  return (
+    <div className="page">
+      <div className="block-head">
+        <h1 className="display booking-title">Новий план лікування</h1>
+        {pet && (
+          <span className="pet-chip">
+            <PetPhoto pet={pet} size={36} radius={999} />
+            {pet.name} · {pet.weight_kg ? `${number(pet.weight_kg)} кг` : 'вага не вказана'}
+          </span>
+        )}
+        <button className="btn btn-secondary" onClick={() => navigate('/vet/plans')}>Скасувати</button>
+        <button className="btn btn-primary" disabled={!preview || busy} onClick={savePlan}>
+          <img src={save} alt="" />
+          Зберегти план
+        </button>
+      </div>
+      {error && <p className="error" role="alert">{error}</p>}
+
+      <div className="plan-grid">
+        <div className="column">
+          <label className="field">
+            Пацієнт
+            <select value={pet?.id ?? ''} onChange={(e) => (setParams({ pet: e.target.value }, { replace: true }), setPreview(null))}>
+              <option value="" disabled>Оберіть тварину</option>
+              {pets.map((item) => (
+                <option key={item.id} value={item.id}>{item.name} — {item.owner.full_name}</option>
+              ))}
+            </select>
+          </label>
+          {pet && pet.allergies.length > 0 && <p className="pet-state urgent">Алергія: {pet.allergies.join(', ')}</p>}
+          <label className="field">
+            Назва плану
+            <input value={title} maxLength={255} placeholder="Наприклад, лікування отиту" onChange={(e) => setTitle(e.target.value)} />
+          </label>
+
+          <h2 className="block-title">Призначення</h2>
+          {items.length > 0 && (
+            <ul className="lined">
+              {items.map((item, index) => (
+                <li key={index} className="drawer-head small">
+                  <span className="row-body">
+                    <strong>{item.name}</strong>
+                    <span className="muted">{KINDS[item.kind]} · {every(item)}</span>
+                  </span>
+                  <button className="text-button danger" onClick={() => change(items.filter((_, i) => i !== index))}>Прибрати</button>
+                </li>
+              ))}
+            </ul>
+          )}
+          <form className="column" onSubmit={addItem}>
+            <div className="segmented">
+              {(Object.keys(KINDS) as api.Prescription['kind'][]).map((value) => (
+                <button type="button" key={value} aria-pressed={kind === value} onClick={() => setKind(value)}>{KINDS[value]}</button>
+              ))}
+            </div>
+            <label className="field">
+              {NAME_LABEL[kind]}
+              <input required pattern=".*\S.*" maxLength={255} value={draft.name} onChange={set('name')} />
+            </label>
+            <div className="field-pair">
+              {kind === 'MEDICATION' && (
+                <label className="field">
+                  Норма, мг/кг
+                  <input type="number" min="0.001" max="10000" step="0.001" value={draft.rate} onChange={set('rate')} />
+                </label>
+              )}
+              <label className="field">
+                Дозування (текстом)
+                <input maxLength={100} value={draft.dosage} onChange={set('dosage')} />
+              </label>
+              <label className="field">
+                Інтервал, год
+                <input type="number" min="1" max="8760" step="1" value={draft.interval} onChange={set('interval')} />
+              </label>
+              <label className="field">
+                Тривалість, днів
+                <input type="number" min="1" max="3650" step="1" value={draft.duration} onChange={set('duration')} />
+              </label>
+              <label className="field">
+                Перший раз
+                <input type="datetime-local" required value={draft.first} onChange={set('first')} />
+              </label>
+            </div>
+            {kind === 'MEDICATION' && (
+              <div className="dose-card">
+                <strong className="small"><img src={scale} alt="" />Доза = вага тварини × норма препарату</strong>
+                {dose !== null ? (
+                  <p>
+                    {number(pet!.weight_kg!)} кг × {number(String(rate))} мг/кг = <span className="display">{number(String(dose))} мг</span>
+                  </p>
+                ) : (
+                  <p className="small">{pet && !pet.weight_kg ? 'У тварини не вказана вага.' : 'Оберіть тварину та вкажіть норму.'}</p>
+                )}
+              </div>
+            )}
+            <button className="btn btn-secondary">
+              Додати до плану
+            </button>
+          </form>
+          <button className="btn btn-accent" disabled={!pet || busy || (!items.length && !draft.name.trim())} onClick={showPreview}>
+            <img src={add} alt="" />
+            Попередній перегляд
+          </button>
+        </div>
+
+        <div className="column plan-preview">
+          <div className="block-head">
+            <h2 className="block-title">Графік на тиждень</h2>
+            {preview && (
+              <strong className="small muted">
+                {preview.procedures.length} {plural(preview.procedures.length, 'процедура', 'процедури', 'процедур')}
+              </strong>
+            )}
+          </div>
+          {!preview && <p className="muted">Додайте призначення й натисніть «Попередній перегляд». Зберегти план можна лише після нього.</p>}
+          {preview && (
+            <>
+              {allergies.map((text) => (
+                <p key={text} className="warning-banner" role="alert">
+                  <img src={alertIcon} alt="" />
+                  <strong>{text}</strong>
+                </p>
+              ))}
+              {[...conflicts.values()].map((group) => {
+                const { first, second, move, suggested_at: suggested, shift_minutes: by } = group[0]
+                return (
+                  <div key={`${first.name}${second.name}${move.scheduled_at}`} className="warning-banner">
+                    <img src={alertIcon} alt="" />
+                    <span className="row-body">
+                      <strong>
+                        {group.length} {plural(group.length, 'перетин', 'перетини', 'перетинів')} о {timeLabel(new Date(second.scheduled_at))}
+                      </strong>
+                      <span className="small">
+                        {first.name} і {second.name} майже в один час
+                        {suggested && ` — зсуньте «${move.name}» на ${timeLabel(new Date(suggested))}`}
+                      </span>
+                    </span>
+                    {by !== null && move.prescription_index !== null && (
+                      <button className="btn btn-secondary" disabled={busy} onClick={() => shift(move.prescription_index!, by)}>Зсунути</button>
+                    )}
+                  </div>
+                )
+              })}
+              {notes.map((text) => <p key={text} className="notice small">{text}</p>)}
+
+              <ul className="legend small">
+                {items.map((item, index) => {
+                  const formula = preview.procedures.find((entry) => entry.prescription_index === index)?.dose_formula
+                  return (
+                    <li key={index} className={`tone-${index % 3}`}>
+                      <strong>{item.name}</strong>
+                      <span className="muted">{[every(item), formula].filter(Boolean).join(' · ')}</span>
+                    </li>
+                  )
+                })}
+              </ul>
+
+              <div className="week-scroll">
+                <div className="week">
+                  {days.map((day) => (
+                    <div key={day} className="week-column">
+                      <span className="week-head">
+                        {weekdayLabel(fromKey(day))}
+                        <b>{dayLabel(fromKey(day))}</b>
+                      </span>
+                      {preview.procedures
+                        .filter((item) => dayKey(new Date(item.scheduled_at)) === day)
+                        .map((item) => {
+                          const clash = clashing.has(`${item.prescription_index}|${item.scheduled_at}`)
+                          return (
+                            <span
+                              key={`${item.prescription_index}${item.scheduled_at}`}
+                              className={`planned tone-${(item.prescription_index ?? 0) % 3}${clash ? ' clash' : ''}`}
+                              title={item.dose_formula ?? undefined}
+                            >
+                              <strong>{timeLabel(new Date(item.scheduled_at))}{item.rescheduled && ' ☾'}</strong>
+                              {item.name}
+                            </span>
+                          )
+                        })}
+                    </div>
+                  ))}
+                </div>
+              </div>
+              {lastDay && firstDay && lastDay >= addDays(firstDay, 7) && (
+                <div className="pager small muted">
+                  <button className="round" aria-label="Попередній тиждень" disabled={week === 0} onClick={() => setWeek(week - 1)}>‹</button>
+                  <span>тиждень {week + 1}</span>
+                  <button className="round" aria-label="Наступний тиждень" disabled={lastDay < addDays(firstDay, (week + 1) * 7)} onClick={() => setWeek(week + 1)}>›</button>
+                </div>
+              )}
+              <p className="small muted hint"><img src={moon} alt="" />Нічні години 23:00–07:00 виключаються автоматично (☾ — перенесено)</p>
+            </>
+          )}
+        </div>
+      </div>
+    </div>
+  )
+}

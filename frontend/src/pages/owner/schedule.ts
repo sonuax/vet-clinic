@@ -79,3 +79,11 @@ export function courseProgress(prescriptions: Prescription[]) {
   const total = daysBetween(start, end) + 1
   return { start, end, day, total, current: day >= 1 && day <= total }
 }
+
+/** Значення datetime-local, введене за часом клініки, → ISO з UTC */
+export function fromClinicInput(value: string) {
+  const guess = Date.parse(`${value}:00Z`)
+  const offset = (moment: number) => Date.parse(`${keyFormat.format(moment)}T${timeFormat.format(moment)}:00Z`) - moment
+  // друге наближення — на випадок переходу на літній чи зимовий час
+  return new Date(guess - offset(guess - offset(guess))).toISOString()
+}

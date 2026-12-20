@@ -82,7 +82,54 @@ export interface MedicalRecord {
   appointment_id: number | null
   diagnosis: string
   notes: string | null
+  complaints: string | null
+  examination: string | null
+  recommendations: string | null
+  weight_kg: string | null
   created_at: string
+}
+
+export type RecordInput = { pet_id: number; appointment_id?: number; diagnosis: string; complaints?: string; examination?: string; recommendations?: string; weight_kg?: number }
+
+export interface Patient {
+  pet: Pet
+  last_visit: { starts_at: string; service: string | null } | null
+  on_treatment: boolean
+  vaccination_soon: boolean
+}
+
+export type PatientFilter = 'treatment' | 'vaccination' | 'cats' | 'dogs' | 'birds'
+
+export type PrescriptionInput = {
+  kind: Prescription['kind']
+  name: string
+  dosage: string | null
+  dose_mg_per_kg: number | null
+  interval_hours: number | null
+  duration_days: number | null
+  first_dose_at: string
+}
+
+export interface PreviewItem {
+  prescription_index: number | null
+  name: string
+  dosage: string | null
+  dose_mg: string | null
+  dose_formula: string | null
+  scheduled_at: string
+  rescheduled: boolean
+}
+
+export interface Preview {
+  procedures: PreviewItem[]
+  conflicts: {
+    first: { prescription_index: number | null; name: string; scheduled_at: string }
+    second: { prescription_index: number | null; name: string; scheduled_at: string }
+    move: { prescription_index: number | null; name: string; scheduled_at: string }
+    suggested_at: string | null
+    shift_minutes: number | null
+  }[]
+  warnings: string[]
 }
 
 export interface Procedure {
@@ -129,10 +176,25 @@ export const fetchUpcomingAppointments = (from: Date) =>
 // date — доба за часом клініки, YYYY-MM-DD
 export const fetchProcedures = (date: string) =>
   list<Procedure>(`/treatment-procedures?plan_status=ACTIVE&date=${date}`)
-export const markDone = (id: number) => request<Procedure>(`/treatment-procedures/${id}`, json('PATCH', { status: 'DONE' }))
+export const markProcedure = (id: number, status: 'DONE' | 'SKIPPED') =>
+  request<Procedure>(`/treatment-procedures/${id}`, json('PATCH', { status }))
+export const markDone = (id: number) => markProcedure(id, 'DONE')
+export const fetchPlan = (id: number) => request<TreatmentPlan>(`/treatment-plans/${id}`)
+export const fetchPlanProcedures = (planId: number) => list<Procedure>(`/treatment-procedures?plan_id=${planId}`)
+export const previewPlan = (petId: number, prescriptions: PrescriptionInput[]) =>
+  request<Preview>('/treatment-plans/preview', json('POST', { pet_id: petId, prescriptions }))
+export const createPlan = (data: { pet_id: number; title: string; start_date: string; prescriptions: PrescriptionInput[] }) =>
+  request<TreatmentPlan>('/treatment-plans', json('POST', data))
+export const createRecord = (data: RecordInput) => request<MedicalRecord>('/medical-records', json('POST', data))
+export const fetchPatients = (params: { search: string; filter: PatientFilter | null; limit: number; offset: number }) => {
+  const query = new URLSearchParams({ limit: String(params.limit), offset: String(params.offset) })
+  if (params.search) query.set('search', params.search)
+  if (params.filter) query.set('filter', params.filter)
+  return request<Page<Patient> & { pets_total: number; owners_total: number }>(`/patients?${query}`)
+}
 
-export const completeAppointment = (id: number) =>
-  request<Appointment>(`/appointments/${id}`, json('PATCH', { status: 'COMPLETED' }))
+export const markNoShow = (id: number) =>
+  request<Appointment>(`/appointments/${id}`, json('PATCH', { status: 'NO_SHOW' }))
 export const createPet = (data: PetInput) => request<Pet>('/pets', json('POST', data))
 export const updatePet = (id: number, data: PetInput) => request<Pet>(`/pets/${id}`, json('PATCH', data))
 export const uploadPetPhoto = (id: number, file: File) => {

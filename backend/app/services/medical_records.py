@@ -1,9 +1,16 @@
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.models import Appointment, MedicalRecord, TreatmentPlan, User, UserRole
+from app.models import (
+    Appointment,
+    AppointmentStatus,
+    MedicalRecord,
+    TreatmentPlan,
+    User,
+    UserRole,
+)
 from app.schemas.medical_record import MedicalRecordCreate, MedicalRecordUpdate
-from app.services import pets
+from app.services import pets, scheduling, treatment_schedule
 from app.services.common import apply_changes, paginate
 from app.services.errors import ConflictError, ForbiddenError, InvalidDataError, NotFoundError
 
@@ -40,7 +47,7 @@ def list_records(
 
 
 def create_record(db: Session, actor: User, data: MedicalRecordCreate) -> MedicalRecord:
-    pets.get_pet(db, actor, data.pet_id)
+    pet = pets.get_pet(db, actor, data.pet_id)
     if data.appointment_id is not None:
         appointment = db.get(Appointment, data.appointment_id)
         if appointment is None or appointment.pet_id != data.pet_id:
@@ -48,8 +55,18 @@ def create_record(db: Session, actor: User, data: MedicalRecordCreate) -> Medica
         used = select(MedicalRecord.id).where(MedicalRecord.appointment_id == appointment.id)
         if db.scalar(used) is not None:
             raise ConflictError("Для цього прийому вже є медичний запис")
+        if appointment.status in (AppointmentStatus.CANCELLED, AppointmentStatus.NO_SHOW):
+            raise ConflictError("Прийом скасовано або тварина не з’явилася")
+        if appointment.starts_at > scheduling.now():
+            raise InvalidDataError("Прийом ще не почався")
+        # запис із прийому одночасно завершує його
+        appointment.status = AppointmentStatus.COMPLETED
     record = MedicalRecord(**data.model_dump(), vet_id=actor.id)
     db.add(record)
+    if data.weight_kg is not None and data.weight_kg != pet.weight_kg:
+        pet.weight_kg = data.weight_kg
+        db.flush()
+        treatment_schedule.recalculate_doses(db, pet)
     db.flush()
     return record
 

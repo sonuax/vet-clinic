@@ -1,11 +1,15 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import * as api from '../../api/clinic'
 import crumb from '../../assets/crumb.svg'
 import alert from '../../assets/health-alert.svg'
+import pill from '../../assets/timeline-pill.svg'
+import syringe from '../../assets/timeline-syringe.svg'
+import { RecordForm } from '../../components/vet/RecordForm'
 import { Vaccinations } from '../../components/Vaccinations'
 import '../../styles/owner.css'
 import '../../styles/pages.css'
+import '../../styles/vet.css'
 import { PetPhoto } from '../owner/PetPhoto'
 import { age, courseProgress, fullDate, number } from '../owner/schedule'
 
@@ -15,38 +19,62 @@ interface Data {
   records: api.MedicalRecord[]
   vets: api.Vet[]
   procedures: api.Procedure[]
+  appointments: api.Appointment[]
+  services: api.Service[]
 }
 
 const SEX = { MALE: 'Самець', FEMALE: 'Самка', UNKNOWN: 'Невідома' }
 
-/** Медична картка за макетом «05»: лише перегляд. */
+/** Медична картка за макетом «05». */
 export default function MedicalCardPage() {
   const petId = Number(useParams().petId)
   const [data, setData] = useState<Data | null>(null)
   const [error, setError] = useState('')
 
+  const [filter, setFilter] = useState<'all' | 'exam' | 'vaccine'>('all')
+  const [adding, setAdding] = useState(false)
+  const [version, setVersion] = useState(0)
+
   useEffect(() => {
     let cancelled = false
     async function load() {
-      const [pets, plans, records, vets] = await Promise.all([api.fetchPets(), api.fetchPlans(), api.fetchRecords(), api.fetchVets()])
+      const [pets, plans, records, vets, appointments, services] = await Promise.all([
+        api.fetchPets(), api.fetchPlans(), api.fetchRecords(), api.fetchVets(), api.fetchAppointments(), api.fetchServices(),
+      ])
       const pet = pets.find((item) => item.id === petId)
       if (!pet) throw new Error('Тварину не знайдено')
       const procedures = await api.fetchPetProcedures(pet.id)
       const own = <T extends { pet_id: number }>(items: T[]) => items.filter((item) => item.pet_id === pet.id)
-      if (!cancelled) setData({ pet, plans: own(plans), records: own(records), vets, procedures })
+      if (!cancelled) setData({ pet, plans: own(plans), records: own(records), vets, procedures, appointments: own(appointments), services })
     }
     load().catch((err) => !cancelled && setError(err.message))
     return () => {
       cancelled = true
     }
-  }, [petId])
+  }, [petId, version])
+
+  const reload = useCallback(() => setVersion((value) => value + 1), [])
 
   if (error) return <p className="error" role="alert">{error}</p>
   if (!data || data.pet.id !== petId) return <p className="muted">Завантаження…</p>
 
-  const { pet, plans, records, vets, procedures } = data
+  const { pet, plans, records, vets, procedures, appointments, services } = data
   const active = plans.filter((plan) => plan.status === 'ACTIVE' && plan.prescriptions.some((item) => item.kind !== 'VACCINATION'))
-  const history = [...records].sort((a, b) => b.created_at.localeCompare(a.created_at))
+  const isVaccination = (record: api.MedicalRecord) => {
+    const visit = appointments.find((item) => item.id === record.appointment_id)
+    return /вакцин|щеплен/i.test(`${services.find((item) => item.id === visit?.service_id)?.name ?? ''} ${record.diagnosis}`)
+  }
+  const history = records
+    .filter((record) => filter === 'all' || isVaccination(record) === (filter === 'vaccine'))
+    .sort((a, b) => b.created_at.localeCompare(a.created_at))
+  const details = (record: api.MedicalRecord) =>
+    ([
+      ['Скарги', record.complaints],
+      ['Огляд', record.examination],
+      ['Рекомендації', record.recommendations],
+      ['Примітки', record.notes],
+      ['Вага', record.weight_kg && `${number(record.weight_kg)} кг`],
+    ] as const).filter(([, value]) => value)
   const facts = [
     ['Вид', pet.species],
     ['Порода', pet.breed ?? '—'],
@@ -68,6 +96,7 @@ export default function MedicalCardPage() {
           </nav>
           <div className="name-line">
             <h1 className="display now-name">{pet.name}</h1>
+            {active.length > 0 && <span className="status-tag">На лікуванні</span>}
             {pet.allergies.length > 0 && (
               <span className="allergy-pill">
                 <img src={alert} alt="" />
@@ -89,6 +118,10 @@ export default function MedicalCardPage() {
           <strong>{pet.owner.full_name}</strong>
           {pet.owner.phone && <span>{pet.owner.phone}</span>}
           <span>{pet.owner.email}</span>
+          <span className="card-actions">
+            <Link className="btn btn-primary" to={`/vet/plans/new?pet=${pet.id}`}>План лікування</Link>
+            <button className="btn btn-secondary" onClick={() => setAdding(true)}>Новий запис</button>
+          </span>
         </address>
       </header>
 
@@ -101,14 +134,27 @@ export default function MedicalCardPage() {
             <p><strong>Особливості:</strong> {pet.notes || 'не вказані'}</p>
           </section>
           <section>
-            <h2 className="block-title">Історія звернень</h2>
-            {history.length === 0 && <p className="muted">Записів ще немає.</p>}
-            <ul className="lined">
+            <div className="block-head">
+              <h2 className="block-title">Історія звернень</h2>
+              <div className="filters">
+                {([['all', 'Усі'], ['exam', 'Огляди'], ['vaccine', 'Щеплення']] as const).map(([value, label]) => (
+                  <button key={value} className="filter" aria-pressed={filter === value} onClick={() => setFilter(value)}>{label}</button>
+                ))}
+              </div>
+            </div>
+            {history.length === 0 && <p className="muted">Записів немає.</p>}
+            <ul className="history">
               {history.map((record) => (
                 <li key={record.id}>
-                  <strong>{record.diagnosis}</strong> <span className="small muted">{fullDate(new Date(record.created_at))}</span>
-                  {record.notes && <p className="small">{record.notes}</p>}
-                  <p className="small muted">{vets.find((vet) => vet.id === record.vet_id)?.full_name ?? 'Лікар'}</p>
+                  <span className="history-mark"><img src={isVaccination(record) ? syringe : pill} alt="" /></span>
+                  <div className="row-body">
+                    <strong>{record.diagnosis}</strong>
+                    <span className="small muted">{fullDate(new Date(record.created_at))}</span>
+                    {details(record).map(([label, value]) => (
+                      <p key={label} className="small"><strong>{label}:</strong> {value}</p>
+                    ))}
+                    <p className="small muted">{vets.find((vet) => vet.id === record.vet_id)?.full_name ?? 'Лікар'}</p>
+                  </div>
                 </li>
               ))}
             </ul>
@@ -122,7 +168,7 @@ export default function MedicalCardPage() {
               const progress = courseProgress(plan.prescriptions.filter((item) => item.kind !== 'VACCINATION'))
               return (
                 <div key={plan.id}>
-                  <strong>{plan.title}</strong>
+                  <Link className="inline-link" to={`/vet/plans/${plan.id}`}>{plan.title}</Link>
                   {progress?.current && <span className="small muted"> · день {progress.day} з {progress.total}</span>}
                   <ul className="lined">
                     {plan.prescriptions.map((item) => {
@@ -142,6 +188,7 @@ export default function MedicalCardPage() {
           <Vaccinations plans={plans} procedures={procedures} />
         </aside>
       </div>
+      {adding && <RecordForm pet={pet} onClose={() => setAdding(false)} onSaved={reload} />}
     </div>
   )
 }

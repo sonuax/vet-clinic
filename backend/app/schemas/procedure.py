@@ -46,6 +46,7 @@ class PreviewRequest(InputModel):
 
 class PreviewItem(Dose):
     prescription_id: int | None
+    prescription_index: int | None
     name: str
     dosage: str | None
     scheduled_at: datetime
@@ -54,6 +55,7 @@ class PreviewItem(Dose):
 
 class ConflictItem(ORMModel):
     prescription_id: int | None
+    prescription_index: int | None
     name: str
     scheduled_at: datetime
 

@@ -15,6 +15,10 @@ import OwnerDashboard from './pages/owner/OwnerDashboard'
 import MedicalCardPage from './pages/vet/MedicalCardPage'
 import RecordsPage from './pages/vet/RecordsPage'
 import VetDashboard from './pages/vet/VetDashboard'
+import NewPlanPage from './pages/vet/NewPlanPage'
+import PatientsPage from './pages/vet/PatientsPage'
+import PlanPage from './pages/vet/PlanPage'
+import PlansPage from './pages/vet/PlansPage'
 
 const HOME_PAGES: Record<Role, React.ReactNode> = {
   OWNER: <OwnerDashboard />,
@@ -25,7 +29,7 @@ const HOME_PAGES: Record<Role, React.ReactNode> = {
 /** Готові вкладки, крім головної; решта — заглушки */
 const TAB_PAGES: Partial<Record<Role, Record<string, React.ReactNode>>> = {
   OWNER: { pets: <PetsPage />, appointments: <AppointmentsPage />, reminders: <RemindersPage /> },
-  VET: { records: <RecordsPage /> },
+  VET: { patients: <PatientsPage />, records: <RecordsPage />, plans: <PlansPage /> },
 }
 
 export default function App() {
@@ -41,7 +45,13 @@ export default function App() {
                 <Route path="/owner/appointments/new" element={<BookingPage />} />
               </>
             )}
-            {role === 'VET' && <Route path="/vet/records/:petId" element={<MedicalCardPage />} />}
+            {role === 'VET' && (
+              <>
+                <Route path="/vet/records/:petId" element={<MedicalCardPage />} />
+                <Route path="/vet/plans/new" element={<NewPlanPage />} />
+                <Route path="/vet/plans/:planId" element={<PlanPage />} />
+              </>
+            )}
             {TABS[role].map((tab) => (
               <Route
                 key={tab.path}

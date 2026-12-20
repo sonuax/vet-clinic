@@ -146,6 +146,14 @@ def update_appointment(
     elif vet_changed:
         scheduling.get_active_vet(db, vet_id)
 
+    if status != appointment.status and status in (AppointmentStatus.COMPLETED, AppointmentStatus.NO_SHOW):
+        if starts_at > scheduling.now():
+            raise InvalidDataError("Прийом ще не почався")
+        if status == AppointmentStatus.NO_SHOW:
+            used = select(MedicalRecord.id).where(MedicalRecord.appointment_id == appointment.id)
+            if db.scalar(used) is not None:
+                raise ConflictError("Для прийому є медичний запис: тварина з’являлася")
+
     apply_changes(appointment, data)
     appointment.ends_at = ends_at
     db.flush()
