@@ -160,7 +160,7 @@ export default function RemindersPage() {
             direction={tab}
             action={(event) => {
               const mine = event.channels.find((item) => item.channel === 'IN_APP' && item.status === 'SENT' && !item.read_at)
-              return mine ? <button className="link-button small" disabled={busy} onClick={() => read(mine.id)}>Прочитано</button> : null
+              return mine ? <button className="text-button small" disabled={busy} onClick={() => read(mine.id)}>Прочитано</button> : null
             }}
           />
         )}

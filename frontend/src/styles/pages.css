@@ -285,7 +285,7 @@
 .legend-status .bad { background: var(--accent); }
 .new-dot { flex-shrink: 0; width: 10px; height: 10px; border-radius: 999px; background: var(--accent); }
 .row.reminder.unread .row-body > .small { color: var(--text); }
-.link-button { padding: 4px 8px; border: 0; background: none; color: var(--primary); font-weight: 800; text-decoration: underline; }
+.text-button { padding: 4px 8px; border: 0; background: none; color: var(--primary); font-weight: 800; text-decoration: underline; }
 .read-all { align-self: flex-start; }
 .timing { margin: 0; color: var(--surface); font-weight: 700; }
 .telegram-hint .btn { margin-top: 10px; }
@@ -294,7 +294,7 @@
 .reminders-vet { gap: 14px; }
 
 /* Тестове нагадування й підпис «за скільки до події» */
-.lead { flex-shrink: 0; min-width: 72px; text-align: center; padding: 2px 10px; border-radius: 999px; background: var(--bg); color: var(--primary-dark); font-weight: 900; white-space: nowrap; }
+.reminder-lead { flex-shrink: 0; min-width: 72px; text-align: center; padding: 2px 10px; border-radius: 999px; background: var(--bg); color: var(--primary-dark); font-weight: 900; white-space: nowrap; }
 .test-send { align-self: flex-start; }
 .test-results { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; }
 .test-results li { display: flex; align-items: flex-start; gap: 8px; }
