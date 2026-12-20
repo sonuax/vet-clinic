@@ -129,8 +129,8 @@ export default function NewPlanPage() {
     }
   }
 
-  const allergies = preview?.warnings.filter((text) => text.startsWith('Алергія')) ?? []
-  const notes = preview?.warnings.filter((text) => !text.startsWith('Алергія')) ?? []
+  const allergies = [...new Set(preview?.warnings.filter((text) => text.startsWith('Алергія')))]
+  const notes = [...new Set(preview?.warnings.filter((text) => !text.startsWith('Алергія')))]
   // перетини однієї пари призначень показуємо одним рядком
   const conflicts = new Map<string, api.Preview['conflicts']>()
   for (const item of preview?.conflicts ?? []) {

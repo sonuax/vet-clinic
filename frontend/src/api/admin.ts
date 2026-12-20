@@ -1,0 +1,110 @@
+import type { Role, User } from './auth'
+import { download, request } from './client'
+import { json, list, type Page, type Service } from './clinic'
+
+export type Status = 'SCHEDULED' | 'COMPLETED' | 'CANCELLED' | 'NO_SHOW'
+export type Period = 'week' | 'month' | 'year'
+
+export interface Totals {
+  appointments: number
+  scheduled: number
+  completed: number
+  no_show: number
+  cancelled: number
+  revenue: string
+  no_show_rate: number | null
+}
+
+export interface VetRow {
+  vet_id: number
+  full_name: string
+  appointments: number
+  completed: number
+  no_show: number
+  revenue: string
+  no_show_rate: number | null
+}
+
+export interface ServiceRow {
+  service_id: number | null
+  name: string
+  appointments: number
+  revenue: string
+  share: number
+}
+
+export interface Summary {
+  date_from: string
+  date_to: string
+  totals: Totals
+  vets: VetRow[]
+  services: ServiceRow[]
+}
+
+export interface AdminAppointment {
+  id: number
+  starts_at: string
+  ends_at: string
+  status: Status
+  reason: string | null
+  pet_id: number
+  pet_name: string
+  owner_name: string
+  vet_id: number
+  vet_name: string
+  service_id: number | null
+  service_name: string | null
+}
+
+export interface Dashboard {
+  period: Period
+  date_from: string
+  date_to: string
+  today_appointments: number
+  totals: Totals
+  appointments_change: number | null
+  revenue_change: number | null
+  new_patients: number
+  granularity: 'day' | 'month'
+  series: { date: string; appointments: number }[]
+  services: ServiceRow[]
+  vets: VetRow[]
+  recent: AdminAppointment[]
+}
+
+export interface AppointmentFilters {
+  date_from: string
+  date_to: string
+  vet_id: string
+  status: Status | ''
+}
+
+export type ServiceInput = { name: string; price: number; duration_minutes: number; requires_reason: boolean }
+
+const query = (params: Record<string, string | number>) =>
+  new URLSearchParams(
+    Object.entries(params)
+      .filter(([, value]) => value !== '')
+      .map(([key, value]) => [key, String(value)]),
+  ).toString()
+
+export const fetchDashboard = (period: Period) => request<Dashboard>(`/reports/dashboard?period=${period}`)
+export const fetchSummary = (from: string, to: string) =>
+  request<Summary>(`/reports/summary?${query({ date_from: from, date_to: to })}`)
+export const downloadSummary = (from: string, to: string) =>
+  download(`/reports/summary.csv?${query({ date_from: from, date_to: to })}`, `report-${from}-${to}.csv`)
+export const fetchAppointments = (filters: AppointmentFilters, limit: number, offset: number) =>
+  request<Page<AdminAppointment>>(`/reports/appointments?${query({ ...filters, limit, offset })}`)
+
+export const fetchUsers = (params: { search: string; role: Role | ''; limit: number; offset: number }) =>
+  request<Page<User>>(`/users?${query(params)}`)
+export const createVet = (data: { full_name: string; email: string; phone?: string; password: string }) =>
+  request<User>('/users', json('POST', { ...data, role: 'VET' }))
+export const setUserActive = (id: number, isActive: boolean) =>
+  request<User>(`/users/${id}`, json('PATCH', { is_active: isActive }))
+
+export type AdminService = Service & { is_active: boolean }
+export const fetchAllServices = () => list<AdminService>('/services')
+export const createService = (data: ServiceInput) => request<AdminService>('/services', json('POST', data))
+export const updateService = (id: number, data: Partial<ServiceInput> & { is_active?: boolean }) =>
+  request<AdminService>(`/services/${id}`, json('PATCH', data))

@@ -10,7 +10,11 @@ import PetsPage from './pages/owner/PetsPage'
 import BookingPage from './pages/owner/BookingPage'
 import PetPage from './pages/owner/PetPage'
 import RemindersPage from './pages/owner/RemindersPage'
+import AdminAppointmentsPage from './pages/admin/AdminAppointmentsPage'
 import AdminDashboard from './pages/admin/AdminDashboard'
+import ReportsPage from './pages/admin/ReportsPage'
+import ServicesPage from './pages/admin/ServicesPage'
+import UsersPage from './pages/admin/UsersPage'
 import OwnerDashboard from './pages/owner/OwnerDashboard'
 import MedicalCardPage from './pages/vet/MedicalCardPage'
 import RecordsPage from './pages/vet/RecordsPage'
@@ -30,6 +34,7 @@ const HOME_PAGES: Record<Role, React.ReactNode> = {
 const TAB_PAGES: Partial<Record<Role, Record<string, React.ReactNode>>> = {
   OWNER: { pets: <PetsPage />, appointments: <AppointmentsPage />, reminders: <RemindersPage /> },
   VET: { patients: <PatientsPage />, records: <RecordsPage />, plans: <PlansPage /> },
+  ADMIN: { users: <UsersPage />, services: <ServicesPage />, appointments: <AdminAppointmentsPage />, reports: <ReportsPage /> },
 }
 
 export default function App() {

@@ -84,14 +84,14 @@ export default function VetDashboard() {
     setSelected(null)
   }
 
-  async function noShow(id: number) {
+  async function noShow(id: number, undo = false) {
     setSaving(true)
     setError('')
     try {
-      await api.markNoShow(id)
+      await (undo ? api.undoNoShow(id) : api.markNoShow(id))
       load()
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Не вдалося відмітити неявку')
+      setError(err instanceof Error ? err.message : 'Не вдалося змінити позначку')
     } finally {
       setSaving(false)
     }
@@ -200,6 +200,18 @@ export default function VetDashboard() {
                 <button className="text-button danger" disabled={saving} onClick={() => noShow(active.id)}>
                   Не з’явилися (неявка)
                 </button>
+              )}
+              {active.status === 'NO_SHOW' && (
+                <p className="small">
+                  <strong>Відмічено неявку.</strong>{' '}
+                  {dayKey(new Date(active.starts_at)) >= today ? (
+                    <button className="text-button" disabled={saving} onClick={() => noShow(active.id, true)}>
+                      Повернути в розклад
+                    </button>
+                  ) : (
+                    <span className="muted">День прийому минув, зміна неможлива.</span>
+                  )}
+                </p>
               )}
             </>
           ) : (
