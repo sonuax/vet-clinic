@@ -20,7 +20,7 @@ from app.schemas.treatment import (
     TreatmentPlanCreate,
     TreatmentPlanUpdate,
 )
-from app.services import pets, treatment_schedule
+from app.services import pets, reminders, treatment_schedule
 from app.services.common import apply_changes, paginate
 from app.services.errors import ConflictError, ForbiddenError, InvalidDataError, NotFoundError
 
@@ -103,6 +103,8 @@ def update_plan(
     _check_dates(data.start_date or plan.start_date, end_date)
     apply_changes(plan, data)
     db.flush()
+    # завершений чи скасований план більше не нагадує
+    reminders.sync_plan(db, plan)
     return plan
 
 

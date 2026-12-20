@@ -5,6 +5,7 @@ import bell from '../assets/tab-bell.svg'
 import { useAuth } from '../context/AuthContext'
 import '../styles/layout.css'
 import { Logo } from './Logo'
+import { useUnread } from './useUnread'
 import { TABS, tabUrl } from './navigation'
 
 const ROLE_LABEL: Record<Role, string | null> = { OWNER: null, VET: 'Лікар', ADMIN: 'Адміністратор' }
@@ -14,6 +15,8 @@ export function AppLayout() {
   const { user, logout } = useAuth()
   const { pathname } = useLocation()
   const [menuOpen, setMenuOpen] = useState(false)
+  // дзвіночок рахує сповіщення на сайті лише для власника: нагадування отримують тільки власники
+  const unread = useUnread(user?.role === 'OWNER')
   if (!user) return null
 
   const tabs = TABS[user.role]
@@ -30,8 +33,13 @@ export function AppLayout() {
         <span className="topbar-spacer" />
         {ROLE_LABEL[user.role] && <span className="role-label">{ROLE_LABEL[user.role]}</span>}
         {reminders && (
-          <Link className="icon-button" to={tabUrl(user.role, reminders.path)} aria-label="Нагадування">
+          <Link
+            className="icon-button"
+            to={unread ? `${tabUrl(user.role, reminders.path)}?tab=sent` : tabUrl(user.role, reminders.path)}
+            aria-label={unread ? `Нагадування, непрочитаних: ${unread}` : 'Нагадування'}
+          >
             <img src={bell} alt="" width={20} height={20} />
+            {unread > 0 && <span className="bell-badge">{unread > 99 ? '99+' : unread}</span>}
           </Link>
         )}
         <div className="user-menu">

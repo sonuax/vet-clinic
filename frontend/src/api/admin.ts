@@ -65,6 +65,9 @@ export interface Dashboard {
   appointments_change: number | null
   revenue_change: number | null
   new_patients: number
+  reminders_sent: number
+  reminders_failed: number
+  reminders_change: number | null
   granularity: 'day' | 'month'
   series: { date: string; appointments: number }[]
   services: ServiceRow[]

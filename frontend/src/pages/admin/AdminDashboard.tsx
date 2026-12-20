@@ -148,6 +148,14 @@ export default function AdminDashboard() {
       </div>
 
       <section className="a-section">
+        <h2 className="block-title">Нагадування</h2>
+        <div className="a-kpis a-kpis-small">
+          <Kpi value={String(data.reminders_sent)} label={plural(data.reminders_sent, 'нагадування надіслано', 'нагадування надіслано', 'нагадувань надіслано')} note={note(data.reminders_change)} />
+          <Kpi value={String(data.reminders_failed)} label="помилок доставки" accent={data.reminders_failed > 0} />
+        </div>
+      </section>
+
+      <section className="a-section">
         <div className="a-section-head">
           <h2 className="block-title">Останні прийоми</h2>
           <Link className="a-more small" to="/admin/appointments">

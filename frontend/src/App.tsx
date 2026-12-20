@@ -23,6 +23,7 @@ import NewPlanPage from './pages/vet/NewPlanPage'
 import PatientsPage from './pages/vet/PatientsPage'
 import PlanPage from './pages/vet/PlanPage'
 import PlansPage from './pages/vet/PlansPage'
+import VetRemindersPage from './pages/vet/VetRemindersPage'
 
 const HOME_PAGES: Record<Role, React.ReactNode> = {
   OWNER: <OwnerDashboard />,
@@ -33,7 +34,7 @@ const HOME_PAGES: Record<Role, React.ReactNode> = {
 /** Готові вкладки, крім головної; решта — заглушки */
 const TAB_PAGES: Partial<Record<Role, Record<string, React.ReactNode>>> = {
   OWNER: { pets: <PetsPage />, appointments: <AppointmentsPage />, reminders: <RemindersPage /> },
-  VET: { patients: <PatientsPage />, records: <RecordsPage />, plans: <PlansPage /> },
+  VET: { patients: <PatientsPage />, records: <RecordsPage />, plans: <PlansPage />, reminders: <VetRemindersPage /> },
   ADMIN: { users: <UsersPage />, services: <ServicesPage />, appointments: <AdminAppointmentsPage />, reports: <ReportsPage /> },
 }
 

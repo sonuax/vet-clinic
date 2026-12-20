@@ -31,6 +31,22 @@ class Settings(BaseSettings):
     night_end: time = time(7, 0)
     procedure_min_gap_minutes: int = Field(default=30, ge=0, le=720)
 
+    # нагадування: планувальник і канали. Без налаштувань канал просто вимкнено.
+    scheduler_enabled: bool = True
+    reminder_check_seconds: int = Field(default=60, ge=1, le=3600)
+    reminder_max_retries: int = Field(default=3, ge=0, le=10)
+    reminder_retry_minutes: int = Field(default=2, ge=1, le=120)
+    smtp_host: str = ""
+    smtp_port: int = 1025
+    smtp_user: str = ""
+    smtp_password: str = ""
+    smtp_from: str = "VetConnect <noreply@vetconnect.local>"
+    smtp_starttls: bool = False
+    telegram_bot_token: str = ""
+    # якщо не задано, ім'я бота береться з Telegram (getMe)
+    telegram_bot_username: str = ""
+    telegram_link_minutes: int = Field(default=15, ge=1, le=1440)
+
     media_dir: Path = BACKEND_DIR / "media"
 
     @field_validator("clinic_timezone")

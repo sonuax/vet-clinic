@@ -14,7 +14,7 @@ from app.models import (
     UserRole,
 )
 from app.schemas.appointment import AppointmentCreate, AppointmentUpdate
-from app.services import pets, scheduling
+from app.services import pets, reminders, scheduling
 from app.services.common import apply_changes, paginate
 from app.services.errors import ConflictError, ForbiddenError, InvalidDataError, NotFoundError
 
@@ -87,6 +87,7 @@ def create_appointment(db: Session, actor: User, data: AppointmentCreate) -> App
     appointment = Appointment(**data.model_dump(exclude={"ends_at"}), ends_at=ends_at)
     db.add(appointment)
     db.flush()
+    reminders.sync_appointment(db, appointment)
     return appointment
 
 
@@ -163,6 +164,7 @@ def update_appointment(
     apply_changes(appointment, data)
     appointment.ends_at = ends_at
     db.flush()
+    reminders.sync_appointment(db, appointment)
     return appointment
 
 

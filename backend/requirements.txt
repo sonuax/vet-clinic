@@ -8,6 +8,7 @@ pydantic-settings==2.16.4
 PyJWT==2.15.1
 bcrypt==5.1.0
 python-multipart==0.0.37
+APScheduler==3.11.0
+httpx==0.29.0
 # тести
 pytest==9.2.0
-httpx==0.29.0

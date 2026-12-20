@@ -19,3 +19,7 @@ class ConflictError(ServiceError):
 
 class InvalidDataError(ServiceError):
     pass
+
+
+class UnavailableError(ServiceError):
+    """Функція тимчасово недоступна: наприклад, канал не налаштовано."""

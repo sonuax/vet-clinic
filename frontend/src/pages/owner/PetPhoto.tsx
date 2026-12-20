@@ -10,7 +10,7 @@ const PHOTOS: [RegExp, string][] = [
   [/папуг|птах/i, parrot],
 ]
 
-export function PetPhoto({ pet, size, radius }: { pet: Pet; size: number; radius?: number }) {
+export function PetPhoto({ pet, size, radius }: { pet: Pick<Pet, 'name' | 'species' | 'photo_url'>; size: number; radius?: number }) {
   const photo = pet.photo_url ?? PHOTOS.find(([pattern]) => pattern.test(pet.species))?.[1]
   const style = { width: size, height: size, borderRadius: radius }
   if (photo) return <img className="pet-photo" src={photo} alt={pet.name} style={style} />
