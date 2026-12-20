@@ -42,6 +42,12 @@ class Item:
     dose_mg_per_kg: Decimal | None = None
     dosage: str | None = None
 
+    @property
+    def prescription_index(self) -> int | None:
+        """Номер призначення в запиті preview; у вже збережених процедур — None."""
+        kind, key = self.source if isinstance(self.source, tuple) else (None, None)
+        return key if kind == "new" else None
+
 
 def series(first: datetime, interval_hours: int | None, duration_days: int | None) -> list[datetime]:
     """Часи за призначенням без урахування ночі.

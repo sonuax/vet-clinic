@@ -1,4 +1,8 @@
+from datetime import datetime
+
 import pytest
+
+from app.services import scheduling
 
 
 @pytest.fixture
@@ -30,7 +34,7 @@ def test_only_author_edits(client, world, record):
     assert client.delete(url, headers=world.auth["admin"]).status_code == 204
 
 
-def test_appointment_link(client, world):
+def test_appointment_link(client, world, monkeypatch):
     booking = {
         "pet_id": world.pet.id,
         "vet_id": world.vet.id,
@@ -39,6 +43,7 @@ def test_appointment_link(client, world):
     }
     headers = world.auth["vet"]
     appointment_id = client.post("/api/appointments", json=booking, headers=headers).json()["id"]
+    monkeypatch.setattr(scheduling, "now", lambda: datetime.fromisoformat("2027-01-11T10:05:00+00:00"))
     data = {"pet_id": world.pet.id, "appointment_id": appointment_id, "diagnosis": "Здоровий"}
     wrong_pet = data | {"pet_id": world.other_pet.id}
     assert client.post("/api/medical-records", json=wrong_pet, headers=headers).status_code == 422

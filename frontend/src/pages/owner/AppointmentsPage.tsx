@@ -132,7 +132,7 @@ export default function AppointmentsPage() {
         {record && opened === item.id && (
           <div className="conclusion small">
             <strong>{record.diagnosis}</strong>
-            <p>{record.notes || 'Без додаткових приміток.'}</p>
+            <p>{record.recommendations || record.notes || 'Без додаткових приміток.'}</p>
           </div>
         )}
       </li>

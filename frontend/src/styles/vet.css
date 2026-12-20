@@ -1,0 +1,119 @@
+/* кабінет лікаря: макети 04, 05, 06, 10 */
+
+/* розклад: часова сітка */
+.kinds { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; }
+.kinds > span { display: flex; align-items: center; gap: 6px; }
+.kind::before { content: ''; width: 4px; height: 14px; border-radius: 2px; background: var(--primary); }
+.kind.care::before { background: var(--soft); }
+.kind.vaccine::before { background: var(--primary-light); }
+.slot-mark { display: inline-grid; place-items: center; flex-shrink: 0; width: 18px; height: 18px; margin-left: auto; border-radius: 999px; background: var(--primary); }
+.slot-mark img { width: 12px; height: 12px; }
+.slot-mark.now { background: var(--accent); }
+.slot-mark.missed { background: var(--surface); }
+.slot-mark.missed img { width: 16px; height: 16px; }
+.kinds .slot-mark { margin-left: 0; }
+.timeline { position: relative; margin-top: 6px; }
+.hour { position: absolute; left: 0; right: 0; line-height: 0; }
+.hour::after { content: ''; position: absolute; left: 52px; right: 0; top: 0; height: 1px; background: var(--border); }
+.timeline ul { position: absolute; inset: 0 0 0 56px; margin: 0; padding: 0; list-style: none; }
+.timeline li { position: absolute; left: 0; right: 0; }
+.event { display: flex; align-items: center; gap: 10px; width: 100%; height: 100%; overflow: hidden; padding: 0 10px; border: 0; border-left: 5px solid var(--primary); border-radius: 12px; background: var(--bg); color: var(--text); font-size: 13px; line-height: 1.4; text-align: left; }
+.event.care { border-left-color: var(--soft); }
+.event.vaccine { border-left-color: var(--primary-light); }
+.event.current { background: var(--primary-light); }
+.event[aria-pressed='true'] { box-shadow: inset 0 0 0 2px var(--primary); }
+.event-time { display: none; }
+.event-text { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.today-link { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding-top: 12px; border-top: 1.5px solid var(--border); }
+
+/* фільтри, пошук, сторінки */
+.filters { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.filter { padding: 7px 14px; border: 0; border-radius: 999px; background: var(--bg); color: var(--primary-dark); font-size: 13px; font-weight: 900; }
+.filter[aria-pressed='true'] { background: var(--primary); color: var(--surface); }
+.search-box { display: flex; flex: 0 1 460px; align-items: center; gap: 10px; min-width: 0; height: 44px; padding: 0 18px; border-radius: 999px; background: var(--bg); }
+.search-box input { flex: 1; min-width: 0; border: 0; outline: 0; background: none; font: inherit; }
+.search-box:focus-within { outline: 2px solid var(--primary); }
+.pager { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+
+/* пацієнти: таблиця */
+.patient { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1.3fr) minmax(0, 1.2fr) 80px minmax(0, 1fr) 18px; align-items: center; gap: 12px; padding: 0 14px; }
+.patient-head { padding-block: 10px; border-radius: 12px; background: var(--bg); font-weight: 900; }
+.patient > span, .patient > strong { min-width: 0; overflow-wrap: break-word; }
+.patient > span > strong, .patient > span > span { display: block; }
+.patient-pet { display: flex; align-items: center; gap: 12px; }
+.patient-pet > span { flex: 1 1 auto; min-width: 0; }
+.patient-pet strong, .patient-pet .small { display: block; }
+.patient-pet strong img { margin-left: 6px; }
+.patient-status { display: flex; flex-wrap: wrap; gap: 6px; }
+.status-tag.due { background: var(--accent); color: var(--surface); }
+.status-tag.missed { background: var(--bg); color: var(--accent); }
+
+/* процедури з відмітками */
+.procedure { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.procedure-time { display: flex; flex-direction: column; width: 48px; }
+.procedure .row-body { flex: 1 1 150px; min-width: 0; }
+.procedure .row-body > span { display: block; }
+.procedure-actions { display: flex; align-items: center; gap: 12px; margin-left: auto; }
+
+/* новий план */
+.plan-grid { display: grid; grid-template-columns: minmax(0, 420px) minmax(0, 1fr); align-items: start; gap: 40px; }
+.plan-preview { padding-left: 40px; border-left: 1.5px solid var(--border); }
+.plan-grid .field, .page .field { display: grid; align-content: start; gap: 6px; font-size: 13px; font-weight: 700; }
+.plan-grid input, .plan-grid select { width: 100%; min-width: 0; height: 48px; padding: 0 16px; border: 1.5px solid var(--border); border-radius: 14px; background: var(--surface); color: var(--text); font: inherit; font-size: 16px; font-weight: 400; }
+.pet-chip { display: flex; align-items: center; gap: 10px; padding: 4px 16px 4px 4px; border-radius: 999px; background: var(--soft); font-size: 13px; font-weight: 900; }
+.dose-card { display: flex; flex-direction: column; gap: 6px; padding: 20px; border-radius: 22px; background: var(--primary); color: var(--surface); font-size: 20px; font-weight: 700; }
+.dose-card strong { display: flex; align-items: center; gap: 8px; color: var(--primary-light); }
+.dose-card .display { font-size: 52px; color: var(--surface); }
+.warning-banner { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; padding: 14px 18px; border-radius: 20px; background: var(--accent); color: var(--surface); }
+.warning-banner .row-body { flex: 1 1 180px; min-width: 0; }
+.warning-banner .row-body > * { display: block; }
+.warning-banner > strong { flex: 1 1 180px; min-width: 0; }
+.legend { display: flex; flex-wrap: wrap; gap: 10px 24px; margin: 0; padding: 0; list-style: none; }
+.legend li { min-width: 0; padding-left: 10px; border-left: 4px solid var(--primary-light); }
+.legend li > * { display: block; }
+.legend li.tone-1 { border-left-color: var(--soft); }
+.legend li.tone-2 { border-left-color: var(--primary); }
+.plan-preview .week { grid-template-columns: repeat(7, minmax(116px, 1fr)); }
+.planned { display: block; padding: 6px 8px; border: 2px solid transparent; border-radius: 12px; background: var(--primary-light); font-size: 13px; line-height: 1.4; overflow-wrap: break-word; }
+.planned strong { display: block; }
+.planned.tone-1 { background: var(--soft); }
+.planned.tone-2 { background: var(--primary); color: var(--surface); }
+.planned.clash { border-color: var(--accent); }
+
+/* медкартка: історія */
+.history { margin: 0; padding: 0; list-style: none; }
+.history li { display: flex; gap: 16px; }
+.history-mark { display: grid; place-items: center; flex-shrink: 0; width: 36px; height: 36px; border-radius: 999px; background: var(--primary); }
+.history .row-body { flex: 1 1 auto; min-width: 0; padding-bottom: 18px; }
+.history .row-body > strong { display: inline; margin-right: 10px; font-size: 18px; }
+.history p { margin-top: 2px; white-space: pre-line; }
+.history p strong { display: inline; }
+.plan-row .row-body > span { display: block; }
+.card-actions { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
+
+@media (max-width: 1150px) {
+  .plan-grid { grid-template-columns: minmax(0, 1fr); gap: 28px; }
+  .plan-preview { padding: 28px 0 0; border-left: 0; border-top: 1.5px solid var(--border); }
+}
+
+@media (max-width: 900px) {
+  .patient-head { display: none; }
+  .patient { grid-template-columns: minmax(0, 1fr) auto; gap: 6px 12px; padding: 0; }
+  .patient > span, .patient > strong { grid-column: 1 / -1; }
+  .patient > .patient-pet { grid-column: 1; grid-row: 1; }
+  .patient-chevron { grid-column: 2; grid-row: 1; }
+  .patient-status:empty { display: none; }
+}
+
+@media (max-width: 719.98px) {
+  /* на телефоні замість сітки — список карток за часом */
+  .timeline { height: auto !important; }
+  .hour { display: none; }
+  .timeline ul { position: static; display: flex; flex-direction: column; gap: 8px; }
+  .timeline li { position: static; height: auto !important; }
+  .event { flex-wrap: wrap; gap: 4px 10px; min-height: 52px; padding-block: 8px; }
+  .event-time { display: inline; font-weight: 900; }
+  .event-text { flex-basis: 100%; white-space: normal; }
+  .event .slot-mark { position: static; }
+  .search-box { flex-basis: 100%; }
+}

@@ -307,7 +307,7 @@ function Visits({ data }: { data: Data }) {
             </button>
             {open === row.key && (
               <p className="small">
-                {fullDate(row.date)} · {row.record ? row.record.notes || row.record.diagnosis : 'Лікар ще не додав висновок.'}
+                {fullDate(row.date)} · {row.record ? row.record.recommendations || row.record.notes || row.record.diagnosis : 'Лікар ще не додав висновок.'}
               </p>
             )}
           </li>
