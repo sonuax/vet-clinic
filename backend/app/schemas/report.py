@@ -77,6 +77,9 @@ class Dashboard(BaseModel):
     appointments_change: float | None
     revenue_change: float | None
     new_patients: int
+    reminders_sent: int
+    reminders_failed: int
+    reminders_change: float | None
     granularity: Literal["day", "month"]
     series: list[SeriesPoint]
     services: list[ServiceRow]

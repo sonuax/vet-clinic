@@ -9,6 +9,10 @@ export interface User {
   phone: string | null
   role: Role
   is_active: boolean
+  notify_email: boolean
+  notify_telegram: boolean
+  telegram_connected: boolean
+  telegram_username: string | null
 }
 
 export const login = (email: string, password: string) =>
@@ -25,3 +29,19 @@ export const register = (data: { full_name: string; email: string; password: str
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(data),
   })
+
+const patch = (body: unknown) => ({
+  method: 'PATCH',
+  headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify(body),
+})
+
+/** Власник вибирає, куди надсилати нагадування (на сайті — завжди). */
+export const updateNotifications = (data: { notify_email?: boolean; notify_telegram?: boolean }) =>
+  request<User>('/auth/me', patch(data))
+
+/** Посилання t.me/<бот>?start=<одноразовий код> */
+export const telegramLink = () =>
+  request<{ url: string; expires_at: string }>('/auth/me/telegram/link', { method: 'POST' })
+
+export const telegramDisconnect = () => request<User>('/auth/me/telegram', { method: 'DELETE' })

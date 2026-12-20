@@ -3,12 +3,13 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.security import OAuth2PasswordRequestForm
 
-from app.core.deps import CurrentUser, DbSession
+from app.core.deps import CurrentUser, DbSession, require_roles
 from app.core.security import create_access_token
-from app.models import User
+from app.models import User, UserRole
 from app.schemas.auth import Token
+from app.schemas.reminder import NotificationSettings, TelegramLink
 from app.schemas.user import RegisterRequest, UserRead
-from app.services import auth, users
+from app.services import auth, reminders, telegram, users
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
@@ -36,4 +37,36 @@ def login(form: Annotated[OAuth2PasswordRequestForm, Depends()], db: DbSession) 
 
 @router.get("/me", response_model=UserRead)
 def me(user: CurrentUser) -> User:
+    return user
+
+
+OwnerUser = Annotated[User, Depends(require_roles(UserRole.OWNER))]
+
+
+@router.patch("/me", response_model=UserRead)
+def update_notifications(data: NotificationSettings, db: DbSession, user: OwnerUser) -> User:
+    """Власник вибирає, куди надсилати нагадування (на сайті — завжди)."""
+    for name, value in data.model_dump(exclude_unset=True).items():
+        if value is None:
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, f"Поле {name} не може бути null")
+        setattr(user, name, value)
+    db.flush()
+    reminders.sync_owner(db, user)
+    db.commit()
+    return user
+
+
+@router.post("/me/telegram/link", response_model=TelegramLink)
+def telegram_link(db: DbSession, user: OwnerUser):
+    """Посилання на бота з одноразовим кодом: t.me/<бот>?start=<код>."""
+    link = telegram.create_link(db, user)
+    db.commit()
+    return link
+
+
+@router.delete("/me/telegram", response_model=UserRead)
+def telegram_disconnect(db: DbSession, user: OwnerUser) -> User:
+    telegram.disconnect(db, user)
+    reminders.sync_owner(db, user)
+    db.commit()
     return user

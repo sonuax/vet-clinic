@@ -49,3 +49,10 @@ class ReminderStatus(StrEnum):
     SENT = "SENT"
     FAILED = "FAILED"
     CANCELLED = "CANCELLED"
+
+
+class ReminderKind(StrEnum):
+    APPOINTMENT_24H = "APPOINTMENT_24H"
+    APPOINTMENT_2H = "APPOINTMENT_2H"
+    PROCEDURE = "PROCEDURE"
+    VACCINATION = "VACCINATION"

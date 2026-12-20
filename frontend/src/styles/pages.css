@@ -269,3 +269,26 @@
   .pet-profile h1 { font-size: 40px; }
   .pet-profile-actions { align-self: stretch; }
 }
+
+/* Нагадування: статуси каналів, непрочитане, дзвіночок */
+.channels .chan { position: relative; border: 1.5px solid transparent; }
+.channels .chan.sent { border-color: var(--success); }
+.channels .chan.failed { border-color: var(--accent); }
+.channels .chan.cancelled { opacity: 0.4; }
+.channels .chan.retry { border-color: var(--accent); border-style: dashed; }
+.channels .chan b { position: absolute; right: -4px; bottom: -4px; display: grid; place-items: center; width: 14px; height: 14px; border-radius: 999px; color: var(--surface); font-size: 9px; font-weight: 900; line-height: 1; }
+.channels .chan.sent b { background: var(--success); }
+.channels .chan.failed b { background: var(--accent); }
+.legend-status { display: flex; align-items: center; gap: 6px; }
+.legend-status b { display: grid; place-items: center; width: 14px; height: 14px; border-radius: 999px; color: var(--surface); font-size: 9px; font-weight: 900; }
+.legend-status .ok { background: var(--success); }
+.legend-status .bad { background: var(--accent); }
+.new-dot { flex-shrink: 0; width: 10px; height: 10px; border-radius: 999px; background: var(--accent); }
+.row.reminder.unread .row-body > .small { color: var(--text); }
+.link-button { padding: 4px 8px; border: 0; background: none; color: var(--primary); font-weight: 800; text-decoration: underline; }
+.read-all { align-self: flex-start; }
+.timing { margin: 0; color: var(--surface); font-weight: 700; }
+.telegram-hint .btn { margin-top: 10px; }
+.telegram-hint a { color: var(--surface); font-weight: 800; }
+.toggle:disabled { opacity: 0.55; cursor: not-allowed; }
+.reminders-vet { gap: 14px; }

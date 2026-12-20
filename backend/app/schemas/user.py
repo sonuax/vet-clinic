@@ -23,6 +23,11 @@ class UserRead(ORMModel):
     phone: str | None
     role: UserRole
     is_active: bool
+    # куди власник просить надсилати нагадування (на сайті — завжди)
+    notify_email: bool
+    notify_telegram: bool
+    telegram_connected: bool
+    telegram_username: str | None
 
 
 class VetRead(ORMModel):

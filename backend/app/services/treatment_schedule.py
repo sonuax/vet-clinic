@@ -21,7 +21,7 @@ from app.models import (
     TreatmentProcedure,
     User,
 )
-from app.services import pets, scheduling
+from app.services import pets, reminders, scheduling
 from app.services.common import paginate
 from app.services.errors import InvalidDataError, NotFoundError
 
@@ -266,6 +266,7 @@ def generate(db: Session, plan: TreatmentPlan, prescription: Prescription) -> No
     items, _ = build(db.get(Pet, plan.pet_id), prescription, prescription.id)
     db.add_all(_procedure(plan, prescription, item) for item in items)
     db.flush()
+    reminders.sync_plan(db, plan)
 
 
 def regenerate(db: Session, plan: TreatmentPlan, prescription: Prescription) -> None:
@@ -292,6 +293,7 @@ def regenerate(db: Session, plan: TreatmentPlan, prescription: Prescription) -> 
         if item.scheduled_at > current and item.scheduled_at not in kept_times
     )
     db.flush()
+    reminders.sync_plan(db, plan)
 
 
 def recalculate_doses(db: Session, pet: Pet) -> None:
@@ -309,12 +311,16 @@ def recalculate_doses(db: Session, pet: Pet) -> None:
         # щоб одночасна відмітка DONE не отримала нову дозу
         .with_for_update(of=TreatmentProcedure)
     )
-    for procedure, rate in db.execute(query):
+    changed = list(db.execute(query))
+    for procedure, rate in changed:
         dose = dose_for(pet.weight_kg, rate)
         procedure.dose_mg = dose
         procedure.dose_weight_kg = pet.weight_kg if dose is not None else None
         procedure.dose_mg_per_kg = rate if dose is not None else None
     db.flush()
+    # у тексті нагадування є доза
+    for plan in {procedure.plan for procedure, _ in changed}:
+        reminders.sync_plan(db, plan, [procedure for procedure, _ in changed if procedure.plan is plan])
 
 
 def has_history(db: Session, *criteria) -> bool:
@@ -375,4 +381,5 @@ def mark(
     procedure.status = status
     procedure.completed_at = completed_at or current
     db.flush()
+    reminders.sync_plan(db, procedure.plan, [procedure])
     return procedure

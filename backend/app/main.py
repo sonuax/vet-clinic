@@ -1,3 +1,5 @@
+from contextlib import asynccontextmanager
+
 from fastapi import APIRouter, FastAPI, Request
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
@@ -17,21 +19,36 @@ from app.routers import (
     treatment_procedures,
     users,
 )
+from app.services import scheduler
 from app.services.errors import (
     ConflictError,
     ForbiddenError,
     InvalidDataError,
     NotFoundError,
     ServiceError,
+    UnavailableError,
 )
 
-app = FastAPI(title="Vet Clinic API")
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    # планувальник нагадувань і Telegram-бот; у тестах вимкнено (SCHEDULER_ENABLED=false)
+    scheduler.start()
+    try:
+        yield
+    finally:
+        scheduler.stop()
+
+
+app = FastAPI(title="Vet Clinic API", lifespan=lifespan)
 
 ERROR_STATUS = {
     NotFoundError: 404,
     ForbiddenError: 403,
     ConflictError: 409,
     InvalidDataError: 422,
+    UnavailableError: 503,
 }
 
 

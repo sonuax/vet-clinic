@@ -1,0 +1,90 @@
+import { request } from './client'
+import { list } from './clinic'
+
+export type ReminderStatus = 'PENDING' | 'SENT' | 'FAILED' | 'CANCELLED'
+export type ReminderChannel = 'EMAIL' | 'TELEGRAM' | 'IN_APP'
+export type ReminderKind = 'APPOINTMENT_24H' | 'APPOINTMENT_2H' | 'PROCEDURE' | 'VACCINATION'
+
+/** Одне нагадування в одному каналі. */
+export interface Reminder {
+  id: number
+  kind: ReminderKind
+  channel: ReminderChannel
+  status: ReminderStatus
+  remind_at: string
+  event_at: string
+  sent_at: string | null
+  read_at: string | null
+  error: string | null
+  title: string
+  details: string
+  pet_id: number
+  pet_name: string
+  pet_species: string
+  pet_photo_url: string | null
+  owner_name: string
+  appointment_id: number | null
+  procedure_id: number | null
+}
+
+const DAY = 24 * 3_600_000
+
+/** Майбутні: ще не надіслані, на тиждень уперед (щеплення нагадуються за 3 дні, тож із запасом). */
+export const fetchUpcoming = () =>
+  list<Reminder>(`/reminders?status=PENDING&date_to=${encodeURIComponent(new Date(Date.now() + 9 * DAY).toISOString())}`)
+
+/** Надіслані й невдалі за останній місяць, новіші першими. */
+export const fetchSent = () =>
+  list<Reminder>(
+    `/reminders?status=SENT&status=FAILED&newest_first=true&date_from=${encodeURIComponent(new Date(Date.now() - 30 * DAY).toISOString())}`,
+  )
+
+export const fetchChannels = () => request<{ email: boolean; telegram: boolean }>('/reminders/channels')
+export const fetchUnread = () => request<{ count: number }>('/reminders/unread-count')
+
+const post = (path: string) => request<{ count: number }>(path, { method: 'POST' })
+export const markRead = (id: number) => post(`/reminders/${id}/read`)
+export const markAllRead = () => post('/reminders/read-all')
+
+/** Подія, про яку нагадують, одним рядком: канали окремо. */
+export interface ReminderEvent {
+  key: string
+  at: Date
+  petId: number
+  petName: string
+  petSpecies: string
+  petPhoto: string | null
+  ownerName: string
+  kind: ReminderKind
+  title: string
+  details: string
+  channels: Reminder[]
+}
+
+export function groupEvents(items: Reminder[]): ReminderEvent[] {
+  const groups = new Map<string, ReminderEvent>()
+  for (const item of items) {
+    const key = `${item.appointment_id ?? ''}/${item.procedure_id ?? ''}/${item.kind}/${item.event_at}`
+    const group = groups.get(key)
+    if (group) {
+      group.channels.push(item)
+      continue
+    }
+    groups.set(key, {
+      key,
+      at: new Date(item.sent_at ?? item.remind_at),
+      petId: item.pet_id,
+      petName: item.pet_name,
+      petSpecies: item.pet_species,
+      petPhoto: item.pet_photo_url,
+      ownerName: item.owner_name,
+      kind: item.kind,
+      title: item.title,
+      details: item.details,
+      channels: [item],
+    })
+  }
+  const order: Record<ReminderChannel, number> = { TELEGRAM: 0, EMAIL: 1, IN_APP: 2 }
+  for (const group of groups.values()) group.channels.sort((a, b) => order[a.channel] - order[b.channel])
+  return [...groups.values()]
+}

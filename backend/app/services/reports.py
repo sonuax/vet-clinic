@@ -10,7 +10,7 @@ from typing import Any
 from sqlalchemy import Date, cast, func, select
 from sqlalchemy.orm import Session, aliased
 
-from app.models import Appointment, AppointmentStatus, Pet, Service, User, UserRole
+from app.models import Appointment, AppointmentStatus, Pet, Reminder, ReminderStatus, Service, User, UserRole
 from app.services import scheduling
 from app.services.errors import InvalidDataError
 
@@ -229,6 +229,21 @@ def _series(db: Session, start_day: date, end_day: date, start: datetime, end: d
     ]
 
 
+def _reminder_counts(db: Session, start: datetime, end: datetime) -> tuple[int, int]:
+    """Надіслані нагадування (за часом відправлення) і помилки доставки (за запланованим часом)."""
+    sent = db.scalar(
+        select(func.count())
+        .select_from(Reminder)
+        .where(Reminder.status == ReminderStatus.SENT, Reminder.sent_at >= start, Reminder.sent_at < end)
+    )
+    failed = db.scalar(
+        select(func.count())
+        .select_from(Reminder)
+        .where(Reminder.status == ReminderStatus.FAILED, Reminder.remind_at >= start, Reminder.remind_at < end)
+    )
+    return sent, failed
+
+
 def dashboard(db: Session, period: str) -> dict[str, Any]:
     tz = scheduling.clinic_tz()
     today = scheduling.now().astimezone(tz).date()
@@ -243,6 +258,8 @@ def dashboard(db: Session, period: str) -> dict[str, Any]:
     today_count = db.scalar(
         select(func.count()).where(_in_period(today_start, today_end), Appointment.status != AppointmentStatus.CANCELLED)
     )
+    sent, failed = _reminder_counts(db, start, end)
+    sent_before, _ = _reminder_counts(db, *bounds(previous_from, previous_to))
     return {
         "period": period,
         "date_from": date_from,
@@ -252,6 +269,9 @@ def dashboard(db: Session, period: str) -> dict[str, Any]:
         "appointments_change": change(totals["appointments"], before["appointments"]),
         "revenue_change": change(totals["revenue"], before["revenue"]),
         "new_patients": new_patients,
+        "reminders_sent": sent,
+        "reminders_failed": failed,
+        "reminders_change": change(sent, sent_before),
         "granularity": "month" if period == "year" else "day",
         "series": _series(db, date_from, date_to, start, end, period == "year"),
         "services": _services(db, start, end)[:5],

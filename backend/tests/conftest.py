@@ -18,6 +18,10 @@ from app.core.config import get_settings
 
 # фото з тестів не повинні потрапляти в backend/media; встановити до імпорту app.main
 os.environ["MEDIA_DIR"] = tempfile.mkdtemp(prefix="vet-media-")
+# фонові задачі й реальні канали в тестах не потрібні
+os.environ["SCHEDULER_ENABLED"] = "false"
+os.environ["SMTP_HOST"] = ""
+os.environ["TELEGRAM_BOT_TOKEN"] = ""
 
 from app.core.security import create_access_token
 from app.db.seed import seed

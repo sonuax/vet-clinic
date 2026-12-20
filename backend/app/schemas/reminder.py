@@ -1,0 +1,48 @@
+from datetime import datetime
+
+from pydantic import BaseModel
+
+from app.models import ReminderChannel, ReminderKind, ReminderStatus
+from app.schemas.common import ORMModel, InputModel
+
+
+class ReminderRead(BaseModel):
+    id: int
+    kind: ReminderKind
+    channel: ReminderChannel
+    status: ReminderStatus
+    remind_at: datetime
+    event_at: datetime
+    sent_at: datetime | None
+    read_at: datetime | None
+    error: str | None
+    title: str
+    details: str
+    pet_id: int
+    pet_name: str
+    pet_species: str
+    pet_photo_url: str | None
+    owner_name: str
+    appointment_id: int | None
+    procedure_id: int | None
+
+
+class ChannelAvailability(BaseModel):
+    """Які канали налаштовано на сервері (на сайті — завжди)."""
+
+    email: bool
+    telegram: bool
+
+
+class UnreadCount(BaseModel):
+    count: int
+
+
+class NotificationSettings(InputModel):
+    notify_email: bool | None = None
+    notify_telegram: bool | None = None
+
+
+class TelegramLink(BaseModel):
+    url: str
+    expires_at: datetime

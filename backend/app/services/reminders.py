@@ -1,1 +1,475 @@
-"""Автоматизовані нагадування (буде реалізовано з APScheduler)."""
+"""Нагадування: створення за прийомами й процедурами, відправлення, списки.
+
+Один рядок Reminder — одне нагадування в одному каналі. Для події (прийом, процедура)
+створюється набір рядків: IN_APP завжди, EMAIL і TELEGRAM — якщо їх обрав власник
+і канал налаштовано. `sync_*` приводять рядки у відповідність до стану події:
+переніс оновлює час, скасування чи завершення скасовує нагадування, що ще не надійшли.
+Отримують нагадування лише власники.
+"""
+
+import logging
+from dataclasses import dataclass
+from datetime import datetime, timedelta
+
+from sqlalchemy import or_, select
+from sqlalchemy.orm import Session, selectinload
+
+from app.core.config import get_settings
+from app.models import (
+    Appointment,
+    AppointmentStatus,
+    Pet,
+    PrescriptionKind,
+    ProcedureStatus,
+    Reminder,
+    ReminderChannel,
+    ReminderKind,
+    ReminderStatus,
+    Service,
+    TreatmentPlan,
+    TreatmentPlanStatus,
+    TreatmentProcedure,
+    User,
+    UserRole,
+)
+from app.services import delivery, scheduling
+from app.services.errors import NotFoundError, ForbiddenError
+
+log = logging.getLogger("vetclinic.reminders")
+
+LEAD = {
+    ReminderKind.APPOINTMENT_24H: timedelta(hours=24),
+    ReminderKind.APPOINTMENT_2H: timedelta(hours=2),
+    ReminderKind.PROCEDURE: timedelta(minutes=30),
+    ReminderKind.VACCINATION: timedelta(days=3),
+}
+BATCH = 500
+
+
+@dataclass
+class Wanted:
+    user_id: int
+    kind: ReminderKind
+    channel: ReminderChannel
+    remind_at: datetime
+    event_at: datetime
+    message: str
+    appointment_id: int | None = None
+    procedure_id: int | None = None
+
+    @property
+    def key(self):
+        return (self.appointment_id, self.procedure_id, self.kind, self.channel)
+
+
+def channels_for(owner: User) -> list[ReminderChannel]:
+    channels = [ReminderChannel.IN_APP]
+    if owner.notify_email and delivery.email_enabled():
+        channels.append(ReminderChannel.EMAIL)
+    if owner.notify_telegram and owner.telegram_chat_id and delivery.telegram_enabled():
+        channels.append(ReminderChannel.TELEGRAM)
+    return channels
+
+
+def _when(moment: datetime) -> tuple[str, str]:
+    local = moment.astimezone(scheduling.clinic_tz())
+    return local.strftime("%d.%m"), local.strftime("%H:%M")
+
+
+def split_message(message: str) -> tuple[str, str]:
+    """Повідомлення зберігається як «заголовок\\nдеталі»."""
+    title, _, details = message.partition("\n")
+    return title, details
+
+
+def _reconcile(db: Session, existing: list[Reminder], wanted: list[Wanted]) -> None:
+    pending: dict[tuple, Reminder] = {}
+    done: set[tuple] = set()
+    for row in existing:
+        key = (row.appointment_id, row.procedure_id, row.kind, row.channel)
+        if row.status == ReminderStatus.PENDING:
+            pending[key] = row
+        elif row.status in (ReminderStatus.SENT, ReminderStatus.FAILED):
+            done.add((*key, row.event_at))
+
+    kept: set[tuple] = set()
+    for item in wanted:
+        row = pending.get(item.key)
+        if row is not None:
+            if row.remind_at != item.remind_at:
+                row.attempts, row.retry_at, row.error = 0, None, None
+            row.user_id, row.remind_at, row.event_at, row.message = (
+                item.user_id,
+                item.remind_at,
+                item.event_at,
+                item.message,
+            )
+            kept.add(item.key)
+        elif (*item.key, item.event_at) not in done:
+            # про цей час події вже надсилали (або не вдалося) — вдруге не створюємо
+            db.add(
+                Reminder(
+                    user_id=item.user_id,
+                    appointment_id=item.appointment_id,
+                    procedure_id=item.procedure_id,
+                    kind=item.kind,
+                    channel=item.channel,
+                    remind_at=item.remind_at,
+                    event_at=item.event_at,
+                    message=item.message,
+                )
+            )
+    for key, row in pending.items():
+        if key not in kept:
+            row.status = ReminderStatus.CANCELLED
+    db.flush()
+
+
+def _wanted(owner: User, now: datetime, kinds_and_events, message, **source) -> list[Wanted]:
+    result = []
+    for kind, event_at in kinds_and_events:
+        remind_at = event_at - LEAD[kind]
+        if remind_at <= now:
+            continue
+        for channel in channels_for(owner):
+            result.append(Wanted(owner.id, kind, channel, remind_at, event_at, message, **source))
+    return result
+
+
+def sync_appointment(db: Session, appointment: Appointment) -> None:
+    """Нагадування прийому: за 24 год і за 2 год, лише для запланованого майбутнього прийому."""
+    existing = list(
+        db.scalars(select(Reminder).where(Reminder.appointment_id == appointment.id))
+    )
+    wanted: list[Wanted] = []
+    now = scheduling.now()
+    if appointment.status == AppointmentStatus.SCHEDULED and appointment.starts_at > now:
+        pet = db.get(Pet, appointment.pet_id)
+        owner = db.get(User, pet.owner_id)
+        if owner.is_active and owner.role == UserRole.OWNER:
+            vet = db.get(User, appointment.vet_id)
+            service = db.get(Service, appointment.service_id) if appointment.service_id else None
+            day, clock = _when(appointment.starts_at)
+            message = (
+                f"{pet.name}: {service.name if service else 'прийом'}\n"
+                f"прийом {day} о {clock} · {vet.full_name}"
+            )
+            wanted = _wanted(
+                owner,
+                now,
+                [
+                    (ReminderKind.APPOINTMENT_24H, appointment.starts_at),
+                    (ReminderKind.APPOINTMENT_2H, appointment.starts_at),
+                ],
+                message,
+                appointment_id=appointment.id,
+            )
+    _reconcile(db, existing, wanted)
+
+
+def _procedure_message(pet: Pet, procedure: TreatmentProcedure, vaccine: bool, lead: str, with_day: bool) -> str:
+    dose = (
+        f" {procedure.dose_mg.normalize():f} мг".replace(".", ",")
+        if procedure.dose_mg is not None
+        else (f" {procedure.dosage}" if procedure.dosage else "")
+    )
+    day, clock = _when(procedure.scheduled_at)
+    when = f"{day} о {clock}" if with_day else f"о {clock}"
+    return f"{pet.name}: {procedure.name}{dose}\nза {lead} до {'щеплення' if vaccine else 'процедури'} {when}"
+
+
+def sync_plan(
+    db: Session, plan: TreatmentPlan, only: list[TreatmentProcedure] | None = None
+) -> None:
+    """Нагадування процедур плану (усіх або лише `only`): процедура — за 30 хв, щеплення — ще й за 3 дні."""
+    procedures = only
+    if procedures is None:
+        procedures = list(
+            db.scalars(select(TreatmentProcedure).where(TreatmentProcedure.plan_id == plan.id))
+        )
+    if not procedures:
+        return
+    ids = [procedure.id for procedure in procedures]
+    existing: dict[int, list[Reminder]] = {}
+    for row in db.scalars(select(Reminder).where(Reminder.procedure_id.in_(ids))):
+        existing.setdefault(row.procedure_id, []).append(row)
+
+    pet = db.get(Pet, plan.pet_id)
+    owner = db.get(User, pet.owner_id)
+    vaccines = set(
+        db.scalars(
+            select(TreatmentProcedure.id).where(
+                TreatmentProcedure.plan_id == plan.id,
+                TreatmentProcedure.prescription.has(kind=PrescriptionKind.VACCINATION),
+            )
+        )
+    )
+    now = scheduling.now()
+    active = (
+        plan.status == TreatmentPlanStatus.ACTIVE
+        and owner.is_active
+        and owner.role == UserRole.OWNER
+    )
+    for procedure in procedures:
+        wanted: list[Wanted] = []
+        if active and procedure.status == ProcedureStatus.PLANNED and procedure.scheduled_at > now:
+            vaccination = procedure.id in vaccines
+            kinds = [(ReminderKind.PROCEDURE, procedure.scheduled_at)]
+            if vaccination:
+                kinds.append((ReminderKind.VACCINATION, procedure.scheduled_at))
+            for kind, event_at in kinds:
+                long_lead = kind == ReminderKind.VACCINATION
+                message = _procedure_message(
+                    pet, procedure, vaccination, "3 дні" if long_lead else "30 хв", long_lead
+                )
+                wanted += _wanted(owner, now, [(kind, event_at)], message, procedure_id=procedure.id)
+        _reconcile(db, existing.get(procedure.id, []), wanted)
+
+
+def sync_owner(db: Session, owner: User) -> None:
+    """Після зміни каналів чи підключення Telegram: оновлює всі майбутні нагадування власника."""
+    now = scheduling.now()
+    appointments = db.scalars(
+        select(Appointment)
+        .join(Pet, Appointment.pet_id == Pet.id)
+        .where(
+            Pet.owner_id == owner.id,
+            Appointment.status == AppointmentStatus.SCHEDULED,
+            Appointment.starts_at > now,
+        )
+    )
+    for appointment in appointments:
+        sync_appointment(db, appointment)
+    plans = db.scalars(
+        select(TreatmentPlan)
+        .join(Pet, TreatmentPlan.pet_id == Pet.id)
+        .where(Pet.owner_id == owner.id, TreatmentPlan.status == TreatmentPlanStatus.ACTIVE)
+    )
+    for plan in plans:
+        sync_plan(db, plan)
+
+
+# ---- відправлення ----
+
+
+def _text(reminder: Reminder) -> tuple[str, str]:
+    title, details = split_message(reminder.message)
+    return title, f"{title}\n{details}\n\nVetConnect"
+
+
+def _send(reminder: Reminder, user: User) -> None:
+    if reminder.channel == ReminderChannel.EMAIL:
+        subject, body = _text(reminder)
+        delivery.send_email(user.email, f"Нагадування: {subject}", body)
+    elif reminder.channel == ReminderChannel.TELEGRAM:
+        _, body = _text(reminder)
+        delivery.send_telegram(user.telegram_chat_id, body)
+    # IN_APP: сповіщення «надійшло» з позначкою SENT; власник бачить його на сайті
+
+
+def _fail(reminder: Reminder, message: str, retry: bool, now: datetime) -> None:
+    settings = get_settings()
+    reminder.attempts += 1
+    reminder.error = message[:1000]
+    if retry and reminder.attempts <= settings.reminder_max_retries:
+        reminder.retry_at = now + timedelta(minutes=settings.reminder_retry_minutes * reminder.attempts)
+    else:
+        reminder.status = ReminderStatus.FAILED
+        reminder.retry_at = None
+
+
+def deliver(reminder: Reminder, now: datetime) -> None:
+    """Одна спроба відправлення; змінює рядок, commit — за викликачем."""
+    user = reminder.user
+    if reminder.event_at <= now:
+        reminder.status, reminder.error = ReminderStatus.CANCELLED, "Подія вже минула"
+        return
+    if not user.is_active:
+        reminder.status, reminder.error = ReminderStatus.CANCELLED, "Користувача заблоковано"
+        return
+    try:
+        _send(reminder, user)
+    except delivery.DeliveryError as error:
+        _fail(reminder, str(error), error.retry, now)
+    except Exception as error:  # збій транспорту не повинен зупиняти решту нагадувань
+        log.exception("Нагадування %s: несподівана помилка", reminder.id)
+        _fail(reminder, f"{type(error).__name__}: {error}", True, now)
+    else:
+        reminder.status, reminder.sent_at, reminder.error = ReminderStatus.SENT, now, None
+        reminder.retry_at = None
+        reminder.attempts += 1
+
+
+def process_due(db: Session) -> int:
+    """Надсилає всі нагадування PENDING з часом ≤ зараз. Повертає кількість оброблених."""
+    handled = 0
+    while handled < BATCH:
+        now = scheduling.now()
+        reminder = db.scalar(
+            select(Reminder)
+            .where(
+                Reminder.status == ReminderStatus.PENDING,
+                Reminder.remind_at <= now,
+                or_(Reminder.retry_at.is_(None), Reminder.retry_at <= now),
+            )
+            .order_by(Reminder.remind_at, Reminder.id)
+            .limit(1)
+            # кілька процесів не надішлють те саме нагадування двічі
+            .with_for_update(skip_locked=True)
+        )
+        if reminder is None:
+            break
+        deliver(reminder, now)
+        db.commit()
+        handled += 1
+    return handled
+
+
+# ---- списки й позначки «прочитано» ----
+
+
+def _visible(query, actor: User):
+    if actor.role == UserRole.OWNER:
+        return query.where(Reminder.user_id == actor.id)
+    if actor.role == UserRole.VET:
+        mine_appointments = select(Appointment.id).where(Appointment.vet_id == actor.id)
+        mine_procedures = (
+            select(TreatmentProcedure.id)
+            .join(TreatmentPlan, TreatmentProcedure.plan_id == TreatmentPlan.id)
+            .where(TreatmentPlan.vet_id == actor.id)
+        )
+        return query.where(
+            or_(
+                Reminder.appointment_id.in_(mine_appointments),
+                Reminder.procedure_id.in_(mine_procedures),
+            )
+        )
+    return query
+
+
+def list_reminders(
+    db: Session,
+    actor: User,
+    *,
+    statuses: list[ReminderStatus] | None,
+    channel: ReminderChannel | None,
+    pet_id: int | None,
+    date_from: datetime | None,
+    date_to: datetime | None,
+    newest_first: bool,
+    limit: int,
+    offset: int,
+) -> dict:
+    from sqlalchemy import func
+
+    query = _visible(select(Reminder), actor)
+    if statuses:
+        query = query.where(Reminder.status.in_(statuses))
+    if channel is not None:
+        query = query.where(Reminder.channel == channel)
+    if pet_id is not None:
+        pet_appointments = select(Appointment.id).where(Appointment.pet_id == pet_id)
+        pet_procedures = (
+            select(TreatmentProcedure.id)
+            .join(TreatmentPlan, TreatmentProcedure.plan_id == TreatmentPlan.id)
+            .where(TreatmentPlan.pet_id == pet_id)
+        )
+        query = query.where(
+            or_(
+                Reminder.appointment_id.in_(pet_appointments),
+                Reminder.procedure_id.in_(pet_procedures),
+            )
+        )
+    if date_from is not None:
+        query = query.where(Reminder.remind_at >= date_from)
+    if date_to is not None:
+        query = query.where(Reminder.remind_at <= date_to)
+    total = db.scalar(select(func.count()).select_from(query.subquery()))
+    order = (Reminder.remind_at.desc(), Reminder.id.desc()) if newest_first else (Reminder.remind_at, Reminder.id)
+    rows = list(
+        db.scalars(
+            query.options(
+                selectinload(Reminder.appointment),
+                selectinload(Reminder.procedure).selectinload(TreatmentProcedure.plan),
+            )
+            .order_by(*order)
+            .limit(limit)
+            .offset(offset)
+        )
+    )
+    pet_ids = {
+        row.appointment.pet_id if row.appointment else row.procedure.plan.pet_id
+        for row in rows
+        if row.appointment or row.procedure
+    }
+    pets = {
+        pet.id: pet for pet in db.scalars(select(Pet).where(Pet.id.in_(pet_ids)).options(selectinload(Pet.owner)))
+    }
+    items = []
+    for row in rows:
+        source_pet = row.appointment.pet_id if row.appointment else row.procedure.plan.pet_id
+        pet = pets[source_pet]
+        title, details = split_message(row.message)
+        items.append(
+            {
+                "id": row.id,
+                "kind": row.kind,
+                "channel": row.channel,
+                "status": row.status,
+                "remind_at": row.remind_at,
+                "event_at": row.event_at,
+                "sent_at": row.sent_at,
+                "read_at": row.read_at,
+                "error": row.error,
+                "title": title,
+                "details": details,
+                "pet_id": pet.id,
+                "pet_name": pet.name,
+                "pet_species": pet.species,
+                "pet_photo_url": pet.photo_url,
+                "owner_name": pet.owner.full_name,
+                "appointment_id": row.appointment_id,
+                "procedure_id": row.procedure_id,
+            }
+        )
+    return {"items": items, "total": total, "limit": limit, "offset": offset}
+
+
+def _unread(actor: User):
+    return select(Reminder).where(
+        Reminder.user_id == actor.id,
+        Reminder.channel == ReminderChannel.IN_APP,
+        Reminder.status == ReminderStatus.SENT,
+        Reminder.read_at.is_(None),
+    )
+
+
+def unread_count(db: Session, actor: User) -> int:
+    from sqlalchemy import func
+
+    if actor.role != UserRole.OWNER:
+        return 0
+    return db.scalar(select(func.count()).select_from(_unread(actor).subquery()))
+
+
+def mark_read(db: Session, actor: User, reminder_id: int) -> Reminder:
+    reminder = db.scalar(
+        select(Reminder).where(Reminder.id == reminder_id, Reminder.user_id == actor.id)
+    )
+    if reminder is None:
+        raise NotFoundError("Нагадування не знайдено")
+    if reminder.channel != ReminderChannel.IN_APP or reminder.status != ReminderStatus.SENT:
+        raise ForbiddenError("Позначити прочитаним можна лише отримане сповіщення на сайті")
+    if reminder.read_at is None:
+        reminder.read_at = scheduling.now()
+        db.flush()
+    return reminder
+
+
+def mark_all_read(db: Session, actor: User) -> int:
+    now = scheduling.now()
+    rows = list(db.scalars(_unread(actor)))
+    for row in rows:
+        row.read_at = now
+    db.flush()
+    return len(rows)

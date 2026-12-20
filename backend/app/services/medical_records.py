@@ -10,7 +10,7 @@ from app.models import (
     UserRole,
 )
 from app.schemas.medical_record import MedicalRecordCreate, MedicalRecordUpdate
-from app.services import pets, scheduling, treatment_schedule
+from app.services import pets, reminders, scheduling, treatment_schedule
 from app.services.common import apply_changes, paginate
 from app.services.errors import ConflictError, ForbiddenError, InvalidDataError, NotFoundError
 
@@ -61,6 +61,8 @@ def create_record(db: Session, actor: User, data: MedicalRecordCreate) -> Medica
             raise InvalidDataError("Прийом ще не почався")
         # запис із прийому одночасно завершує його
         appointment.status = AppointmentStatus.COMPLETED
+        db.flush()
+        reminders.sync_appointment(db, appointment)
     record = MedicalRecord(**data.model_dump(), vet_id=actor.id)
     db.add(record)
     if data.weight_kg is not None and data.weight_kg != pet.weight_kg:

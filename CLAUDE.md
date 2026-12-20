@@ -6,11 +6,11 @@
 автоматизованих нагадувань та планування лікування». Монорепо: `backend/`, `frontend/`, `docs/`.
 
 Стек: Python 3.12, FastAPI, SQLAlchemy 2, Alembic, PostgreSQL (docker compose), JWT;
-React, TypeScript, Vite. APScheduler буде додано пізніше для нагадувань.
+React, TypeScript, Vite. Нагадування — APScheduler у процесі API.
 
 ## Команди
 
-Повний список у README.md. Порти: БД 5433, API 8001, фронтенд 5173.
+Повний список у README.md. Порти: БД 5433, API 8001, фронтенд 5173, Mailpit 1025 (SMTP) і 8025 (веб).
 
 - Backend (з `backend/`, venv `.venv`): `pytest`, `alembic check`, `uvicorn app.main:app --reload --port 8001`
 - Frontend (з `frontend/`): `npm run dev`, `npm run build`
@@ -37,14 +37,15 @@ CSS-змінні в `src/index.css`, стилі екранів у `src/styles/`;
   - `PetPage` (`/owner/pets/:petId`, макет 12) — профіль, активні курси з графіком на тиждень, завершені курси, щеплення, історія візитів.
   - `AppointmentsPage` (`/owner/appointments`, макет 11) — майбутні (зі скасуванням) і минулі (з висновком лікаря).
   - `BookingPage` (`/owner/appointments/new?pet=id`, макет 03) — форма запису.
-  - `RemindersPage` (`/owner/reminders`, макет 09) — **лише інтерфейс**: список рахується на клієнті, нічого не надсилається, налаштування в `localStorage`.
+  - `RemindersPage` (`/owner/reminders?tab=sent`, макет 09) — реальні дані: «Майбутні» (PENDING на 9 днів) і «Надіслані» (SENT/FAILED за місяць); канали події — значки зі статусом (✓/✕), «Прочитано» для IN_APP; праворуч канали (email, Telegram) і підключення бота. Дзвіночок у шапці (`useUnread`) показує непрочитані й веде в «Надіслані».
   - Поле «Що турбує?» у формі запису є лише для послуг із `requires_reason`.
 - `pages/vet/` (макети 04, 05, 06, 10; стилі `styles/vet.css`):
   - `VetDashboard` — часова сітка дня (на телефоні список), статуси значками; обраний або поточний прийом у панелі з «Завершити» та «Неявка» (помилкову неявку можна повернути в розклад, поки день не минув).
+  - `VetRemindersPage` — нагадування пацієнтів лікаря зі статусами, лише перегляд.
   - `PatientsPage` (`/vet/patients`) — пошук, фільтри, сторінки (усе на бекенді).
   - `RecordsPage`, `MedicalCardPage` (`/vet/records/:petId`) — історія, «Новий запис», «План лікування».
   - `PlansPage`, `PlanPage` (відмітки «Виконано»/«Пропущено»), `NewPlanPage` — зберегти можна лише після «Попереднього перегляду» тих самих призначень.
-  - `components/vet/RecordForm` — бічна панель запису; «Завершити» відкриває її з прийомом. «Нагадування» — заглушка. Щеплення — спільний `components/Vaccinations`.
+  - `components/vet/RecordForm` — бічна панель запису; «Завершити» відкриває її з прийомом. Щеплення — спільний `components/Vaccinations`.
   - Спільні `DoseRow`, `PetSwitch` — у `components/owner/`; стилі — `styles/pages.css`.
 - `pages/admin/` (макет 07, стилі `styles/admin.css`, спільне — `components/admin/`: `Drawer`, `Pager`, `StatusTag`):
   - `AdminDashboard` — період «Тиждень/Місяць/Рік» (календарний), 5 ключових чисел, стовпчики прийомів по днях (для року — по місяцях), популярність послуг, завантаженість лікарів, останні прийоми; «Експорт звіту» веде на «Звіти» з тим самим періодом.
@@ -79,6 +80,8 @@ CSS-змінні в `src/index.css`, стилі екранів у `src/styles/`;
 | `/treatment-plans/preview` | — | POST: VET, ADMIN; нічого не зберігає | |
 | `/treatment-procedures` | як прийоми | PATCH (DONE/SKIPPED): OWNER своїх тварин, VET, ADMIN | date, pet_id, plan_id, plan_status |
 | `/pets/{id}/photo` | статика `/media/pets/` (без токена) | POST: як PATCH тварини | |
+| `/reminders` (+ `/channels`, `/unread-count`, `/{id}/read`, `/read-all`) | OWNER свої; VET своїх пацієнтів; ADMIN усі | прочитано: лише OWNER, лише отримане IN_APP | status (повторюване), channel, pet_id, date_from, date_to (за `remind_at`), newest_first |
+| `/auth/me` | усі | PATCH `notify_email`/`notify_telegram`, POST `/me/telegram/link`, DELETE `/me/telegram`: лише OWNER | |
 | `/reports/dashboard`, `/reports/summary`, `/reports/summary.csv`, `/reports/appointments` | ADMIN | — | period; date_from, date_to; vet_id, status |
 | `/treatment-plans` (+ `/{id}/prescriptions`) | як прийоми | створення: VET; PATCH і призначення: автор; видалення: автор або ADMIN | pet_id, vet_id, status |
 
@@ -135,6 +138,16 @@ CSS-змінні в `src/index.css`, стилі екранів у `src/styles/`;
 - `summary.csv`: роздільник «;», десяткова кома, BOM для Excel; комірки, що починаються з `= + - @`, екрануються апострофом.
 - `/reports/appointments` — прийоми з іменами тварини, власника, лікаря й послуги, новіші першими.
 
+## Нагадування (`services/reminders.py`, `delivery.py`, `telegram.py`, `scheduler.py`)
+
+- Один рядок `Reminder` = одна подія в одному каналі. Створює `sync_appointment` (за 24 год і за 2 год, лише SCHEDULED у майбутньому) і `sync_plan` (кожна PLANNED процедура активного плану — за 30 хв; щеплення — ще й за 3 дні). Виклики `sync_*` є в сервісах прийомів, медзаписів, плану й графіка; перенесення оновлює час, скасування/DONE/SKIPPED/завершений план → CANCELLED. Нагадування, час яких уже минув, не створюються; про той самий `event_at` вдруге не нагадують.
+- Канали: IN_APP завжди; EMAIL, якщо `notify_email` і задано `SMTP_HOST`; TELEGRAM, якщо `notify_telegram`, чат підключено і є `TELEGRAM_BOT_TOKEN`. Зміна налаштувань, підключення чи відключення Telegram викликає `sync_owner`. Нагадування отримують лише OWNER.
+- `process_due` (щохвилини з `scheduler.py`): PENDING з `remind_at <= now`, по одному з `FOR UPDATE SKIP LOCKED`, commit після кожного. Успіх → SENT (для IN_APP це просто позначка), помилка → `error`, `attempts`+1, до `REMINDER_MAX_RETRIES` (3) повторів із паузою `REMINDER_RETRY_MINUTES`×спроба; далі FAILED. Помилки без сенсу повторювати (`retry=False`) → FAILED одразу. Подія вже минула → CANCELLED, користувач заблокований → CANCELLED.
+- Telegram: `/start <код>` у боті прив'язує чат (код одноразовий, 15 хв, у БД лише sha256); `/stop` відключає; один чат — один обліковий запис. Polling — потік у `telegram.Poller`; токен ніколи не потрапляє в тексти помилок.
+- Без токена чи SMTP сервер запускається, канал вимкнено з попередженням. У тестах `SCHEDULER_ENABLED=false`, відправлення підмінюють (`delivery.send_email`, `telegram.send_message`).
+- Дашборд адміна: `reminders_sent` (за `sent_at` у періоді), `reminders_failed`, `reminders_change`.
+- Запускати один процес API: два процеси ділили б оновлення бота.
+
 ## Ролі та сутності
 
 Ролі: ADMIN, VET, OWNER.
@@ -148,8 +161,8 @@ CSS-змінні в `src/index.css`, стилі екранів у `src/styles/`;
 - Prescription — призначення в плані (MEDICATION/PROCEDURE/VACCINATION): доза, інтервал у годинах,
   тривалість у днях, час першого прийому. Процедури можуть посилатися на призначення
   (`prescription_id`, видаляються разом з ним).
-- Reminder — нагадування користувачу про прийом або процедуру; канал EMAIL/TELEGRAM/IN_APP
-  (типово IN_APP), `error` — текст помилки відправлення.
+- Reminder — нагадування власнику про прийом або процедуру; `kind` (APPOINTMENT_24H/APPOINTMENT_2H/PROCEDURE/VACCINATION), канал EMAIL/TELEGRAM/IN_APP,
+  `event_at`, `attempts`, `retry_at`, `read_at`, `error` — текст помилки відправлення.
 
 ## Правила
 
@@ -165,8 +178,7 @@ CSS-змінні в `src/index.css`, стилі екранів у `src/styles/`;
 
 ## Стан
 
-Готово: міграції 0001–0005, звіти й кабінет адміністратора, графік лікування, фото тварин (API), seed, JWT і ролі, реєстрація власника, CRUD з таблиці вище з тестами
-на кожен роутер, розклад прийомів і вільні слоти; на фронтенді каркас усіх кабінетів, вхід із реєстрацією, кабінет власника («Нагадування» — лише інтерфейс), кабінет лікаря (крім нагадувань).
+Готово: міграції 0001–0006, нагадування (APScheduler, IN_APP/EMAIL/Telegram, перегляд для лікаря, лічильник на дашборді адміна), звіти й кабінет адміністратора, графік лікування, фото тварин (API), seed, JWT і ролі, реєстрація власника, CRUD з таблиці вище з тестами
+на кожен роутер, розклад прийомів і вільні слоти; на фронтенді каркас усіх кабінетів, вхід із реєстрацією, кабінет власника, кабінет лікаря (крім створення пацієнта).
 
-Ще ні: нагадування з APScheduler (`services/reminders.py`, роутер `reminders` порожній),
-надсилання нагадувань і підключення Telegram, «Нагадування» лікаря, створення пацієнта лікарем.
+Ще ні: створення пацієнта лікарем, нагадування для лікаря (вони лише дивляться), SMS.
