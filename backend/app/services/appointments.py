@@ -125,10 +125,16 @@ def update_appointment(
     vet_changed = vet_id != appointment.vet_id
     revived = appointment.status == AppointmentStatus.CANCELLED != status
     rescheduled = status == AppointmentStatus.SCHEDULED != appointment.status
+    # помилкову неявку можна зняти, поки не минув день прийому: час початку вже в минулому, це не перенесення
+    undo_no_show = appointment.status == AppointmentStatus.NO_SHOW and status == AppointmentStatus.SCHEDULED
+    if undo_no_show:
+        tz = scheduling.clinic_tz()
+        if appointment.starts_at.astimezone(tz).date() < scheduling.now().astimezone(tz).date():
+            raise InvalidDataError("День прийому минув: неявку вже не можна скасувати")
 
     # зміна лише статусу чи причини не перевіряє розклад: минулі прийоми теж треба закривати
     if status != AppointmentStatus.CANCELLED:
-        if starts_at != appointment.starts_at or rescheduled:
+        if starts_at != appointment.starts_at or (rescheduled and not undo_no_show):
             scheduling.check_not_past(starts_at)
         if time_changed:
             scheduling.check_working_time(starts_at, ends_at)

@@ -147,7 +147,7 @@ export interface Procedure {
 }
 
 // усі сторінки списку: API віддає щонайбільше 100 записів за раз
-async function list<T>(path: string): Promise<T[]> {
+export async function list<T>(path: string): Promise<T[]> {
   const items: T[] = []
   const separator = path.includes('?') ? '&' : '?'
   for (;;) {
@@ -157,7 +157,7 @@ async function list<T>(path: string): Promise<T[]> {
   }
 }
 
-const json = (method: string, body: unknown): RequestInit => ({
+export const json = (method: string, body: unknown): RequestInit => ({
   method,
   headers: { 'Content-Type': 'application/json' },
   body: JSON.stringify(body),
@@ -195,6 +195,9 @@ export const fetchPatients = (params: { search: string; filter: PatientFilter | 
 
 export const markNoShow = (id: number) =>
   request<Appointment>(`/appointments/${id}`, json('PATCH', { status: 'NO_SHOW' }))
+/** Знімає помилкову неявку, поки не минув день прийому */
+export const undoNoShow = (id: number) =>
+  request<Appointment>(`/appointments/${id}`, json('PATCH', { status: 'SCHEDULED' }))
 export const createPet = (data: PetInput) => request<Pet>('/pets', json('POST', data))
 export const updatePet = (id: number, data: PetInput) => request<Pet>(`/pets/${id}`, json('PATCH', data))
 export const uploadPetPhoto = (id: number, file: File) => {

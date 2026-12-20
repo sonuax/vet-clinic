@@ -22,7 +22,7 @@ export class ApiError extends Error {
   }
 }
 
-export async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
+async function send(path: string, init: RequestInit): Promise<Response> {
   const headers = new Headers(init.headers)
   const token = tokenStorage.get()
   if (token) headers.set('Authorization', `Bearer ${token}`)
@@ -35,5 +35,20 @@ export async function request<T>(path: string, init: RequestInit = {}): Promise<
     else if (response.status === 422) message = 'Перевірте правильність введених даних'
     throw new ApiError(response.status, message)
   }
-  return response.json() as Promise<T>
+  return response
+}
+
+export async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
+  return (await send(path, init)).json() as Promise<T>
+}
+
+/** Завантажує файл (потрібен токен, тому не просте посилання) і віддає браузеру як збереження */
+export async function download(path: string, filename: string): Promise<void> {
+  const blob = await (await send(path, {})).blob()
+  const url = URL.createObjectURL(blob)
+  const link = document.createElement('a')
+  link.href = url
+  link.download = filename
+  link.click()
+  URL.revokeObjectURL(url)
 }
