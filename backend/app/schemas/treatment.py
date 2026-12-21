@@ -2,9 +2,9 @@ from datetime import date, datetime
 from decimal import Decimal
 from typing import Annotated, ClassVar
 
-from pydantic import AwareDatetime, Field
+from pydantic import AwareDatetime, Field, model_validator
 
-from app.models import PrescriptionKind, TreatmentPlanStatus
+from app.models import PrescriptionKind, TreatmentPlace, TreatmentPlanStatus
 from app.schemas.common import Id, InputModel, ORMModel, PatchModel, Str100, Str255, Text
 
 IntervalHours = Annotated[int, Field(gt=0, le=8760)]
@@ -18,10 +18,20 @@ class PrescriptionCreate(InputModel):
     name: Str255
     dosage: Str100 | None = None
     dose_mg_per_kg: DoseRate | None = None
+    place: TreatmentPlace | None = None
     interval_hours: IntervalHours | None = None
     duration_days: DurationDays | None = None
     first_dose_at: AwareDatetime
     notes: Text | None = None
+
+    @model_validator(mode="after")
+    def default_place(self):
+        """Препарат — вдома, процедура й вакцинація — у клініці."""
+        if self.place is None:
+            self.place = (
+                TreatmentPlace.HOME if self.kind == PrescriptionKind.MEDICATION else TreatmentPlace.CLINIC
+            )
+        return self
 
 
 class PrescriptionUpdate(PatchModel):
@@ -33,6 +43,7 @@ class PrescriptionUpdate(PatchModel):
     name: Str255 | None = None
     dosage: Str100 | None = None
     dose_mg_per_kg: DoseRate | None = None
+    place: TreatmentPlace | None = None
     interval_hours: IntervalHours | None = None
     duration_days: DurationDays | None = None
     first_dose_at: AwareDatetime | None = None
@@ -46,6 +57,7 @@ class PrescriptionRead(ORMModel):
     name: str
     dosage: str | None
     dose_mg_per_kg: Decimal | None
+    place: TreatmentPlace
     interval_hours: int | None
     duration_days: int | None
     first_dose_at: datetime

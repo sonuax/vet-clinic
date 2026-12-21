@@ -55,12 +55,15 @@ def send_email(to: str, subject: str, body: str) -> None:
         raise DeliveryError(f"SMTP: {type(error).__name__}: {error}") from error
 
 
-def send_telegram(chat_id: str | None, text: str) -> None:
+def send_telegram(chat_id: str | None, text: str, buttons: telegram.Buttons | None = None) -> None:
     if not telegram_enabled():
         raise DeliveryError("Telegram вимкнено: не задано TELEGRAM_BOT_TOKEN", retry=False)
     if not chat_id:
         raise DeliveryError("Telegram не підключено", retry=False)
     try:
-        telegram.send_message(chat_id, text)
+        if buttons:
+            telegram.send_message(chat_id, text, buttons=buttons)
+        else:
+            telegram.send_message(chat_id, text)
     except telegram.TelegramError as error:
         raise DeliveryError(str(error), retry=error.retry) from None

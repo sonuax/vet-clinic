@@ -303,3 +303,5 @@
 .test-results .ok b { background: var(--success); }
 .test-results .bad b { background: var(--accent); }
 .test-results .bad { color: var(--primary-light); }
+.mark-buttons { display: inline-flex; align-items: center; gap: 10px; }
+.save-hint { flex-basis: 100%; text-align: right; }

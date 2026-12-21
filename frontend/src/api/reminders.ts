@@ -25,6 +25,8 @@ export interface Reminder {
   owner_name: string
   appointment_id: number | null
   procedure_id: number | null
+  procedure_place: 'HOME' | 'CLINIC' | null
+  procedure_status: 'PLANNED' | 'DONE' | 'SKIPPED' | null
 }
 
 /** За скільки до події приходить нагадування. */
@@ -74,6 +76,9 @@ export interface ReminderEvent {
   kind: ReminderKind
   title: string
   details: string
+  procedureId: number | null
+  /** кнопки «Дав» / «Пропустив» лише для процедур «вдома», що ще не відмічені */
+  canMark: boolean
   channels: Reminder[]
 }
 
@@ -97,6 +102,8 @@ export function groupEvents(items: Reminder[]): ReminderEvent[] {
       kind: item.kind,
       title: item.title,
       details: item.details,
+      procedureId: item.procedure_id,
+      canMark: item.procedure_id !== null && item.procedure_place === 'HOME' && item.procedure_status === 'PLANNED',
       channels: [item],
     })
   }

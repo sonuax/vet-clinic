@@ -4,7 +4,7 @@ from typing import Literal
 
 from pydantic import AwareDatetime, Field, computed_field
 
-from app.models import ProcedureStatus
+from app.models import ProcedureStatus, TreatmentPlace, UserRole
 from app.schemas.common import Id, InputModel, ORMModel
 from app.schemas.treatment import PrescriptionCreate
 from app.services.treatment_schedule import dose_formula
@@ -32,6 +32,10 @@ class ProcedureRead(Dose):
     status: ProcedureStatus
     completed_at: datetime | None
     rescheduled: bool
+    place: TreatmentPlace
+    # хто відмітив: ім'я й роль (власник чи лікар)
+    completed_by_name: str | None
+    completed_by_role: UserRole | None
 
 
 class ProcedureMark(InputModel):

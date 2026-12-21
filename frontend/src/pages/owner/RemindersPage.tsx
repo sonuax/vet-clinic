@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import * as auth from '../../api/auth'
+import * as clinic from '../../api/clinic'
 import * as api from '../../api/reminders'
 import hintSend from '../../assets/hint-send.svg'
 import setMail from '../../assets/set-mail.svg'
@@ -129,6 +130,12 @@ export default function RemindersPage() {
       await load()
     })
 
+  const mark = (id: number, status: 'DONE' | 'SKIPPED') =>
+    run(async () => {
+      await clinic.markProcedure(id, status)
+      await load()
+    })
+
   const events = items ? api.groupEvents(items) : []
   const unread = items?.some((item) => item.channel === 'IN_APP' && item.status === 'SENT' && !item.read_at) ?? false
   const telegramReady = channels?.telegram ?? true
@@ -160,7 +167,17 @@ export default function RemindersPage() {
             direction={tab}
             action={(event) => {
               const mine = event.channels.find((item) => item.channel === 'IN_APP' && item.status === 'SENT' && !item.read_at)
-              return mine ? <button className="text-button small" disabled={busy} onClick={() => read(mine.id)}>Прочитано</button> : null
+              return (
+                <>
+                  {mine && <button className="text-button small" disabled={busy} onClick={() => read(mine.id)}>Прочитано</button>}
+                  {tab === 'sent' && event.canMark && event.kind === 'PROCEDURE' && event.procedureId !== null && (
+                    <span className="mark-buttons">
+                      <button className="dose-done" disabled={busy} onClick={() => mark(event.procedureId!, 'DONE')}>✓ Дав</button>
+                      <button className="text-button small" disabled={busy} onClick={() => mark(event.procedureId!, 'SKIPPED')}>Пропустив</button>
+                    </span>
+                  )}
+                </>
+              )
             }}
           />
         )}

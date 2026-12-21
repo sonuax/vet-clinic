@@ -17,13 +17,15 @@ from app.models import (
     Prescription,
     ProcedureStatus,
     TreatmentPlan,
+    TreatmentPlace,
     TreatmentPlanStatus,
     TreatmentProcedure,
     User,
+    UserRole,
 )
 from app.services import pets, reminders, scheduling
 from app.services.common import paginate
-from app.services.errors import InvalidDataError, NotFoundError
+from app.services.errors import ForbiddenError, InvalidDataError, NotFoundError
 
 MAX_PROCEDURES = 1000  # на одне призначення
 
@@ -374,12 +376,16 @@ def mark(
     procedure = db.scalar(_visible(actor).where(TreatmentProcedure.id == procedure_id))
     if procedure is None:
         raise NotFoundError("Процедуру не знайдено")
+    # у клініці процедуру відмічає лише лікар (чи адміністратор)
+    if actor.role == UserRole.OWNER and procedure.place != TreatmentPlace.HOME:
+        raise ForbiddenError("Процедуру, що виконується в клініці, відмічає лише лікар")
     current = scheduling.now()
     # невеликий запас на розбіжність годинників клієнта й сервера
     if completed_at is not None and completed_at > current + timedelta(minutes=5):
         raise InvalidDataError("Час виконання не може бути в майбутньому")
     procedure.status = status
     procedure.completed_at = completed_at or current
+    procedure.completed_by_id = actor.id
     db.flush()
     reminders.sync_plan(db, procedure.plan, [procedure])
     return procedure

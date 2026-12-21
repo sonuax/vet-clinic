@@ -17,8 +17,13 @@ const NAME_LABEL = { MEDICATION: 'Назва препарату', PROCEDURE: 'Н
 
 const UNITS = ['мг', 'мл', 'таблетка', 'крапля', 'см пасти', 'капсула']
 
+const PLACES: Record<api.Place, string> = { HOME: 'вдома', CLINIC: 'у клініці' }
+/** Препарат — вдома, процедура й вакцинація — у клініці */
+const defaultPlace = (kind: api.Prescription['kind']): api.Place => (kind === 'MEDICATION' ? 'HOME' : 'CLINIC')
+
 const empty = () => ({
   name: '',
+  place: 'HOME' as api.Place,
   dosage: '',
   mode: 'weight' as 'weight' | 'fixed',
   qty: '',
@@ -44,6 +49,7 @@ function toDraft(item: api.PrescriptionInput): Draft {
   const fixed = item.kind === 'MEDICATION' && item.dose_mg_per_kg === null && Boolean(unit) && Number(qty.replace(',', '.')) > 0
   return {
     name: item.name,
+    place: item.place,
     dosage: fixed ? '' : text,
     mode: item.dose_mg_per_kg !== null || !fixed ? 'weight' : 'fixed',
     qty: fixed ? qty : '',
@@ -79,6 +85,7 @@ export default function NewPlanPage() {
   const fixed = kind === 'MEDICATION' && draft.mode === 'fixed'
   const rate = fixed ? 0 : Number(draft.rate.replace(',', '.'))
   const dose = pet?.weight_kg && rate > 0 ? Math.round(Number(pet.weight_kg) * rate * 10 + 1e-6) / 10 : null
+  const fresh = (): Draft => ({ ...empty(), place: defaultPlace(kind) })
   const set = (key: keyof Draft) => (event: { target: { value: string } }) => setDraft({ ...draft, [key]: event.target.value })
 
   const fromDraft = (): api.PrescriptionInput => ({
@@ -86,6 +93,7 @@ export default function NewPlanPage() {
     name: draft.name.trim(),
     dosage: fixed ? `${draft.qty.trim().replace('.', ',')} ${draft.unit}` : kind === 'MEDICATION' ? null : draft.dosage.trim() || null,
     dose_mg_per_kg: kind === 'MEDICATION' && !fixed && rate > 0 ? rate : null,
+    place: draft.place,
     interval_hours: Number(draft.interval) || null,
     duration_days: Number(draft.duration) || null,
     first_dose_at: fromClinicInput(draft.first),
@@ -107,7 +115,7 @@ export default function NewPlanPage() {
   function addItem(event: FormEvent) {
     event.preventDefault()
     change([...items, fromDraft()])
-    setDraft(empty())
+    setDraft(fresh())
   }
 
   async function show(list: api.PrescriptionInput[]) {
@@ -130,7 +138,7 @@ export default function NewPlanPage() {
     const list = draft.name.trim() ? [...items, fromDraft()] : items
     if (draft.name.trim()) {
       setItems(list)
-      setDraft(empty())
+      setDraft(fresh())
     }
     show(list)
   }
@@ -189,6 +197,7 @@ export default function NewPlanPage() {
           <img src={save} alt="" />
           Зберегти план
         </button>
+        {!preview && <span className="save-hint small muted" role="note">Спочатку натисніть «Попередній перегляд»</span>}
       </div>
       {error && <p className="error" role="alert">{error}</p>}
 
@@ -216,7 +225,7 @@ export default function NewPlanPage() {
                 <li key={index} className="drawer-head small">
                   <span className="row-body">
                     <strong>{item.name}</strong>
-                    <span className="muted">{KINDS[item.kind]} · {every(item)}</span>
+                    <span className="muted">{KINDS[item.kind]} · {PLACES[item.place]} · {every(item)}</span>
                   </span>
                   <button className="text-button" onClick={() => editItem(index)}>Змінити</button>
                   <button className="text-button danger" onClick={() => change(items.filter((_, i) => i !== index))}>Прибрати</button>
@@ -227,7 +236,7 @@ export default function NewPlanPage() {
           <form className="column" onSubmit={addItem}>
             <div className="segmented">
               {(Object.keys(KINDS) as api.Prescription['kind'][]).map((value) => (
-                <button type="button" key={value} aria-pressed={kind === value} onClick={() => setKind(value)}>{KINDS[value]}</button>
+                <button type="button" key={value} aria-pressed={kind === value} onClick={() => (setKind(value), setDraft({ ...draft, place: defaultPlace(value) }))}>{KINDS[value]}</button>
               ))}
             </div>
             <label className="field">
@@ -235,6 +244,14 @@ export default function NewPlanPage() {
               <input required pattern=".*\S.*" maxLength={255} value={draft.name} onChange={set('name')} />
             </label>
             <div className="field-pair">
+              <div className="field dose-mode">
+                Де виконується
+                <div className="segmented">
+                  {(Object.keys(PLACES) as api.Place[]).map((value) => (
+                    <button type="button" key={value} aria-pressed={draft.place === value} onClick={() => setDraft({ ...draft, place: value })}>{PLACES[value]}</button>
+                  ))}
+                </div>
+              </div>
               {kind === 'MEDICATION' && (
                 <div className="field dose-mode">
                   Доза

@@ -61,8 +61,22 @@ def api(method: str, *, http_timeout: float = 10, **params: Any) -> Any:
     return body["result"]
 
 
-def send_message(chat_id: str, text: str) -> None:
-    api("sendMessage", chat_id=chat_id, text=text)
+Buttons = list[tuple[str, str]]  # (текст, callback_data)
+
+DONE, SKIP = "d", "s"
+
+
+def procedure_buttons(procedure_id: int) -> Buttons:
+    return [("✓ Дав", f"p:{procedure_id}:{DONE}"), ("Пропустив", f"p:{procedure_id}:{SKIP}")]
+
+
+def send_message(chat_id: str, text: str, buttons: Buttons | None = None) -> None:
+    params: dict[str, Any] = {"chat_id": chat_id, "text": text}
+    if buttons:
+        params["reply_markup"] = {
+            "inline_keyboard": [[{"text": label, "callback_data": data} for label, data in buttons]]
+        }
+    api("sendMessage", **params)
 
 
 def bot_username() -> str | None:
@@ -155,8 +169,57 @@ def handle_update(db: Session, update: dict[str, Any]) -> str | None:
     return reply
 
 
+def handle_callback(db: Session, callback: dict[str, Any]) -> str:
+    """Кнопки «✓ Дав» / «Пропустив»: ставить статус процедури від імені власника чату.
+
+    Права ті самі, що й на сайті: лише процедури «вдома» власних тварин.
+    """
+    from app.models import ProcedureStatus
+    from app.services import treatment_schedule
+    from app.services.errors import ServiceError
+
+    chat_id = str((((callback.get("message") or {}).get("chat")) or {}).get("id", ""))
+    parts = (callback.get("data") or "").split(":")
+    if len(parts) != 3 or parts[0] != "p" or not parts[1].isdigit() or parts[2] not in (DONE, SKIP):
+        return "Невідома дія."
+    user = db.scalar(select(User).where(User.telegram_chat_id == chat_id)) if chat_id else None
+    if user is None or user.role != UserRole.OWNER or not user.is_active:
+        return "Цей Telegram не підключено до облікового запису."
+    status = ProcedureStatus.DONE if parts[2] == DONE else ProcedureStatus.SKIPPED
+    try:
+        treatment_schedule.mark(db, user, int(parts[1]), status, None)
+    except ServiceError as error:
+        db.rollback()
+        return str(error)
+    db.commit()
+    return "Записано: дали ✓" if status == ProcedureStatus.DONE else "Записано: пропущено"
+
+
 def process_updates(updates: list[dict[str, Any]]) -> None:
     for update in updates:
+        callback = update.get("callback_query")
+        if callback:
+            with SessionLocal() as db:
+                try:
+                    answer = handle_callback(db, callback)
+                except Exception:
+                    log.exception("Помилка обробки кнопки Telegram")
+                    db.rollback()
+                    answer = "Не вдалося записати, спробуйте на сайті."
+            try:
+                api("answerCallbackQuery", callback_query_id=callback.get("id"), text=answer)
+                message = callback.get("message") or {}
+                if answer.startswith("Записано") and message.get("message_id"):
+                    # відмічену процедуру вдруге з Telegram не змінити: кнопки прибираємо
+                    api(
+                        "editMessageReplyMarkup",
+                        chat_id=message["chat"]["id"],
+                        message_id=message["message_id"],
+                        reply_markup={"inline_keyboard": []},
+                    )
+            except TelegramError as error:
+                log.warning("Не вдалося відповісти на кнопку Telegram: %s", error)
+            continue
         with SessionLocal() as db:
             try:
                 reply = handle_update(db, update)
@@ -184,7 +247,7 @@ class Poller(threading.Thread):
         log.info("Telegram polling запущено")
         while not self.stopping.is_set():
             try:
-                params: dict[str, Any] = {"timeout": 20, "allowed_updates": ["message"]}
+                params: dict[str, Any] = {"timeout": 20, "allowed_updates": ["message", "callback_query"]}
                 if offset is not None:
                     params["offset"] = offset
                 updates = api("getUpdates", http_timeout=30, **params)

@@ -1,7 +1,7 @@
 import type { Procedure } from '../../api/clinic'
 import clockNow from '../../assets/clock-now.svg'
 import clock from '../../assets/clock.svg'
-import { timeLabel } from '../../pages/owner/schedule'
+import { markedBy, timeLabel } from '../../pages/owner/schedule'
 
 interface Props {
   dose: Procedure
@@ -24,8 +24,10 @@ export function DoseRow({ dose, isNext, petName, saving, onDone }: Props) {
         {petName && <span className="small muted"> · {petName}</span>}
         {dose.dose_formula && <span className="dose-note small muted">{dose.dose_formula}</span>}
         {dose.rescheduled && <span className="dose-note small muted">перенесено з нічних годин</span>}
+        {markedBy(dose) && <span className="dose-note small muted">{markedBy(dose)}</span>}
       </span>
-      {onDone && dose.status === 'PLANNED' && (
+      {dose.status === 'PLANNED' && dose.place === 'CLINIC' && <span className="status-tag">у клініці</span>}
+      {onDone && dose.status === 'PLANNED' && dose.place === 'HOME' && (
         <button className="dose-done" disabled={saving} onClick={() => onDone(dose.id)}>
           Виконано
         </button>
