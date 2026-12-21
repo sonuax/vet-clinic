@@ -5,7 +5,13 @@ from sqlalchemy import CheckConstraint, ForeignKey, Numeric, String, Text, false
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base, TZDateTime, str_enum
-from app.models.enums import PrescriptionKind, ProcedureStatus, TreatmentPlanStatus
+from app.models.enums import (
+    PrescriptionKind,
+    ProcedureStatus,
+    TreatmentPlace,
+    TreatmentPlanStatus,
+    UserRole,
+)
 
 
 class TreatmentPlan(Base):
@@ -61,6 +67,10 @@ class Prescription(Base):
     name: Mapped[str] = mapped_column(String(255))
     dosage: Mapped[str | None] = mapped_column(String(100))
     dose_mg_per_kg: Mapped[Decimal | None] = mapped_column(Numeric(8, 3))
+    # без значення в запиті: препарат — вдома, процедура й вакцинація — у клініці
+    place: Mapped[TreatmentPlace] = mapped_column(
+        str_enum(TreatmentPlace), server_default=TreatmentPlace.CLINIC.value
+    )
     interval_hours: Mapped[int | None]
     duration_days: Mapped[int | None]
     first_dose_at: Mapped[datetime] = mapped_column(TZDateTime)
@@ -89,6 +99,8 @@ class TreatmentProcedure(Base):
     )
     notes: Mapped[str | None] = mapped_column(Text)
     completed_at: Mapped[datetime | None] = mapped_column(TZDateTime)
+    # хто відмітив (власник чи лікар)
+    completed_by_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
     # перенесено з нічних годин
     rescheduled: Mapped[bool] = mapped_column(server_default=false())
     # доза та з чого її розраховано (вага й норма на момент генерації)
@@ -98,10 +110,23 @@ class TreatmentProcedure(Base):
 
     plan: Mapped["TreatmentPlan"] = relationship(back_populates="procedures")
     prescription: Mapped["Prescription | None"] = relationship(back_populates="procedures")
+    completed_by: Mapped["User | None"] = relationship()
 
     @property
     def pet_id(self) -> int:
         return self.plan.pet_id
+
+    @property
+    def place(self) -> TreatmentPlace:
+        return self.prescription.place if self.prescription else TreatmentPlace.CLINIC
+
+    @property
+    def completed_by_name(self) -> str | None:
+        return self.completed_by.full_name if self.completed_by else None
+
+    @property
+    def completed_by_role(self) -> UserRole | None:
+        return self.completed_by.role if self.completed_by else None
 
     @property
     def dosage(self) -> str | None:

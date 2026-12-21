@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import * as api from '../../api/clinic'
-import { dayKey, shortDate, timeLabel } from '../../pages/owner/schedule'
+import { dayKey, markedBy, shortDate, timeLabel } from '../../pages/owner/schedule'
 
 interface Props {
   procedures: api.Procedure[]
@@ -46,6 +46,10 @@ export function ProcedureList({ procedures, onChange, caption }: Props) {
                 <span className="small muted">
                   {[caption?.(item), item.dose_formula ?? item.dosage, item.rescheduled && 'перенесено з ночі'].filter(Boolean).join(' · ')}
                 </span>
+                <span className="small muted">
+                  {item.place === 'HOME' ? 'вдома' : 'у клініці'}
+                  {markedBy(item) && ` · ${markedBy(item)}`}
+                </span>
               </span>
               {item.status === 'PLANNED' && dayKey(at) <= today ? (
                 <span className="procedure-actions">
@@ -53,7 +57,15 @@ export function ProcedureList({ procedures, onChange, caption }: Props) {
                   <button className="text-button danger" disabled={saving === item.id} onClick={() => mark(item.id, 'SKIPPED')}>Пропущено</button>
                 </span>
               ) : (
-                <span className={item.status === 'SKIPPED' ? 'status-tag missed' : 'status-tag'}>{DONE[item.status]}</span>
+                <span className="procedure-actions">
+                  <span className={item.status === 'SKIPPED' ? 'status-tag missed' : 'status-tag'}>{DONE[item.status]}</span>
+                  {/* лікар виправляє відмітку, зокрема власника */}
+                  {item.status !== 'PLANNED' && (
+                    <button className="text-button small" disabled={saving === item.id} onClick={() => mark(item.id, item.status === 'DONE' ? 'SKIPPED' : 'DONE')}>
+                      {item.status === 'DONE' ? 'Позначити пропущеною' : 'Позначити виконаною'}
+                    </button>
+                  )}
+                </span>
               )}
             </li>
           )

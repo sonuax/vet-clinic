@@ -16,7 +16,7 @@ import '../../styles/owner.css'
 import '../../styles/pages.css'
 import { PetPhoto } from './PetPhoto'
 import {
-  addDays, age, courseProgress, dayKey, dayLabel, fromKey, fullDate, longDate, monday, number, shortDate, timeLabel, weekdayLabel,
+  addDays, age, courseProgress, dayKey, dayLabel, fromKey, fullDate, longDate, markedBy, monday, number, shortDate, timeLabel, weekdayLabel,
 } from './schedule'
 import { useMarkDone } from './useMarkDone'
 
@@ -255,8 +255,10 @@ function Course({ plan, vet, doses, saving, onDone }: CourseProps) {
                       </div>
                       <span className="cell-name">{dose.name}</span>
                       {dose.dose_mg && <span>{number(dose.dose_mg)} мг</span>}
-                      {/* наперед не відмічаємо, щоб не сплутати день */}
-                      {dose.status === 'PLANNED' && day <= today && (
+                      {markedBy(dose) && <span className="small muted">{markedBy(dose)}</span>}
+                      {dose.status === 'PLANNED' && dose.place === 'CLINIC' && <span className="small muted">у клініці</span>}
+                      {/* наперед не відмічаємо, щоб не сплутати день; у клініці відмічає лише лікар */}
+                      {dose.status === 'PLANNED' && dose.place === 'HOME' && day <= today && (
                         <button className="dose-done" disabled={saving.includes(dose.id)} onClick={() => onDone(dose.id)}>
                           Виконано
                         </button>

@@ -2,7 +2,7 @@ from datetime import datetime
 
 from pydantic import BaseModel
 
-from app.models import ReminderChannel, ReminderKind, ReminderStatus
+from app.models import ProcedureStatus, ReminderChannel, ReminderKind, ReminderStatus, TreatmentPlace
 from app.schemas.common import ORMModel, InputModel
 
 
@@ -25,6 +25,9 @@ class ReminderRead(BaseModel):
     owner_name: str
     appointment_id: int | None
     procedure_id: int | None
+    # для нагадувань про процедуру: де виконується й чи вже відмічена (кнопки «Дав» / «Пропустив»)
+    procedure_place: TreatmentPlace | None = None
+    procedure_status: ProcedureStatus | None = None
 
 
 class ChannelAvailability(BaseModel):

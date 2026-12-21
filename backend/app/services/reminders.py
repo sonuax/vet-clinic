@@ -29,12 +29,13 @@ from app.models import (
     ReminderStatus,
     Service,
     TreatmentPlan,
+    TreatmentPlace,
     TreatmentPlanStatus,
     TreatmentProcedure,
     User,
     UserRole,
 )
-from app.services import delivery, scheduling
+from app.services import delivery, scheduling, telegram
 from app.services.errors import ForbiddenError, NotFoundError, RateLimitError
 
 log = logging.getLogger("vetclinic.reminders")
@@ -265,7 +266,16 @@ def _send(reminder: Reminder, user: User) -> None:
         delivery.send_email(user.email, f"Нагадування: {subject}", body)
     elif reminder.channel == ReminderChannel.TELEGRAM:
         _, body = _text(reminder)
-        delivery.send_telegram(user.telegram_chat_id, body)
+        procedure = reminder.procedure
+        # нагадування про процедуру «вдома» дає кнопки «✓ Дав» / «Пропустив»
+        home = (
+            procedure is not None
+            and procedure.status == ProcedureStatus.PLANNED
+            and procedure.place == TreatmentPlace.HOME
+        )
+        delivery.send_telegram(
+            user.telegram_chat_id, body, telegram.procedure_buttons(procedure.id) if home else None
+        )
     # IN_APP: сповіщення «надійшло» з позначкою SENT; власник бачить його на сайті
 
 
@@ -436,6 +446,7 @@ def list_reminders(
             query.options(
                 selectinload(Reminder.appointment),
                 selectinload(Reminder.procedure).selectinload(TreatmentProcedure.plan),
+                selectinload(Reminder.procedure).selectinload(TreatmentProcedure.prescription),
             )
             .order_by(*order)
             .limit(limit)
@@ -475,6 +486,8 @@ def list_reminders(
                 "owner_name": pet.owner.full_name,
                 "appointment_id": row.appointment_id,
                 "procedure_id": row.procedure_id,
+                "procedure_place": row.procedure.place if row.procedure else None,
+                "procedure_status": row.procedure.status if row.procedure else None,
             }
         )
     return {"items": items, "total": total, "limit": limit, "offset": offset}

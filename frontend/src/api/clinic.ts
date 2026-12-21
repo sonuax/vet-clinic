@@ -52,12 +52,16 @@ export interface Vet {
   full_name: string
 }
 
+/** Де виконується призначення: вдома відмічає власник чи лікар, у клініці — лише лікар */
+export type Place = 'HOME' | 'CLINIC'
+
 export interface Prescription {
   id: number
   kind: 'MEDICATION' | 'PROCEDURE' | 'VACCINATION'
   name: string
   dosage: string | null
   dose_mg_per_kg: string | null
+  place: Place
   interval_hours: number | null
   duration_days: number | null
   first_dose_at: string
@@ -105,6 +109,7 @@ export type PrescriptionInput = {
   name: string
   dosage: string | null
   dose_mg_per_kg: number | null
+  place: Place
   interval_hours: number | null
   duration_days: number | null
   first_dose_at: string
@@ -144,6 +149,10 @@ export interface Procedure {
   scheduled_at: string
   status: 'PLANNED' | 'DONE' | 'SKIPPED'
   rescheduled: boolean
+  place: Place
+  completed_at: string | null
+  completed_by_name: string | null
+  completed_by_role: 'ADMIN' | 'VET' | 'OWNER' | null
 }
 
 // усі сторінки списку: API віддає щонайбільше 100 записів за раз

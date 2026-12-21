@@ -19,6 +19,13 @@ class PrescriptionKind(StrEnum):
     VACCINATION = "VACCINATION"
 
 
+class TreatmentPlace(StrEnum):
+    """Де виконується призначення: вдома відмічає власник або лікар, у клініці — лише лікар."""
+
+    HOME = "HOME"
+    CLINIC = "CLINIC"
+
+
 class ReminderChannel(StrEnum):
     EMAIL = "EMAIL"
     TELEGRAM = "TELEGRAM"

@@ -7,6 +7,7 @@ from app.models.enums import (
     ReminderKind,
     ReminderStatus,
     Sex,
+    TreatmentPlace,
     TreatmentPlanStatus,
     UserRole,
 )
@@ -31,6 +32,7 @@ __all__ = [
     "ReminderStatus",
     "Service",
     "Sex",
+    "TreatmentPlace",
     "TreatmentPlan",
     "TreatmentPlanStatus",
     "TreatmentProcedure",
