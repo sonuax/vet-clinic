@@ -10,14 +10,19 @@ import '../../styles/owner.css'
 import '../../styles/pages.css'
 import '../../styles/vet.css'
 import { PetPhoto } from '../owner/PetPhoto'
-import { addDays, dayKey, dayLabel, fromClinicInput, fromKey, number, plural, shortDate, timeLabel, weekdayLabel } from '../owner/schedule'
+import { addDays, dayKey, dayLabel, fromClinicInput, fromKey, number, plural, shortDate, timeLabel, toClinicInput, weekdayLabel } from '../owner/schedule'
 
 const KINDS = { MEDICATION: 'Препарат', PROCEDURE: 'Процедура', VACCINATION: 'Вакцинація' }
 const NAME_LABEL = { MEDICATION: 'Назва препарату', PROCEDURE: 'Назва процедури', VACCINATION: 'Назва вакцини' }
 
+const UNITS = ['мг', 'мл', 'таблетка', 'крапля', 'см пасти', 'капсула']
+
 const empty = () => ({
   name: '',
   dosage: '',
+  mode: 'weight' as 'weight' | 'fixed',
+  qty: '',
+  unit: UNITS[0],
   rate: '',
   interval: '',
   duration: '',
@@ -30,6 +35,25 @@ const every = (item: api.PrescriptionInput) =>
   item.interval_hours && item.duration_days
     ? `кожні ${item.interval_hours} год · ${item.duration_days} ${plural(item.duration_days, 'день', 'дні', 'днів')}`
     : `одноразово ${shortDate(new Date(item.first_dose_at))}`
+
+/** Призначення → поля форми; режим дози визначає dose_mg_per_kg */
+function toDraft(item: api.PrescriptionInput): Draft {
+  const text = item.dosage ?? ''
+  const unit = UNITS.find((value) => text.endsWith(` ${value}`))
+  const qty = unit ? text.slice(0, -unit.length - 1) : ''
+  const fixed = item.kind === 'MEDICATION' && item.dose_mg_per_kg === null && Boolean(unit) && Number(qty.replace(',', '.')) > 0
+  return {
+    name: item.name,
+    dosage: fixed ? '' : text,
+    mode: item.dose_mg_per_kg !== null || !fixed ? 'weight' : 'fixed',
+    qty: fixed ? qty : '',
+    unit: fixed ? unit! : UNITS[0],
+    rate: item.dose_mg_per_kg !== null ? String(item.dose_mg_per_kg) : '',
+    interval: item.interval_hours ? String(item.interval_hours) : '',
+    duration: item.duration_days ? String(item.duration_days) : '',
+    first: toClinicInput(item.first_dose_at),
+  }
+}
 
 /** «Новий план лікування» за макетом «06»: зберегти можна лише те, що показано в попередньому перегляді. */
 export default function NewPlanPage() {
@@ -52,15 +76,16 @@ export default function NewPlanPage() {
   if (!pets) return <p className={error ? 'error' : 'muted'}>{error || 'Завантаження…'}</p>
 
   const pet = pets.find((item) => item.id === Number(params.get('pet')))
-  const rate = Number(draft.rate.replace(',', '.'))
+  const fixed = kind === 'MEDICATION' && draft.mode === 'fixed'
+  const rate = fixed ? 0 : Number(draft.rate.replace(',', '.'))
   const dose = pet?.weight_kg && rate > 0 ? Math.round(Number(pet.weight_kg) * rate * 10 + 1e-6) / 10 : null
   const set = (key: keyof Draft) => (event: { target: { value: string } }) => setDraft({ ...draft, [key]: event.target.value })
 
   const fromDraft = (): api.PrescriptionInput => ({
     kind,
     name: draft.name.trim(),
-    dosage: draft.dosage.trim() || null,
-    dose_mg_per_kg: kind === 'MEDICATION' && rate > 0 ? rate : null,
+    dosage: fixed ? `${draft.qty.trim().replace('.', ',')} ${draft.unit}` : kind === 'MEDICATION' ? null : draft.dosage.trim() || null,
+    dose_mg_per_kg: kind === 'MEDICATION' && !fixed && rate > 0 ? rate : null,
     interval_hours: Number(draft.interval) || null,
     duration_days: Number(draft.duration) || null,
     first_dose_at: fromClinicInput(draft.first),
@@ -70,6 +95,13 @@ export default function NewPlanPage() {
   function change(next: api.PrescriptionInput[]) {
     setItems(next)
     setPreview(null)
+  }
+
+  function editItem(index: number) {
+    const item = items[index]
+    setKind(item.kind)
+    setDraft(toDraft(item))
+    change(items.filter((_, i) => i !== index))
   }
 
   function addItem(event: FormEvent) {
@@ -186,6 +218,7 @@ export default function NewPlanPage() {
                     <strong>{item.name}</strong>
                     <span className="muted">{KINDS[item.kind]} · {every(item)}</span>
                   </span>
+                  <button className="text-button" onClick={() => editItem(index)}>Змінити</button>
                   <button className="text-button danger" onClick={() => change(items.filter((_, i) => i !== index))}>Прибрати</button>
                 </li>
               ))}
@@ -203,15 +236,40 @@ export default function NewPlanPage() {
             </label>
             <div className="field-pair">
               {kind === 'MEDICATION' && (
+                <div className="field dose-mode">
+                  Доза
+                  <div className="segmented">
+                    <button type="button" aria-pressed={draft.mode === 'weight'} onClick={() => setDraft({ ...draft, mode: 'weight' })}>за вагою</button>
+                    <button type="button" aria-pressed={draft.mode === 'fixed'} onClick={() => setDraft({ ...draft, mode: 'fixed' })}>фіксована</button>
+                  </div>
+                </div>
+              )}
+              {kind === 'MEDICATION' && !fixed && (
                 <label className="field">
                   Норма, мг/кг
-                  <input type="number" min="0.001" max="10000" step="0.001" value={draft.rate} onChange={set('rate')} />
+                  <input required type="number" min="0.001" max="10000" step="0.001" value={draft.rate} onChange={set('rate')} />
                 </label>
               )}
-              <label className="field">
-                Дозування (текстом)
-                <input maxLength={100} value={draft.dosage} onChange={set('dosage')} />
-              </label>
+              {fixed && (
+                <>
+                  <label className="field">
+                    Кількість
+                    <input required type="number" min="0.01" max="100000" step="any" value={draft.qty} onChange={set('qty')} />
+                  </label>
+                  <label className="field">
+                    Одиниця
+                    <select value={draft.unit} onChange={set('unit')}>
+                      {UNITS.map((value) => <option key={value}>{value}</option>)}
+                    </select>
+                  </label>
+                </>
+              )}
+              {kind !== 'MEDICATION' && (
+                <label className="field">
+                  Дозування (текстом)
+                  <input maxLength={100} value={draft.dosage} onChange={set('dosage')} />
+                </label>
+              )}
               <label className="field">
                 Інтервал, год
                 <input type="number" min="1" max="8760" step="1" value={draft.interval} onChange={set('interval')} />
@@ -225,7 +283,7 @@ export default function NewPlanPage() {
                 <input type="datetime-local" required value={draft.first} onChange={set('first')} />
               </label>
             </div>
-            {kind === 'MEDICATION' && (
+            {kind === 'MEDICATION' && !fixed && (
               <div className="dose-card">
                 <strong className="small"><img src={scale} alt="" />Доза = вага тварини × норма препарату</strong>
                 {dose !== null ? (

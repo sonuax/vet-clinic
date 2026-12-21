@@ -284,3 +284,13 @@ def test_photo_rejected(client, world):
     assert upload(client, world, b"<html>").status_code == 422
     assert upload(client, world, PNG + b"0" * (5 * 1024 * 1024)).status_code == 422
     assert upload(client, world, PNG, pet=world.other_pet).status_code == 404
+
+
+def test_fixed_dose_is_stored_as_text_without_calculation(client, world):
+    set_weight(client, world, 4.8)
+    plan = create(client, world, rx(dosage="3 см пасти", duration_days=1))
+    assert plan["prescriptions"][0]["dosage"] == "3 см пасти"
+    assert plan["prescriptions"][0]["dose_mg_per_kg"] is None
+    items = procedures(client, world, "owner")
+    assert len(items) == 2
+    assert all(i["dosage"] == "3 см пасти" and i["dose_mg"] is None and i["dose_formula"] is None for i in items)
