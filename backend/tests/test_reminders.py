@@ -385,6 +385,9 @@ def test_email_sender_talks_smtp_and_wraps_errors(monkeypatch):
 
     settings = get_settings()
     monkeypatch.setattr(settings, "smtp_host", "mail.test")
+    # не залежати від SMTP_* у .env розробника
+    monkeypatch.setattr(settings, "smtp_starttls", False)
+    monkeypatch.setattr(settings, "smtp_user", "")
     messages = []
 
     class FakeSMTP:

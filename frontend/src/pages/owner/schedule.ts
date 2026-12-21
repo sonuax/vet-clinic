@@ -80,6 +80,9 @@ export function courseProgress(prescriptions: Prescription[]) {
   return { start, end, day, total, current: day >= 1 && day <= total }
 }
 
+/** ISO з UTC → значення datetime-local за часом клініки */
+export const toClinicInput = (iso: string) => `${dayKey(new Date(iso))}T${timeLabel(new Date(iso))}`
+
 /** Значення datetime-local, введене за часом клініки, → ISO з UTC */
 export function fromClinicInput(value: string) {
   const guess = Date.parse(`${value}:00Z`)
