@@ -138,3 +138,7 @@
 .state-DONE img { filter: grayscale(1); opacity: 0.6; }
 .patient-done .patient-pet, .patient-done > span:not(.patient-status), .patient-done > strong { opacity: 0.6; }
 .status-filter { height: 40px; padding: 0 12px; border: 1.5px solid var(--primary-light); border-radius: 999px; background: var(--surface); color: var(--text); font: inherit; font-weight: 700; }
+
+/* порожня дата — приглушеним кольором, як підказки */
+.field input.empty-date::-webkit-datetime-edit { color: var(--text-muted); }
+.field input.empty-date { color: var(--text-muted); }
