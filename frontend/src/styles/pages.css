@@ -78,8 +78,6 @@
 .pet-profile h1 { font-size: clamp(52px, 6vw, 80px); overflow-wrap: break-word; }
 .crumbs { display: flex; align-items: center; gap: 6px; }
 .crumbs strong { color: var(--primary); }
-.pet-profile dl, .fact-boxes { display: flex; flex-wrap: wrap; gap: 8px 22px; margin: 0; }
-.pet-profile dd, .fact-boxes dd { margin: 0; font-weight: 900; }
 .pet-profile-actions { display: flex; flex-direction: column; gap: 10px; }
 .split.pet-details { grid-template-columns: minmax(0, 1fr) 380px; }
 .course { display: flex; flex-direction: column; gap: 14px; }
@@ -229,8 +227,7 @@
   .now-panel .pet-photo { width: 180px !important; }
 }
 .now-name { margin: 0; font-size: 48px; overflow-wrap: break-word; }
-.card-head { display: flex; flex-wrap: wrap; align-items: center; gap: 24px; padding: 24px; border-radius: 28px; background: var(--soft); }
-.fact-boxes div { padding: 8px 14px; border-radius: 14px; background: var(--surface); }
+.card-head { display: flex; flex-wrap: wrap; align-items: center; gap: 24px; padding: 24px; border-radius: 28px; border: 1px solid var(--border); background: var(--surface); }
 .card-head address { display: flex; flex-direction: column; font-style: normal; overflow-wrap: break-word; }
 .card-head address strong { font-size: 18px; font-weight: 900; }
 .search { max-width: 420px; height: 48px; padding: 0 16px; border: 1.5px solid var(--border); border-radius: 14px; font: inherit; }
@@ -329,3 +326,20 @@
 .tap.plan-row, .tap.record-link { padding: 12px; margin-inline: -12px; }
 .record-chevron { margin-left: auto; }
 .pet-name .chev { margin-left: 6px; }
+
+/* Смуга характеристик (варіант B макета «05»): підпис 13px над значенням 17px, лінії 1px × 40px між колонками */
+.fact-strip { display: flex; align-items: center; margin: 0; }
+.fact-strip > div { position: relative; display: flex; flex-direction: column; gap: 2px; min-width: 0; padding: 0 20px; }
+.fact-strip > div:first-child { padding-left: 0; }
+.fact-strip > div + div::before { content: ''; position: absolute; left: 0; top: 50%; width: 1px; height: 40px; background: var(--border); transform: translateY(-50%); }
+.fact-strip dt { font-size: 13px; color: var(--text-muted); }
+.fact-strip dd { margin: 0; font-size: 17px; font-weight: 700; color: var(--text); overflow-wrap: break-word; }
+@media (max-width: 1100px) {
+  /* вузький екран: смуга переноситься, колонки сіткою без ліній */
+  .fact-strip { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; align-items: start; }
+  .fact-strip > div, .fact-strip > div:first-child { padding: 0; }
+  .fact-strip > div + div::before { display: none; }
+}
+@media (max-width: 719.98px) {
+  .fact-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

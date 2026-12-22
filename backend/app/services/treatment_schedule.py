@@ -365,6 +365,16 @@ def list_procedures(
     return paginate(db, query, limit, offset)
 
 
+def _owner_can_change(procedure: TreatmentProcedure, actor: User) -> None:
+    """Власник змінює свою відмітку до 23:59 наступного дня після `scheduled_at` (за часом клініки)."""
+    if procedure.completed_by_id not in (None, actor.id):
+        raise ForbiddenError("Відмітку поставив інший користувач")
+    tz = scheduling.clinic_tz()
+    last_day = procedure.scheduled_at.astimezone(tz).date() + timedelta(days=1)
+    if scheduling.now().astimezone(tz).date() > last_day:
+        raise InvalidDataError("Відмітку вже не можна змінити")
+
+
 def mark(
     db: Session,
     actor: User,
@@ -372,15 +382,35 @@ def mark(
     status: ProcedureStatus,
     completed_at: datetime | None,
 ) -> TreatmentProcedure:
-    """DONE або SKIPPED. Власник бачить (і відмічає) лише процедури своїх тварин."""
+    """DONE, SKIPPED або PLANNED (скасувати відмітку).
+
+    «Вдома» відмічає й виправляє лише власник тварини (до 23:59 наступного дня після `scheduled_at`),
+    «у клініці» — лише лікар, у якого тварина пацієнт. Адміністратор лише переглядає.
+    """
     procedure = db.scalar(_visible(actor).where(TreatmentProcedure.id == procedure_id))
     if procedure is None:
         raise NotFoundError("Процедуру не знайдено")
     if actor.role == UserRole.ADMIN:
         raise ForbiddenError("Адміністратор лише переглядає процедури")
-    # у клініці процедуру відмічає лише лікар (чи адміністратор)
-    if actor.role == UserRole.OWNER and procedure.place != TreatmentPlace.HOME:
+    if procedure.place == TreatmentPlace.HOME:
+        if actor.role != UserRole.OWNER:
+            raise ForbiddenError("Процедуру, що виконується вдома, відмічає лише власник")
+    elif actor.role != UserRole.VET:
         raise ForbiddenError("Процедуру, що виконується в клініці, відмічає лише лікар")
+    marked = procedure.status != ProcedureStatus.PLANNED
+    if marked and actor.role == UserRole.OWNER:
+        _owner_can_change(procedure, actor)
+    if status == ProcedureStatus.PLANNED:
+        if not marked:
+            raise InvalidDataError("Процедуру ще не відмічено")
+        if completed_at is not None:
+            raise InvalidDataError("Скасування відмітки не має часу виконання")
+        procedure.status = status
+        procedure.completed_at = None
+        procedure.completed_by_id = None
+        db.flush()
+        reminders.sync_plan(db, procedure.plan, [procedure])
+        return procedure
     current = scheduling.now()
     # невеликий запас на розбіжність годинників клієнта й сервера
     if completed_at is not None and completed_at > current + timedelta(minutes=5):

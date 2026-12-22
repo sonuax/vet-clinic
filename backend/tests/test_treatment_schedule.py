@@ -243,15 +243,16 @@ def test_mark_permissions(client, world, db):
     # лікар, у якого тварина не пацієнт, процедури не бачить; адміністратор лише переглядає
     assert client.patch(url, json=done, headers=world.auth["other_vet"]).status_code == 404
     assert client.patch(url, json=done, headers=world.auth["admin"]).status_code == 403
-    for role in ("owner", "vet"):
-        response = client.patch(url, json=done, headers=world.auth[role])
-        assert response.status_code == 200 and response.json()["completed_at"]
+    # препарат — «вдома»: лікар (навіть пацієнтський) відмічати не може, власник може
+    assert client.patch(url, json=done, headers=world.auth["vet"]).status_code == 403
+    response = client.patch(url, json=done, headers=world.auth["owner"])
+    assert response.status_code == 200 and response.json()["completed_at"]
     owner = world.auth["owner"]
     at = "2026-11-30T10:00:00Z"
     response = client.patch(url, json={"status": "SKIPPED", "completed_at": at}, headers=owner)
     assert datetime.fromisoformat(response.json()["completed_at"]) == utc("2026-11-30T10:00")
     for bad in (
-        {"status": "PLANNED"},
+        {"status": "PLANNED", "completed_at": at},
         {"status": "DONE", "completed_at": "2027-05-01T00:00:00Z"},
         {"status": "DONE", "name": "X"},
     ):

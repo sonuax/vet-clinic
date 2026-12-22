@@ -226,7 +226,8 @@ export const fetchUpcomingAppointments = (from: Date) =>
 // date — доба за часом клініки, YYYY-MM-DD
 export const fetchProcedures = (date: string) =>
   list<Procedure>(`/treatment-procedures?plan_status=ACTIVE&date=${date}`)
-export const markProcedure = (id: number, status: 'DONE' | 'SKIPPED') =>
+/** PLANNED скасовує відмітку */
+export const markProcedure = (id: number, status: 'DONE' | 'SKIPPED' | 'PLANNED') =>
   request<Procedure>(`/treatment-procedures/${id}`, json('PATCH', { status }))
 export const markDone = (id: number) => markProcedure(id, 'DONE')
 export const fetchPlan = (id: number) => request<TreatmentPlan>(`/treatment-plans/${id}`)

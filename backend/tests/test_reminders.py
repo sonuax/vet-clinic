@@ -143,7 +143,7 @@ def test_done_procedure_and_cancelled_plan_stop_reminders(client, world, db):
     done = client.patch(
         f"/api/treatment-procedures/{procedure['id']}",
         json={"status": "SKIPPED"},
-        headers=world.auth["vet"],
+        headers=world.auth["owner"],  # вдома відмічає лише власник
     )
     assert done.status_code == 200, done.text
     assert rows(db, procedure_id=procedure["id"], status=ReminderStatus.PENDING) == []

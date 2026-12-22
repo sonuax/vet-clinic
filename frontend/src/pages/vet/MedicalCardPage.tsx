@@ -5,13 +5,14 @@ import crumb from '../../assets/crumb.svg'
 import alert from '../../assets/health-alert.svg'
 import pill from '../../assets/timeline-pill.svg'
 import syringe from '../../assets/timeline-syringe.svg'
+import { PetFacts } from '../../components/PetFacts'
 import { Vaccinations } from '../../components/Vaccinations'
 import { useAuth } from '../../context/AuthContext'
 import '../../styles/owner.css'
 import '../../styles/pages.css'
 import '../../styles/vet.css'
 import { PetPhoto } from '../owner/PetPhoto'
-import { age, courseProgress, fullDate, number, orDash } from '../owner/schedule'
+import { courseProgress, fullDate, number } from '../owner/schedule'
 
 interface Data {
   pet: api.Pet
@@ -22,8 +23,6 @@ interface Data {
   appointments: api.Appointment[]
   services: api.Service[]
 }
-
-const SEX = { MALE: 'Самець', FEMALE: 'Самка', UNKNOWN: 'Невідома' }
 
 /** Медична картка за макетом «05». */
 export default function MedicalCardPage() {
@@ -99,14 +98,6 @@ export default function MedicalCardPage() {
         ? `${serviceName(record) ?? 'Процедура'}: ${record.diagnosis ?? ''}`
         : record.diagnosis || serviceName(record) || 'Огляд'
   const hasPlan = (record: api.MedicalRecord) => plans.some((plan) => plan.medical_record_id === record.id)
-  const facts = [
-    ['Вид', pet.species],
-    ['Порода', orDash(pet.breed)],
-    ['Стать', SEX[pet.sex]],
-    ['Вік', pet.birth_date ? age(pet.birth_date) : '—'],
-    ['Вага', pet.weight_kg ? `${number(pet.weight_kg)} кг` : '—'],
-    ['Чип', pet.microchip ?? '—'],
-  ]
 
   return (
     <div className="page">
@@ -128,14 +119,7 @@ export default function MedicalCardPage() {
               </span>
             )}
           </div>
-          <dl className="fact-boxes">
-            {facts.map(([label, value]) => (
-              <div key={label}>
-                <dt className="small muted">{label}</dt>
-                <dd>{value}</dd>
-              </div>
-            ))}
-          </dl>
+          <PetFacts pet={pet} />
         </div>
         <address className="small">
           Власник

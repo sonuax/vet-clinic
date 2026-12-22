@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { markDone, type Procedure } from '../../api/clinic'
+import { markProcedure, type Procedure } from '../../api/clinic'
 
 /** Список процедур і відмітка «виконано». */
 export function useMarkDone(initial: Procedure[]) {
@@ -7,11 +7,12 @@ export function useMarkDone(initial: Procedure[]) {
   const [saving, setSaving] = useState<number[]>([])
   const [markError, setMarkError] = useState('')
 
-  async function complete(id: number) {
+  /** DONE за замовчуванням; SKIPPED, DONE чи PLANNED (скасування) для зміни відмітки */
+  async function complete(id: number, status: 'DONE' | 'SKIPPED' | 'PLANNED' = 'DONE') {
     setSaving((ids) => [...ids, id])
     setMarkError('')
     try {
-      const updated = await markDone(id)
+      const updated = await markProcedure(id, status)
       setProcedures((items) => items.map((item) => (item.id === id ? updated : item)))
     } catch (err) {
       setMarkError(err instanceof Error ? err.message : 'Не вдалося зберегти')

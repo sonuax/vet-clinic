@@ -11,13 +11,15 @@ import legendNext from '../../assets/legend-next.svg'
 import alert from '../../assets/health-alert.svg'
 import plus from '../../assets/plus.svg'
 import rowChevron from '../../assets/row-chevron.svg'
+import { PetFacts } from '../../components/PetFacts'
 import { Vaccinations } from '../../components/Vaccinations'
 import '../../styles/owner.css'
 import '../../styles/pages.css'
 import { PetPhoto } from './PetPhoto'
 import {
-  addDays, age, courseProgress, dayKey, dayLabel, fromKey, fullDate, longDate, markedBy, monday, number, shortDate, timeLabel, weekdayLabel, recordTitle, joinFilled,
+  addDays, courseProgress, dayKey, dayLabel, fromKey, fullDate, longDate, markedBy, monday, number, shortDate, timeLabel, weekdayLabel, recordTitle,
 } from './schedule'
+import { MarkChange } from '../../components/owner/MarkChange'
 import { useMarkDone } from './useMarkDone'
 
 interface Data {
@@ -29,7 +31,6 @@ interface Data {
   records: api.MedicalRecord[]
 }
 
-const SEX = { MALE: 'самець', FEMALE: 'самка', UNKNOWN: 'невідома' }
 
 export default function PetPage() {
   const petId = Number(useParams().petId)
@@ -69,13 +70,6 @@ export default function PetPage() {
   const active = plans.filter((plan) => plan.status === 'ACTIVE' && plan.prescriptions.some((item) => item.kind !== 'VACCINATION'))
   const finished = plans.filter((plan) => plan.status !== 'ACTIVE')
   const vetName = (id: number) => vets.find((vet) => vet.id === id)?.full_name ?? 'Лікар'
-  const facts = [
-    ['Вид', joinFilled([pet.species, pet.breed])],
-    ['Вік', pet.birth_date ? age(pet.birth_date) : '—'],
-    ['Стать', SEX[pet.sex]],
-    ['Вага', pet.weight_kg ? `${number(pet.weight_kg)} кг` : '—'],
-    ['Чип', pet.microchip ? (pet.microchip.length > 7 ? `…${pet.microchip.slice(-7)}` : pet.microchip) : '—'],
-  ]
 
   return (
     <div className="page">
@@ -96,14 +90,7 @@ export default function PetPage() {
               </span>
             )}
           </div>
-          <dl>
-            {facts.map(([label, value]) => (
-              <div key={label}>
-                <dt className="small muted">{label}</dt>
-                <dd>{value}</dd>
-              </div>
-            ))}
-          </dl>
+          <PetFacts pet={pet} />
           {pet.chronic_conditions && <p className="small"><strong>Хронічні захворювання:</strong> {pet.chronic_conditions}</p>}
           {pet.notes && <p className="small"><strong>Особливості:</strong> {pet.notes}</p>}
         </div>
@@ -174,7 +161,7 @@ interface CourseProps {
   vet: string
   doses: api.Procedure[]
   saving: number[]
-  onDone: (id: number) => void
+  onDone: (id: number, status?: 'DONE' | 'SKIPPED' | 'PLANNED') => void
 }
 
 /** На вузькому екрані тиждень прокручується: одразу показуємо сьогоднішній день. */
@@ -263,6 +250,7 @@ function Course({ plan, vet, doses, saving, onDone }: CourseProps) {
                           Виконано
                         </button>
                       )}
+                      <MarkChange dose={dose} saving={saving.includes(dose.id)} onDone={(id, status) => onDone(id, status)} />
                     </div>
                   )
                 })}

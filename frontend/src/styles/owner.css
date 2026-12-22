@@ -56,3 +56,6 @@
   .pet-list { flex-wrap: nowrap; overflow-x: auto; padding-block: 4px; }
   .pet-option { flex-shrink: 0; }
 }
+
+/* «Змінити» біля відміченої процедури: вибір замість відмітки */
+.mark-edit { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
