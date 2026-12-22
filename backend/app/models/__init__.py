@@ -17,9 +17,10 @@ from app.models.pet import Pet
 from app.models.reminder import Reminder
 from app.models.service import Service
 from app.models.treatment import Prescription, TreatmentPlan, TreatmentProcedure
-from app.models.user import User
+from app.models.user import SPECIES_GROUPS, User, vet_services
 
 __all__ = [
+    "SPECIES_GROUPS",
     "Appointment",
     "AppointmentStatus",
     "MedicalRecord",
@@ -39,5 +40,6 @@ __all__ = [
     "TreatmentPlanStatus",
     "TreatmentProcedure",
     "User",
+    "vet_services",
     "UserRole",
 ]

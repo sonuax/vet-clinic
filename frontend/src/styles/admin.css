@@ -95,3 +95,9 @@
   .a-top .btn { flex: 1 1 100%; }
   .a-period { flex: 1 1 100%; }
 }
+
+/* група галочок у формі лікаря */
+.a-group { display: grid; font-size: 13px; font-weight: 700; gap: 8px; margin: 0; padding: 0; border: 0; min-width: 0; }
+.a-group legend { padding: 0; margin-bottom: 6px; font-size: 13px; font-weight: 700; }
+.pet-form .a-check input[type='checkbox'] { width: 20px; height: 20px; min-width: 20px; padding: 0; border-radius: 6px; }
+.pet-form .a-check { justify-content: flex-start; }

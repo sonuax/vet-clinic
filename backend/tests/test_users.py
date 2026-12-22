@@ -31,11 +31,11 @@ def test_filters_and_pagination(client, world):
     def get(**params):
         return client.get("/api/users", params=params, headers=world.auth["admin"]).json()
 
-    assert get(role="VET")["total"] == 2
+    assert get(role="VET")["total"] == 4  # Андрій, хірург, екзотолог і vet2
     assert get(search="vet2")["total"] == 1
     assert get(search="%")["total"] == 0
-    page = get(limit=2, offset=4)
-    assert (page["total"], len(page["items"])) == (5, 1)
+    page = get(limit=2, offset=6)
+    assert (page["total"], len(page["items"])) == (7, 1)
     assert client.get("/api/users/999999", headers=world.auth["admin"]).status_code == 404
     for params in ({"limit": 0}, {"limit": 101}, {"offset": -1}):
         response = client.get("/api/users", params=params, headers=world.auth["admin"])
@@ -44,5 +44,5 @@ def test_filters_and_pagination(client, world):
 
 def test_owner_sees_vets_without_private_data(client, world):
     items = client.get("/api/users/vets", headers=world.auth["owner"]).json()["items"]
-    assert len(items) == 2
-    assert set(items[0]) == {"id", "full_name"}
+    assert len(items) == 4
+    assert set(items[0]) == {"id", "full_name", "specialization", "vet_species", "service_ids"}

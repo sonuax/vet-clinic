@@ -28,7 +28,7 @@ from app.db.seed import seed
 from app.db.session import get_db
 from app.main import app
 from app.models import Appointment, AppointmentStatus, MedicalRecord, Pet, Service, User, UserRole
-from app.services import scheduling, users
+from app.services import scheduling, specialization, users
 
 BACKEND_DIR = Path(__file__).resolve().parents[1]
 
@@ -133,6 +133,9 @@ def world(db):
     }
     for name in ("admin", "vet", "owner"):
         people[name] = users.get_by_email(db, f"{name}@example.com")
+    # більшість тестів не про спеціалізацію: ці лікарі надають усі послуги й приймають усі види
+    for name in ("vet", "other_vet"):
+        specialization.assign_all(db, people[name])
 
     pet = db.scalar(select(Pet).where(Pet.owner_id == people["owner"].id).order_by(Pet.id))
     other_pet = Pet(owner_id=people["other_owner"].id, name="Чужий", species="Кіт")
