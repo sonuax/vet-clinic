@@ -10,7 +10,7 @@ import summaryVet from '../../assets/summary-service.svg'
 import '../../styles/owner.css'
 import '../../styles/pages.css'
 import { PetPhoto } from './PetPhoto'
-import { dayLabel, inDays, longDate, monthLabel, price, recordTitle, timeLabel, weekdayLabel } from './schedule'
+import { dayLabel, inDays, joinFilled, longDate, monthLabel, price, recordTitle, timeLabel, weekdayLabel } from './schedule'
 
 interface Data {
   pets: api.Pet[]
@@ -53,7 +53,10 @@ export default function AppointmentsPage() {
   const petOf = (item: api.Appointment) => data.pets.find((pet) => pet.id === item.pet_id)!
   // неактивні послуги власник не отримує, тому назва й ціна можуть бути невідомі
   const serviceOf = (item: api.Appointment) => data.services.find((service) => service.id === item.service_id)
-  const vetName = (id: number) => data.vets.find((vet) => vet.id === id)?.full_name ?? 'Лікар'
+  const vetName = (id: number) => {
+    const vet = data.vets.find((entry) => entry.id === id)
+    return vet ? joinFilled([vet.full_name, vet.specialization], ', ') : 'Лікар'
+  }
   const next = upcoming[0]
 
   async function cancel(id: number) {

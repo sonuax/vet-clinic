@@ -13,6 +13,10 @@ export interface User {
   notify_telegram: boolean
   telegram_connected: boolean
   telegram_username: string | null
+  /** лише для лікарів */
+  specialization: string | null
+  vet_species: string[]
+  service_ids: number[]
 }
 
 export const login = (email: string, password: string) =>

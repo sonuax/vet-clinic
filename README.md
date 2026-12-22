@@ -77,9 +77,11 @@ cd frontend && npm run dev        # в іншому терміналі
 |-------|-------------------|-----------|
 | ADMIN | admin@example.com | Admin123! |
 | VET   | vet@example.com   | Vet12345! |
+| VET   | surgeon@example.com | Vet12345! |
+| VET   | exotic@example.com  | Vet12345! |
 | OWNER | owner@example.com | Owner123! |
 
-Лише для локальної розробки.
+Лікарі: `vet@` — Терапевт (кіт, собака), `surgeon@` — Хірург-стоматолог (чистка зубів, УЗД; кіт, собака), `exotic@` — Екзотолог (птах, гризун, інше). Лише для локальної розробки.
 
 ## Тести та перевірки
 

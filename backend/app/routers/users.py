@@ -1,7 +1,10 @@
-from fastapi import APIRouter
+from typing import Annotated
+
+from fastapi import APIRouter, Query
 
 from app.core.deps import AdminUser, CurrentUser, DbSession, PageParams, PathId, Search
 from app.models import UserRole
+from app.schemas.common import MAX_ID
 from app.schemas.common import Page
 from app.schemas.user import UserCreate, UserRead, UserUpdate, VetRead
 from app.services import users
@@ -10,8 +13,15 @@ router = APIRouter(prefix="/users", tags=["users"])
 
 
 @router.get("/vets", response_model=Page[VetRead])
-def list_vets(db: DbSession, actor: CurrentUser, page: PageParams):
-    return users.list_vets(db, limit=page.limit, offset=page.offset)
+def list_vets(
+    db: DbSession,
+    actor: CurrentUser,
+    page: PageParams,
+    service_id: Annotated[int | None, Query(ge=1, le=MAX_ID)] = None,
+    pet_id: Annotated[int | None, Query(ge=1, le=MAX_ID)] = None,
+):
+    """Лікарі для запису; `service_id` + `pet_id` лишають лише тих, хто надає послугу й приймає вид тварини."""
+    return users.list_vets(db, actor, service_id=service_id, pet_id=pet_id, limit=page.limit, offset=page.offset)
 
 
 @router.get("", response_model=Page[UserRead])

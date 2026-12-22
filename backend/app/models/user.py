@@ -1,14 +1,34 @@
 from datetime import datetime
 
-from sqlalchemy import String, func, true
+from sqlalchemy import CheckConstraint, Column, ForeignKey, Index, String, Table, func, true
+from sqlalchemy.dialects.postgresql import ARRAY
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base, TZDateTime, str_enum
 from app.models.enums import UserRole
 
 
+# які послуги надає лікар (лікар ↔ послуга)
+vet_services = Table(
+    "vet_services",
+    Base.metadata,
+    Column("vet_id", ForeignKey("users.id", ondelete="CASCADE"), primary_key=True),
+    Column("service_id", ForeignKey("services.id", ondelete="CASCADE"), primary_key=True),
+    Index("ix_vet_services_service_id", "service_id"),
+)
+
+# групи видів, які приймає лікар; порожній список — усі види
+SPECIES_GROUPS = ("кіт", "собака", "птах", "гризун", "інше")
+
+
 class User(Base):
     __tablename__ = "users"
+    __table_args__ = (
+        CheckConstraint(
+            "vet_species <@ ARRAY[" + ", ".join(f"'{value}'" for value in SPECIES_GROUPS) + "]::varchar[]",
+            name="vet_species",
+        ),
+    )
 
     id: Mapped[int] = mapped_column(primary_key=True)
     email: Mapped[str] = mapped_column(String(255), unique=True)
@@ -26,6 +46,14 @@ class User(Base):
     role: Mapped[UserRole] = mapped_column(str_enum(UserRole))
     is_active: Mapped[bool] = mapped_column(server_default=true())
     created_at: Mapped[datetime] = mapped_column(TZDateTime, server_default=func.now())
+    # лише для лікарів: спеціалізація («Терапевт»), види тварин (порожньо — усі) і послуги
+    specialization: Mapped[str | None] = mapped_column(String(100))
+    vet_species: Mapped[list[str]] = mapped_column(ARRAY(String(20)), default=list, server_default="{}")
+    provided_services: Mapped[list["Service"]] = relationship(secondary=vet_services, order_by="Service.id")
+
+    @property
+    def service_ids(self) -> list[int]:
+        return [service.id for service in self.provided_services]
 
     @property
     def telegram_connected(self) -> bool:

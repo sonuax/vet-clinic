@@ -101,8 +101,12 @@ export const fetchAppointments = (filters: AppointmentFilters, limit: number, of
 
 export const fetchUsers = (params: { search: string; role: Role | ''; limit: number; offset: number }) =>
   request<Page<User>>(`/users?${query(params)}`)
-export const createVet = (data: { full_name: string; email: string; phone?: string; password: string }) =>
+/** Спеціалізація лікаря: послуги, які він надає, і види тварин (порожньо — усі види) */
+export type VetProfile = { specialization: string | null; service_ids: number[]; vet_species: string[] }
+export const createVet = (data: { full_name: string; email: string; phone?: string; password: string } & VetProfile) =>
   request<User>('/users', json('POST', { ...data, role: 'VET' }))
+export const updateVet = (id: number, data: VetProfile & { full_name: string; phone?: string }) =>
+  request<User>(`/users/${id}`, json('PATCH', data))
 export const setUserActive = (id: number, isActive: boolean) =>
   request<User>(`/users/${id}`, json('PATCH', { is_active: isActive }))
 

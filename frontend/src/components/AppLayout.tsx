@@ -34,7 +34,9 @@ export function AppLayout() {
           <Logo accent />
         </Link>
         <span className="topbar-spacer" />
-        {ROLE_LABEL[user.role] && <span className="role-label">{ROLE_LABEL[user.role]}</span>}
+        {ROLE_LABEL[user.role] && (
+          <span className="role-label">{user.role === 'VET' && user.specialization ? user.specialization : ROLE_LABEL[user.role]}</span>
+        )}
         {user.role === 'VET' && (
           <Link
             className="icon-button"

@@ -57,9 +57,15 @@ export interface Service extends Named {
   requires_reason: boolean
 }
 
+/** Групи видів, які приймає лікар; порожній список — усі види */
+export const SPECIES_GROUPS = ['кіт', 'собака', 'птах', 'гризун', 'інше'] as const
+
 export interface Vet {
   id: number
   full_name: string
+  specialization: string | null
+  vet_species: string[]
+  service_ids: number[]
 }
 
 /** Де виконується призначення: вдома відмічає власник чи лікар, у клініці — лише лікар */
@@ -215,6 +221,9 @@ export const json = (method: string, body: unknown): RequestInit => ({
 export const fetchPets = () => list<Pet>('/pets')
 export const fetchServices = () => list<Service>('/services')
 export const fetchVets = () => list<Vet>('/users/vets')
+/** Лікарі, які надають послугу й приймають вид цієї тварини */
+export const fetchEligibleVets = (serviceId: number, petId: number) =>
+  list<Vet>(`/users/vets?service_id=${serviceId}&pet_id=${petId}`)
 export const fetchActivePlans = () => list<TreatmentPlan>('/treatment-plans?status=ACTIVE')
 export const fetchPlans = () => list<TreatmentPlan>('/treatment-plans')
 export const fetchRecord = (id: number) => request<MedicalRecord>(`/medical-records/${id}`)

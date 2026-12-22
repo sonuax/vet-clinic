@@ -18,11 +18,13 @@ from app.models import (
     TreatmentPlan,
     UserRole,
 )
-from app.services import users
+from app.services import specialization, users
 
 DEMO_USERS = [
     ("admin@example.com", "Admin123!", "Ірина Бондар", UserRole.ADMIN),
     ("vet@example.com", "Vet12345!", "Андрій Мельник", UserRole.VET),
+    ("surgeon@example.com", "Vet12345!", "Олег Савчук", UserRole.VET),
+    ("exotic@example.com", "Vet12345!", "Наталія Гончар", UserRole.VET),
     ("owner@example.com", "Owner123!", "Олена Коваль", UserRole.OWNER),
 ]
 
@@ -44,6 +46,21 @@ DEMO_SERVICES = [
 RETIRED_SERVICES = ["Первинний огляд", "Повторний огляд", "Чищення зубів", "Термінова допомога"]
 
 DEMO_OWNER_EMAIL = "owner@example.com"
+
+# спеціалізація лікарів: (спеціалізація, послуги, види тварин)
+DEMO_SPECIALIZATIONS = {
+    "vet@example.com": (
+        "Терапевт",
+        ["Профілактичний огляд", "Прийом при захворюванні", "Вакцинація", "Аналізи", "Обробка від паразитів"],
+        ["кіт", "собака"],
+    ),
+    "surgeon@example.com": ("Хірург-стоматолог", ["Чистка зубів", "УЗД"], ["кіт", "собака"]),
+    "exotic@example.com": (
+        "Екзотолог",
+        ["Профілактичний огляд", "Прийом при захворюванні", "Вакцинація", "Аналізи"],
+        ["птах", "гризун", "інше"],
+    ),
+}
 
 DEMO_PETS = [
     {
@@ -110,6 +127,29 @@ def seed_services(db: Session) -> int:
     ]
     db.add_all(new)
     return len(new)
+
+
+def seed_specializations(db: Session) -> int:
+    """Спеціалізація демо-лікарів; уже налаштованих (адміністратором) не чіпаємо."""
+    changed = 0
+    for email, (title, service_names, species) in DEMO_SPECIALIZATIONS.items():
+        vet = users.get_by_email(db, email)
+        if vet is None or vet.specialization is not None:
+            continue
+        vet.specialization = title
+        ids = list(db.scalars(select(Service.id).where(Service.name.in_(service_names))))
+        specialization.assign(db, vet, service_ids=ids, species=species)
+        changed += 1
+    # прийоми Кеші (папуга) веде екзотолог
+    exotic = users.get_by_email(db, "exotic@example.com")
+    therapist = users.get_by_email(db, "vet@example.com")
+    parrot = db.scalar(select(Pet).where(Pet.name == "Кеша"))
+    if exotic and therapist and parrot and exotic.specialization == "Екзотолог":
+        for model in (Appointment, MedicalRecord, TreatmentPlan):
+            for row in db.scalars(select(model).where(model.pet_id == parrot.id, model.vet_id == therapist.id)):
+                row.vet_id = exotic.id
+                changed += 1
+    return changed
 
 
 def seed_pets(db: Session) -> int:
@@ -184,6 +224,7 @@ def seed(db: Session) -> dict[str, int]:
     """Додає лише відсутні записи."""
     created = {"users": seed_users(db), "services": seed_services(db), "pets": seed_pets(db)}
     created["linked"] = link_clinical_data(db)
+    created["specializations"] = seed_specializations(db)
     db.commit()
     return created
 

@@ -4,7 +4,8 @@ from sqlalchemy.orm import Session
 from app.core.security import hash_password
 from app.models import User, UserRole
 from app.schemas.user import RegisterRequest, UserCreate, UserUpdate
-from app.services.common import apply_changes, paginate
+from app.services import pets, specialization
+from app.services.common import paginate
 from app.services.errors import ConflictError, InvalidDataError, NotFoundError
 
 
@@ -47,11 +48,20 @@ def list_users(
     return paginate(db, query, limit, offset)
 
 
-def list_vets(db: Session, *, limit: int, offset: int):
-    """Активні лікарі: потрібні власнику для запису на прийом."""
-    return list_users(
-        db, role=UserRole.VET, is_active=True, search=None, limit=limit, offset=offset
-    )
+def list_vets(
+    db: Session,
+    actor: User,
+    *,
+    service_id: int | None = None,
+    pet_id: int | None = None,
+    limit: int,
+    offset: int,
+):
+    """Активні лікарі для запису на прийом; з `service_id` і `pet_id` — лише ті, хто надає послугу й приймає вид."""
+    query = select(User).where(User.role == UserRole.VET, User.is_active).order_by(User.id)
+    pet = pets.get_pet(db, actor, pet_id, booking=True) if pet_id is not None else None
+    query = specialization.vets_filter(query, service_id=service_id, pet=pet)
+    return paginate(db, query, limit, offset)
 
 
 def create_user(
@@ -83,13 +93,30 @@ def register_owner(db: Session, data: RegisterRequest) -> User:
 
 
 def create_by_admin(db: Session, data: UserCreate) -> User:
-    return create_user(db, **data.model_dump())
+    user = create_user(
+        db,
+        email=data.email,
+        password=data.password,
+        full_name=data.full_name,
+        role=data.role,
+        phone=data.phone,
+    )
+    if data.role == UserRole.VET:
+        user.specialization = data.specialization
+    elif data.specialization:
+        raise InvalidDataError("Спеціалізація задається лише лікарю")
+    specialization.assign(db, user, service_ids=data.service_ids, species=data.vet_species)
+    return user
 
 
 def update_user(db: Session, actor: User, user_id: int, data: UserUpdate) -> User:
     user = get_user(db, user_id)
     if user.id == actor.id and data.is_active is False:
         raise InvalidDataError("Не можна деактивувати власний обліковий запис")
-    apply_changes(user, data)
+    if user.role != UserRole.VET and data.specialization:
+        raise InvalidDataError("Спеціалізація задається лише лікарю")
+    specialization.assign(db, user, service_ids=data.service_ids, species=data.vet_species)
+    for name, value in data.model_dump(exclude_unset=True, exclude={"service_ids", "vet_species"}).items():
+        setattr(user, name, value)
     db.flush()
     return user
