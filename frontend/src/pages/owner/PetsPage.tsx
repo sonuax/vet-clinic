@@ -12,7 +12,7 @@ import { PetForm } from '../../components/owner/PetForm'
 import '../../styles/owner.css'
 import '../../styles/pages.css'
 import { PetPhoto } from './PetPhoto'
-import { age, courseProgress, dayKey, daysBetween, inDays, number, plural } from './schedule'
+import { age, courseProgress, dayKey, daysBetween, inDays, joinFilled, number, plural } from './schedule'
 
 const SEX = { MALE: 'Самець', FEMALE: 'Самка', UNKNOWN: null }
 
@@ -107,7 +107,7 @@ export default function PetsPage() {
                 </div>
                 <div className="card-body">
                   <span className="small muted">
-                    {[pet.species, pet.breed, pet.birth_date && age(pet.birth_date)].filter(Boolean).join(' · ')}
+                    {joinFilled([pet.species, pet.breed, pet.birth_date && age(pet.birth_date)])}
                   </span>
                   <span className="pills">
                     {pet.weight_kg && <span>{number(pet.weight_kg)} кг</span>}
