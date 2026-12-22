@@ -312,3 +312,14 @@ def test_missed_procedures_counted(client, world, db, monkeypatch):
     assert attention(client, world)["missed_procedures"] == 1
     assert attention(client, world)["total"] == 1
     assert attention(client, world, "other_vet")["missed_procedures"] == 0
+
+
+def test_next_vaccination_date_must_be_tomorrow_or_later(client, world, db, clock):
+    appointment = book(client, world, service(db, "Вакцинація"))
+    clock()  # зараз 2027-01-11 12:40 за часом клініки
+    for bad in ("2027-01-11", "2027-01-10", "2026-01-01"):
+        denied = finish(client, world, appointment, vaccine_name="Нобівак", next_vaccination_date=bad)
+        assert denied.status_code == 422, bad
+        assert "завтра" in denied.json()["detail"]
+    ok = finish(client, world, appointment, vaccine_name="Нобівак", next_vaccination_date="2027-01-12")
+    assert ok.status_code == 201, ok.text

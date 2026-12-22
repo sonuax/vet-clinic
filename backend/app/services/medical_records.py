@@ -87,8 +87,12 @@ def validate_fields(appointment: Appointment, values: dict) -> None:
     if kind == RecordType.EXAM and (service is None or service.requires_reason) and not values.get("diagnosis"):
         raise InvalidDataError("Вкажіть діагноз")
     next_date = values.get("next_vaccination_date")
-    if next_date is not None and next_date <= appointment.starts_at.astimezone(scheduling.clinic_tz()).date():
-        raise InvalidDataError("Дата наступного щеплення має бути пізнішою за дату прийому")
+    if next_date is not None:
+        today = scheduling.now().astimezone(scheduling.clinic_tz()).date()
+        if next_date <= today:
+            raise InvalidDataError("Дата наступного щеплення має бути не раніше завтрашнього дня")
+        if next_date <= appointment.starts_at.astimezone(scheduling.clinic_tz()).date():
+            raise InvalidDataError("Дата наступного щеплення має бути пізнішою за дату прийому")
 
 
 def create_record(db: Session, actor: User, data: MedicalRecordCreate) -> MedicalRecord:

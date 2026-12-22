@@ -12,10 +12,13 @@ interface Props {
   onSaved: () => void
 }
 
-/** День після прийому за часом клініки (YYYY-MM-DD): раніша дата наступного щеплення бекендом відхиляється */
-const nextDay = (iso: string) => {
-  const date = new Date(new Date(iso).getTime() + 24 * 3_600_000)
-  return new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Kyiv' }).format(date)
+/** Дні за часом клініки (YYYY-MM-DD): раніша дата наступного щеплення бекендом відхиляється */
+const clinicDay = (date: Date) => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Kyiv' }).format(date)
+/** Найраніша дата наступного щеплення: завтра, але не раніше дня після прийому */
+const earliestNext = (iso: string) => {
+  const tomorrow = clinicDay(new Date(Date.now() + 24 * 3_600_000))
+  const afterVisit = clinicDay(new Date(new Date(iso).getTime() + 24 * 3_600_000))
+  return tomorrow > afterVisit ? tomorrow : afterVisit
 }
 
 /** Бічна панель «Завершити прийом»: медичний запис. Після збереження можна одразу призначити лікування. */
@@ -38,6 +41,7 @@ export function RecordForm({ pet, appointment, services, onClose, onSaved }: Pro
   // діагноз обов'язковий лише для послуг, де власник описує скаргу («Прийом при захворюванні»)
   const diagnosisRequired = type === 'EXAM' && (!service || service.requires_reason)
   const [needsPlan, setNeedsPlan] = useState(false)
+  const [nextDate, setNextDate] = useState('')
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -139,7 +143,14 @@ export function RecordForm({ pet, appointment, services, onClose, onSaved }: Pro
             </label>
             <label className="field">
               Дата наступного щеплення (необов’язково)
-              <input name="next_vaccination_date" type="date" min={nextDay(appointment.starts_at)} />
+              <input
+                name="next_vaccination_date"
+                type="date"
+                className={nextDate ? 'filled' : 'empty-date'}
+                min={earliestNext(appointment.starts_at)}
+                value={nextDate}
+                onChange={(e) => setNextDate(e.target.value)}
+              />
               <span className="small muted">За 3 дні до цієї дати власник отримає нагадування.</span>
             </label>
           </>
