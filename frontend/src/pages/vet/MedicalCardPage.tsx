@@ -11,7 +11,7 @@ import '../../styles/owner.css'
 import '../../styles/pages.css'
 import '../../styles/vet.css'
 import { PetPhoto } from '../owner/PetPhoto'
-import { age, courseProgress, fullDate, number } from '../owner/schedule'
+import { age, courseProgress, fullDate, number, orDash } from '../owner/schedule'
 
 interface Data {
   pet: api.Pet
@@ -101,7 +101,7 @@ export default function MedicalCardPage() {
   const hasPlan = (record: api.MedicalRecord) => plans.some((plan) => plan.medical_record_id === record.id)
   const facts = [
     ['Вид', pet.species],
-    ['Порода', pet.breed ?? '—'],
+    ['Порода', orDash(pet.breed)],
     ['Стать', SEX[pet.sex]],
     ['Вік', pet.birth_date ? age(pet.birth_date) : '—'],
     ['Вага', pet.weight_kg ? `${number(pet.weight_kg)} кг` : '—'],

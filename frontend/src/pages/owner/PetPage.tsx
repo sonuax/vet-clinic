@@ -16,7 +16,7 @@ import '../../styles/owner.css'
 import '../../styles/pages.css'
 import { PetPhoto } from './PetPhoto'
 import {
-  addDays, age, courseProgress, dayKey, dayLabel, fromKey, fullDate, longDate, markedBy, monday, number, shortDate, timeLabel, weekdayLabel, recordTitle,
+  addDays, age, courseProgress, dayKey, dayLabel, fromKey, fullDate, longDate, markedBy, monday, number, shortDate, timeLabel, weekdayLabel, recordTitle, joinFilled,
 } from './schedule'
 import { useMarkDone } from './useMarkDone'
 
@@ -70,7 +70,7 @@ export default function PetPage() {
   const finished = plans.filter((plan) => plan.status !== 'ACTIVE')
   const vetName = (id: number) => vets.find((vet) => vet.id === id)?.full_name ?? 'Лікар'
   const facts = [
-    ['Вид', [pet.species, pet.breed].filter(Boolean).join(' · ')],
+    ['Вид', joinFilled([pet.species, pet.breed])],
     ['Вік', pet.birth_date ? age(pet.birth_date) : '—'],
     ['Стать', SEX[pet.sex]],
     ['Вага', pet.weight_kg ? `${number(pet.weight_kg)} кг` : '—'],

@@ -2,19 +2,16 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import * as api from '../../api/clinic'
 import alert from '../../assets/patient-alert.svg'
-import awaiting from '../../assets/clock.svg'
-import finished from '../../assets/st-check.svg'
-import treatment from '../../assets/st-pill.svg'
 import chevron from '../../assets/patient-chevron.svg'
+import { PatientStatusLabel } from '../../components/PatientStatus'
 import search_ from '../../assets/search.svg'
 import '../../styles/owner.css'
 import '../../styles/pages.css'
 import '../../styles/vet.css'
 import { PetPhoto } from '../owner/PetPhoto'
-import { fullDate, number, plural } from '../owner/schedule'
+import { fullDate, joinFilled, number, plural } from '../owner/schedule'
 
 const PAGE = 10
-const STATUS_ICON: Record<api.PatientStatus, string> = { ATTENTION: alert, AWAITING: awaiting, TREATMENT: treatment, DONE: finished }
 const FILTERS: [api.PatientFilter | null, string][] = [
   [null, 'Усі'],
   ['treatment', 'На лікуванні'],
@@ -110,7 +107,7 @@ export default function PatientsPage() {
                       {pet.name}
                       {pet.allergies.length > 0 && <img src={alert} alt="має алергію" title={`Алергія: ${pet.allergies.join(', ')}`} />}
                     </strong>
-                    <span className="small muted">{[pet.species, pet.breed].filter(Boolean).join(' · ')}</span>
+                    <span className="small muted">{joinFilled([pet.species, pet.breed])}</span>
                   </span>
                 </span>
                 <span className="small">
@@ -122,10 +119,7 @@ export default function PatientsPage() {
                 </span>
                 <strong className="small">{pet.weight_kg ? `${number(pet.weight_kg)} кг` : '—'}</strong>
                 <span className="patient-status">
-                  <span className={`state-tag state-${state}`}>
-                    <img src={STATUS_ICON[state]} alt="" />
-                    {api.PATIENT_STATUSES[state]}
-                  </span>
+                  <PatientStatusLabel status={state} />
                   {due && <span className="status-tag due">Щеплення скоро</span>}
                 </span>
                 <img className="patient-chevron chev" src={chevron} alt="" />

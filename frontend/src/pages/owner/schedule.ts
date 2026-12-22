@@ -44,6 +44,13 @@ export const monday = (key: string) => addDays(key, -((fromKey(key).getUTCDay() 
 export const shortDate = (date: Date) => format('uk-UA', { day: '2-digit', month: '2-digit' }).format(date)
 export const fullDate = (date: Date) => format('uk-UA', { day: '2-digit', month: '2-digit', year: 'numeric' }).format(date)
 export const price = (value: string) => `${Number(value).toLocaleString('uk-UA')} ₴`
+/** Склеює непорожні значення через « · »: порожні й «-» (як «не вказано») пропускаються */
+export const joinFilled = (values: (string | null | undefined | false)[], separator = ' · ') =>
+  values.filter((value): value is string => !!value && /[\p{L}\p{N}]/u.test(value)).join(separator)
+
+/** Значення поля або «—», якщо порожнє чи складається лише з дефіса */
+export const orDash = (value: string | null | undefined) => joinFilled([value]) || '—'
+
 /** Короткий заголовок запису за його типом (діагноз, вакцина або результат) */
 export const recordTitle = (record: { record_type: string; diagnosis: string | null; vaccine_name: string | null }) =>
   record.record_type === 'VACCINATION' ? `Вакцинація: ${record.vaccine_name ?? ''}` : record.diagnosis || 'Огляд'

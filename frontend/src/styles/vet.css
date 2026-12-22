@@ -2,7 +2,7 @@
 
 /* розклад: часова сітка */
 .kinds { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; }
-.kinds > span { display: flex; align-items: center; gap: 6px; }
+.kinds > span { display: flex; align-items: center; gap: 8px; }
 .kind::before { content: ''; width: 4px; height: 14px; border-radius: 2px; background: var(--primary); }
 .kind.care::before { background: var(--soft); }
 .kind.vaccine::before { background: var(--primary-light); }
@@ -130,12 +130,13 @@
 .btn.a-small { padding: 7px 14px; font-size: 13px; }
 
 /* статус пацієнта іконкою; «Завершено» сірим */
-.state-tag { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700; }
-.state-tag img { width: 18px; height: 18px; flex-shrink: 0; }
-.state-ATTENTION { color: var(--accent); }
-.state-AWAITING, .state-TREATMENT { color: var(--primary-dark); }
-.state-DONE { color: var(--text-muted); }
-.state-DONE img { filter: grayscale(1); opacity: 0.6; }
+/* контейнер статусу: іконка 20×20 і текст по центру одного рядка; текст як в інших клітинках рядка, колір лише в іконки */
+.patient-status .state-tag, .state-tag { display: inline-flex; align-items: center; gap: 8px; color: var(--text); }
+.state-tag svg { width: 20px; height: 20px; flex-shrink: 0; }
+.state-ATTENTION svg { color: var(--accent); }
+.state-AWAITING svg { color: var(--primary); }
+.state-TREATMENT svg { color: var(--success); }
+.state-DONE svg { color: var(--text-muted); }
 .patient-done .patient-pet, .patient-done > span:not(.patient-status), .patient-done > strong { opacity: 0.6; }
 .status-filter { height: 40px; padding: 0 12px; border: 1.5px solid var(--primary-light); border-radius: 999px; background: var(--surface); color: var(--text); font: inherit; font-weight: 700; }
 

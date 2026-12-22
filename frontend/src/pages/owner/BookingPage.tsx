@@ -12,7 +12,7 @@ import summaryVet from '../../assets/summary-vet.svg'
 import '../../styles/owner.css'
 import '../../styles/pages.css'
 import { PetPhoto } from './PetPhoto'
-import { addDays, dayKey, dayLabel, fromKey, initials, isSunday, longDate, number, price, timeLabel, weekdayLabel } from './schedule'
+import { addDays, dayKey, dayLabel, fromKey, initials, isSunday, joinFilled, longDate, number, orDash, price, timeLabel, weekdayLabel } from './schedule'
 
 interface Data {
   pets: api.Pet[]
@@ -218,7 +218,7 @@ function Booking({ data }: { data: Data }) {
           <span className="row-body">
             <strong>{pet.name}</strong>
             <span className="small muted">
-              {[pet.breed ?? pet.species, pet.weight_kg && `${number(pet.weight_kg)} кг`].filter(Boolean).join(' · ')}
+              {joinFilled([orDash(pet.breed) === '—' ? pet.species : pet.breed, pet.weight_kg && `${number(pet.weight_kg)} кг`])}
             </span>
           </span>
           {data.pets.length > 1 && (
