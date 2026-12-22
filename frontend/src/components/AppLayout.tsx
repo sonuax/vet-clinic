@@ -5,6 +5,7 @@ import bell from '../assets/tab-bell.svg'
 import { useAuth } from '../context/AuthContext'
 import '../styles/layout.css'
 import { Logo } from './Logo'
+import { useAttention } from './useAttention'
 import { useUnread } from './useUnread'
 import { TABS, tabUrl } from './navigation'
 
@@ -17,6 +18,8 @@ export function AppLayout() {
   const [menuOpen, setMenuOpen] = useState(false)
   // дзвіночок рахує сповіщення на сайті лише для власника: нагадування отримують тільки власники
   const unread = useUnread(user?.role === 'OWNER')
+  // дзвіночок лікаря: незакриті прийоми, пацієнти без плану й пропущені процедури
+  const attention = useAttention(user?.role === 'VET')
   if (!user) return null
 
   const tabs = TABS[user.role]
@@ -32,6 +35,17 @@ export function AppLayout() {
         </Link>
         <span className="topbar-spacer" />
         {ROLE_LABEL[user.role] && <span className="role-label">{ROLE_LABEL[user.role]}</span>}
+        {user.role === 'VET' && (
+          <Link
+            className="icon-button"
+            to={tabUrl(user.role, '')}
+            aria-label={attention.total ? `Потребують дій: ${attention.total}` : 'Потребують дій'}
+            title={attention.total ? `Потребують дій: ${attention.total}` : 'Усе закрито'}
+          >
+            <img src={bell} alt="" width={20} height={20} />
+            {attention.total > 0 && <span className="bell-badge">{attention.total > 99 ? '99+' : attention.total}</span>}
+          </Link>
+        )}
         {reminders && (
           <Link
             className="icon-button"
@@ -65,6 +79,11 @@ export function AppLayout() {
             <span className="tab-icon"><img src={tab.icon} alt="" /></span>
             <span className="tab-label">{tab.label}</span>
             <span className="tab-short">{tab.short ?? tab.label}</span>
+            {user.role === 'VET' && !tab.path && attention.unclosed_appointments > 0 && (
+              <span className="bell-badge tab-badge" aria-label={`Незакритих прийомів: ${attention.unclosed_appointments}`}>
+                {attention.unclosed_appointments}
+              </span>
+            )}
           </NavLink>
         ))}
       </nav>

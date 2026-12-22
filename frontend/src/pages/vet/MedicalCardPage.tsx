@@ -57,21 +57,48 @@ export default function MedicalCardPage() {
 
   const { pet, plans, records, vets, procedures, appointments, services } = data
   const active = plans.filter((plan) => plan.status === 'ACTIVE' && plan.prescriptions.some((item) => item.kind !== 'VACCINATION'))
-  const isVaccination = (record: api.MedicalRecord) => {
+  const isVaccination = (record: api.MedicalRecord) => record.record_type === 'VACCINATION'
+  const serviceName = (record: api.MedicalRecord) => {
     const visit = appointments.find((item) => item.id === record.appointment_id)
-    return /вакцин|щеплен/i.test(`${services.find((item) => item.id === visit?.service_id)?.name ?? ''} ${record.diagnosis}`)
+    return services.find((item) => item.id === visit?.service_id)?.name
   }
   const history = records
     .filter((record) => filter === 'all' || isVaccination(record) === (filter === 'vaccine'))
     .sort((a, b) => b.created_at.localeCompare(a.created_at))
-  const details = (record: api.MedicalRecord) =>
-    ([
-      ['Скарги', record.complaints],
-      ['Огляд', record.examination],
-      ['Рекомендації', record.recommendations],
-      ['Примітки', record.notes],
-      ['Вага', record.weight_kg && `${number(record.weight_kg)} кг`],
-    ] as const).filter(([, value]) => value)
+  // кожен запис показує поля свого типу: огляд, вакцинація або процедура
+  const details = (record: api.MedicalRecord) => {
+    const weight = record.weight_kg && `${number(record.weight_kg)} кг`
+    const rows: (readonly [string, string | null | false])[] =
+      record.record_type === 'VACCINATION'
+        ? [
+            ['Вакцина', record.vaccine_name],
+            ['Серія', record.vaccine_batch],
+            ['Вага', weight],
+            ['Реакція', record.notes],
+            ['Наступне щеплення', record.next_vaccination_date && fullDate(new Date(`${record.next_vaccination_date}T12:00:00`))],
+          ]
+        : record.record_type === 'PROCEDURE'
+          ? [
+              ['Вага', weight],
+              ['Рекомендації', record.recommendations],
+              ['Примітки', record.notes],
+            ]
+          : [
+              ['Скарги', record.complaints],
+              ['Огляд', record.examination],
+              ['Вага', weight],
+              ['Рекомендації', record.recommendations],
+              ['Примітки', record.notes],
+            ]
+    return rows.filter(([, value]) => value) as [string, string][]
+  }
+  const title = (record: api.MedicalRecord) =>
+    record.record_type === 'VACCINATION'
+      ? `Вакцинація: ${record.vaccine_name ?? ''}`
+      : record.record_type === 'PROCEDURE'
+        ? `${serviceName(record) ?? 'Процедура'}: ${record.diagnosis ?? ''}`
+        : record.diagnosis || serviceName(record) || 'Огляд'
+  const hasPlan = (record: api.MedicalRecord) => plans.some((plan) => plan.medical_record_id === record.id)
   const facts = [
     ['Вид', pet.species],
     ['Порода', pet.breed ?? '—'],
@@ -141,13 +168,19 @@ export default function MedicalCardPage() {
                 <li key={record.id}>
                   <span className="history-mark"><img src={isVaccination(record) ? syringe : pill} alt="" /></span>
                   <div className="row-body">
-                    <strong>{record.diagnosis}</strong>
+                    <strong>{title(record)}</strong>
                     <span className="small muted">{fullDate(new Date(record.created_at))}</span>
                     {details(record).map(([label, value]) => (
                       <p key={label} className="small"><strong>{label}:</strong> {value}</p>
                     ))}
                     <p className="small muted">{vets.find((vet) => vet.id === record.vet_id)?.full_name ?? 'Лікар'}</p>
                     {/* план створюється лише з запису і лише його автором */}
+                    {record.record_type !== 'VACCINATION' && (
+                      <p className="small">
+                        <strong>Подальші дії:</strong>{' '}
+                        {record.needs_treatment_plan ? (hasPlan(record) ? 'план лікування створено' : 'потрібен план лікування') : 'план лікування не потрібен'}
+                      </p>
+                    )}
                     {record.vet_id === user?.id && (
                       <Link className="btn btn-secondary" to={`/vet/plans/new?record=${record.id}`}>Призначити лікування</Link>
                     )}
@@ -182,7 +215,7 @@ export default function MedicalCardPage() {
               )
             })}
           </section>
-          <Vaccinations plans={plans} procedures={procedures} />
+          <Vaccinations plans={plans} procedures={procedures} records={records} />
         </aside>
       </div>
     </div>

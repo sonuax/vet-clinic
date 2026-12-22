@@ -120,3 +120,21 @@
   .search-box { flex-basis: 100%; }
 }
 .tap.patient { padding: 12px 14px; }
+
+/* «Потребують дій»: прийоми, що закінчились, але не закриті */
+.needs-action { display: flex; flex-direction: column; gap: 8px; border: 1.5px solid var(--accent); background: var(--surface); }
+.needs-action .block-title { margin: 0; }
+.needs-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; padding: 8px 0; }
+.needs-row > span:first-child { flex: 1 1 220px; min-width: 0; overflow-wrap: break-word; }
+.needs-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.btn.a-small { padding: 7px 14px; font-size: 13px; }
+
+/* статус пацієнта іконкою; «Завершено» сірим */
+.state-tag { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700; }
+.state-tag img { width: 18px; height: 18px; flex-shrink: 0; }
+.state-ATTENTION { color: var(--accent); }
+.state-AWAITING, .state-TREATMENT { color: var(--primary-dark); }
+.state-DONE { color: var(--text-muted); }
+.state-DONE img { filter: grayscale(1); opacity: 0.6; }
+.patient-done .patient-pet, .patient-done > span:not(.patient-status), .patient-done > strong { opacity: 0.6; }
+.status-filter { height: 40px; padding: 0 12px; border: 1.5px solid var(--primary-light); border-radius: 999px; background: var(--surface); color: var(--text); font: inherit; font-weight: 700; }

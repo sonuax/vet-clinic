@@ -1,31 +1,53 @@
-from datetime import datetime
+from datetime import date, datetime
 from decimal import Decimal
 from typing import ClassVar
 
-from app.schemas.common import Id, InputModel, ORMModel, PatchModel, Str500, Text
+from app.models import RecordType
+from app.schemas.common import Id, InputModel, ORMModel, PatchModel, Str100, Str255, Str500, Text
 from app.schemas.pet import Weight
 
 
 class MedicalRecordCreate(InputModel):
-    # запис створюється лише із прийому свого лікаря; тварина береться з прийому
+    """Поля залежать від типу послуги прийому (`Service.record_type`): див. services/medical_records.py."""
+
     appointment_id: Id
-    diagnosis: Str500
+    # діагноз (огляд) або результат/висновок (процедура)
+    diagnosis: Str500 | None = None
     notes: Text | None = None
     complaints: Text | None = None
     examination: Text | None = None
     recommendations: Text | None = None
     # нова вага одразу стає вагою тварини
     weight_kg: Weight | None = None
+    vaccine_name: Str255 | None = None
+    vaccine_batch: Str100 | None = None
+    next_vaccination_date: date | None = None
+    needs_treatment_plan: bool = False
 
 
 class MedicalRecordUpdate(PatchModel):
-    nullable: ClassVar[frozenset[str]] = frozenset({"notes", "complaints", "examination", "recommendations"})
+    nullable: ClassVar[frozenset[str]] = frozenset(
+        {
+            "diagnosis",
+            "notes",
+            "complaints",
+            "examination",
+            "recommendations",
+            "vaccine_name",
+            "vaccine_batch",
+            "next_vaccination_date",
+        }
+    )
 
     diagnosis: Str500 | None = None
     notes: Text | None = None
     complaints: Text | None = None
     examination: Text | None = None
     recommendations: Text | None = None
+    vaccine_name: Str255 | None = None
+    vaccine_batch: Str100 | None = None
+    next_vaccination_date: date | None = None
+    needs_treatment_plan: bool | None = None
 
 
 class MedicalRecordRead(ORMModel):
@@ -33,10 +55,15 @@ class MedicalRecordRead(ORMModel):
     pet_id: int
     vet_id: int
     appointment_id: int | None
-    diagnosis: str
+    record_type: RecordType
+    diagnosis: str | None
     notes: str | None
     complaints: str | None
     examination: str | None
     recommendations: str | None
     weight_kg: Decimal | None
+    vaccine_name: str | None
+    vaccine_batch: str | None
+    next_vaccination_date: date | None
+    needs_treatment_plan: bool
     created_at: datetime

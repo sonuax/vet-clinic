@@ -41,16 +41,17 @@ CSS-змінні в `src/index.css`, стилі екранів у `src/styles/`;
   - Поле «Що турбує?» у формі запису є лише для послуг із `requires_reason`.
 - `pages/vet/` (макети 04, 05, 06, 10; стилі `styles/vet.css`):
   - `VetDashboard` — часова сітка дня (на телефоні список), статуси значками; обраний або поточний прийом у панелі з «Завершити» та «Неявка» (помилкову неявку можна повернути в розклад, поки день не минув).
-  - `VetRemindersPage` — нагадування пацієнтів лікаря зі статусами, лише перегляд.
-  - `PatientsPage` (`/vet/patients`) — пошук, фільтри, сторінки (усе на бекенді).
+  - Вкладки «Нагадування» в лікаря немає: у панелі прийому `VetDashboard` показано стан нагадувань власнику (канал, статус, час: «доставлено в Telegram 21.12 о 09:45», «не доставлено») з `GET /reminders?appointment_id=`.
+  - «Потребують дій» угорі «Розкладу»: власні SCHEDULED з `ends_at < зараз`, кнопки «Завершити» і «Не з'явився»; статус сам не змінюється. Лічильники з `GET /patients/attention` (`components/useAttention`): `unclosed_appointments` на вкладці «Розклад», `total` на дзвіночку лікаря (незакриті прийоми + пацієнти, яким потрібен план, + пропущені процедури пацієнтів: SKIPPED або PLANNED із запізненням понад 24 год в активних планах).
+  - `PatientsPage` (`/vet/patients`) — пошук, фільтри, фільтр за статусом, сторінки (усе на бекенді); статус іконкою, порядок за терміновістю, «Завершено» сірим унизу.
   - `RecordsPage`, `MedicalCardPage` (`/vet/records/:petId`) — історія; біля записів власного авторства «Призначити лікування». Нового запису з картки немає.
   - `PlansPage`, `PlanPage` (відмітки «Виконано»/«Пропущено»), `NewPlanPage` (`?record=id`, вибору пацієнта немає) — зберегти можна лише після «Попереднього перегляду» тих самих призначень (поки його немає чи призначення змінили — підказка біля кнопки; у призначення є перемикач «Де виконується»).
-  - `components/vet/RecordForm` — бічна панель «Завершити прийом» (єдиний спосіб створити запис); після збереження пропонує «Призначити лікування». Щеплення — спільний `components/Vaccinations`.
+  - `components/vet/RecordForm` — бічна панель «Завершити прийом» (єдиний спосіб створити запис), поля залежать від `service.record_type`; після збереження пропонує «Призначити лікування». Медкартка показує запис за його типом. Щеплення й «Наступне щеплення» (з `next_vaccination_date` останнього запису за кожною вакциною) — спільний `components/Vaccinations`.
   - Спільні `DoseRow`, `PetSwitch` — у `components/owner/`; стилі — `styles/pages.css`.
 - `pages/admin/` (макет 07, стилі `styles/admin.css`, спільне — `components/admin/`: `Drawer`, `Pager`, `StatusTag`):
   - `AdminDashboard` — період «Тиждень/Місяць/Рік» (календарний), 5 ключових чисел, стовпчики прийомів по днях (для року — по місяцях), популярність послуг, завантаженість лікарів, останні прийоми; «Експорт звіту» веде на «Звіти» з тим самим періодом.
   - `UsersPage` — пошук, фільтр за роллю, «Додати лікаря» (панель), блокування/розблокування (себе заблокувати не можна).
-  - `ServicesPage` — створення, зміна ціни/тривалості, «Вимкнути/Увімкнути» (видалення немає). Вимкнена послуга зникає в OWNER з `/services`, тож і з форми запису.
+  - `ServicesPage` — створення, зміна ціни/тривалості і типу запису (огляд/вакцинація/процедура), «Вимкнути/Увімкнути» (видалення немає). Вимкнена послуга зникає в OWNER з `/services`, тож і з форми запису.
   - `AdminAppointmentsPage` — усі прийоми з фільтрами за датою, лікарем і статусом (`/reports/appointments`).
   - `ReportsPage` (`/admin/reports?from=&to=`) — звіт за період і «Завантажити CSV» (`api/client.download` додає токен).
   - Таблиці — `.a-row` зі стовпцями у `--cols`; нижче 900px рядок стає карткою, підписи беруться з `data-label`.
@@ -77,11 +78,11 @@ CSS-змінні в `src/index.css`, стилі екранів у `src/styles/`;
 | `/appointments` | OWNER своїх тварин; VET свої й прийоми пацієнтів; ADMIN усі | створення: усі; PATCH: VET, ADMIN, OWNER лише скасовує SCHEDULED; видалення: ADMIN | pet_id, vet_id, status, date_from, date_to |
 | `/appointments/available-slots` | усі | — | vet_id, date, service_id (усі обов'язкові) |
 | `/medical-records` | OWNER своїх; VET пацієнтів (записи всіх лікарів); ADMIN усі | створення: лише VET, лише з `appointment_id` свого прийому (`pet_id` не приймається; чужий прийом → 403, відсутній → 404); PATCH: автор; видалення: автор або ADMIN | pet_id, vet_id, search |
-| `/patients` | VET свої пацієнти, ADMIN усі | — (тварини з останнім візитом і станом) | search (кличка, власник, чип, телефон), filter |
+| `/patients` (+ `/attention`) | VET свої пацієнти, ADMIN усі | — (тварини з останнім візитом і статусом; `/attention` — лічильники лікаря, OWNER → 403) | search (кличка, власник, чип, телефон), filter, status |
 | `/treatment-plans/preview` | — | POST: VET (лише пацієнт); нічого не зберігає | |
 | `/treatment-procedures` | OWNER своїх; VET пацієнтів; ADMIN усі | PATCH (DONE/SKIPPED): VET пацієнтів; OWNER лише своїх тварин і лише `place = HOME` (у клініці → 403); ADMIN → 403 | date, pet_id, plan_id, plan_status |
 | `/pets/{id}/photo` | статика `/media/pets/` (без токена) | POST: як PATCH тварини | |
-| `/reminders` (+ `/test`, `/channels`, `/unread-count`, `/{id}/read`, `/read-all`) | OWNER свої; VET своїх пацієнтів; ADMIN усі | прочитано: лише OWNER, лише отримане IN_APP | status (повторюване), channel, pet_id, date_from, date_to (за `remind_at`), newest_first |
+| `/reminders` (+ `/test`, `/channels`, `/unread-count`, `/{id}/read`, `/read-all`) | OWNER свої; VET своїх пацієнтів; ADMIN усі | прочитано: лише OWNER, лише отримане IN_APP | status (повторюване), channel, pet_id, appointment_id, date_from, date_to (за `remind_at`), newest_first |
 | `/auth/me` | усі | PATCH `notify_email`/`notify_telegram`, POST `/me/telegram/link`, DELETE `/me/telegram`: лише OWNER | |
 | `/reports/dashboard`, `/reports/summary`, `/reports/summary.csv`, `/reports/appointments` | ADMIN | — | period; date_from, date_to; vet_id, status |
 | `/treatment-plans` (+ `/{id}/prescriptions`) | OWNER своїх; VET пацієнтів; ADMIN усі | створення: лише VET, лише з `medical_record_id` (обов'язковий, `pet_id` не приймається; без запису → 422), лише автор запису (інакше 403); зміна, скасування, видалення, призначення: будь-який VET, у якого тварина пацієнт; ADMIN → 403 | pet_id, vet_id, status |
@@ -124,7 +125,12 @@ CSS-змінні в `src/index.css`, стилі екранів у `src/styles/`;
 
 - Запис створюється лише через «Завершити прийом»: `appointment_id` обов'язковий, прийом має належати лікарю-актору, `pet_id` береться з прийому. Інших способів немає ні в API, ні в інтерфейсі.
 - План лікування створюється лише з запису (`medical_record_id`), на фронтенді — «Призначити лікування» на записі в медкартці й одразу після «Зберегти й завершити» (`/vet/plans/new?record=id`). У БД `medical_record_id` лишається nullable для старих даних; seed (`link_clinical_data`) прив'язує старі записи до прийомів, а плани до записів.
-- Запис: `complaints`, `examination`, `diagnosis` (обов'язковий), `weight_kg`, `recommendations`, `notes`.
+- Тип запису визначає `Service.record_type` (EXAM / VACCINATION / PROCEDURE; адмін обирає його в «Послугах»; без послуги — EXAM). Дозволені й обов'язкові поля (поле поза типом → 422, `services/medical_records.py`):
+  - EXAM: `complaints`, `examination`, `diagnosis`, `weight_kg`, `recommendations`, `needs_treatment_plan`; `diagnosis` обов'язковий лише для послуги з `requires_reason` («Прийом при захворюванні»).
+  - VACCINATION: `vaccine_name` (обов'язково), `vaccine_batch`, `weight_kg`, `notes` (реакція), `next_vaccination_date` (пізніше за день прийому за часом клініки).
+  - PROCEDURE: `diagnosis` (результат або висновок, обов'язково), `weight_kg`, `recommendations`, `needs_treatment_plan`.
+  `diagnosis` у БД nullable. `next_vaccination_date` створює нагадування `NEXT_VACCINATION` (за 3 дні до дати, о 09:00 за часом клініки; `reminders.sync_record`, `Reminder.medical_record_id`).
+- Статус пацієнта обчислюється (`services/patients.py`, не зберігається): ATTENTION («Потребує дій»: незакритий минулий SCHEDULED-прийом або `needs_treatment_plan` без плану) > AWAITING (майбутній прийом) > TREATMENT (активний план) > DONE. `GET /patients?status=` фільтрує, сортування за терміновістю, потім за кличкою. Для VET у розрахунку лише його прийоми.
 - Запис з `appointment_id` переводить прийом у COMPLETED; не можна до початку прийому (422), для CANCELLED чи NO_SHOW (409).
 - `weight_kg` при створенні стає вагою тварини й перераховує майбутні дози.
 - COMPLETED і NO_SHOW — лише після початку прийому; NO_SHOW неможливий, якщо є запис.
@@ -163,14 +169,14 @@ CSS-змінні в `src/index.css`, стилі екранів у `src/styles/`;
 
 - User — користувач із роллю; `telegram_chat_id` для нагадувань у Telegram.
 - Pet — тварина, належить OWNER; стать (MALE/FEMALE/UNKNOWN), унікальний мікрочип.
-- Service — послуга клініки: назва, ціна, тривалість, `is_active`.
+- Service — послуга клініки: назва, ціна, тривалість, `is_active`, `record_type`.
 - Appointment — прийом тварини у VET, може посилатися на Service.
 - MedicalRecord — запис у медичній картці (може стосуватися прийому).
 - TreatmentPlan → TreatmentProcedure — план лікування та його процедури.
 - Prescription — призначення в плані (MEDICATION/PROCEDURE/VACCINATION): доза, інтервал у годинах,
   тривалість у днях, час першого прийому. Процедури можуть посилатися на призначення
   (`prescription_id`, видаляються разом з ним).
-- Reminder — нагадування власнику про прийом або процедуру; `kind` (APPOINTMENT_24H/APPOINTMENT_2H/PROCEDURE/VACCINATION), канал EMAIL/TELEGRAM/IN_APP,
+- Reminder — нагадування власнику про прийом або процедуру; `kind` (APPOINTMENT_24H/APPOINTMENT_2H/PROCEDURE/VACCINATION/NEXT_VACCINATION), канал EMAIL/TELEGRAM/IN_APP,
   `event_at`, `attempts`, `retry_at`, `read_at`, `error` — текст помилки відправлення.
 
 ## Правила
@@ -187,7 +193,7 @@ CSS-змінні в `src/index.css`, стилі екранів у `src/styles/`;
 
 ## Стан
 
-Готово: міграції 0001–0007, нагадування (APScheduler, IN_APP/EMAIL/Telegram, перегляд для лікаря, лічильник на дашборді адміна), звіти й кабінет адміністратора, графік лікування, фото тварин (API), seed, JWT і ролі, реєстрація власника, CRUD з таблиці вище з тестами
+Готово: міграції 0001–0008, нагадування (APScheduler, IN_APP/EMAIL/Telegram, перегляд для лікаря, лічильник на дашборді адміна), звіти й кабінет адміністратора, графік лікування, фото тварин (API), seed, JWT і ролі, реєстрація власника, CRUD з таблиці вище з тестами
 на кожен роутер, розклад прийомів і вільні слоти; на фронтенді каркас усіх кабінетів, вхід із реєстрацією, кабінет власника, кабінет лікаря (крім створення пацієнта).
 
-Ще ні: створення пацієнта лікарем, нагадування для лікаря (вони лише дивляться), SMS.
+Ще ні: створення пацієнта лікарем, SMS.

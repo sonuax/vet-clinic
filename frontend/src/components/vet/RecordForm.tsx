@@ -7,12 +7,19 @@ interface Props {
   pet: api.Pet
   /** прийом, який запис завершує: запис створюється лише так */
   appointment: api.Appointment
+  services: api.Service[]
   onClose: () => void
   onSaved: () => void
 }
 
+/** День після прийому за часом клініки (YYYY-MM-DD): раніша дата наступного щеплення бекендом відхиляється */
+const nextDay = (iso: string) => {
+  const date = new Date(new Date(iso).getTime() + 24 * 3_600_000)
+  return new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Kyiv' }).format(date)
+}
+
 /** Бічна панель «Завершити прийом»: медичний запис. Після збереження можна одразу призначити лікування. */
-export function RecordForm({ pet, appointment, onClose, onSaved }: Props) {
+export function RecordForm({ pet, appointment, services, onClose, onSaved }: Props) {
   const dialog = useRef<HTMLDialogElement>(null)
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
@@ -25,22 +32,34 @@ export function RecordForm({ pet, appointment, onClose, onSaved }: Props) {
 
   const close = () => dialog.current?.close()
 
+  const service = services.find((item) => item.id === appointment.service_id)
+  // тип визначає послуга; прийом без послуги — звичайний огляд
+  const type: api.RecordType = service?.record_type ?? 'EXAM'
+  // діагноз обов'язковий лише для послуг, де власник описує скаргу («Прийом при захворюванні»)
+  const diagnosisRequired = type === 'EXAM' && (!service || service.requires_reason)
+  const [needsPlan, setNeedsPlan] = useState(false)
+
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const form = new FormData(event.currentTarget)
     const text = (name: string) => String(form.get(name) ?? '').trim() || undefined
     const weight = text('weight')
+    const data: api.RecordInput = {
+      appointment_id: appointment.id,
+      weight_kg: weight ? Number(weight) : undefined,
+    }
+    if (type === 'EXAM') {
+      Object.assign(data, { complaints: text('complaints'), examination: text('examination'), diagnosis: text('diagnosis'), recommendations: text('recommendations') })
+    } else if (type === 'VACCINATION') {
+      Object.assign(data, { vaccine_name: text('vaccine_name'), vaccine_batch: text('vaccine_batch'), notes: text('notes'), next_vaccination_date: text('next_vaccination_date') })
+    } else {
+      Object.assign(data, { diagnosis: text('diagnosis'), recommendations: text('recommendations') })
+    }
+    if (type !== 'VACCINATION') data.needs_treatment_plan = needsPlan
     setSaving(true)
     setError('')
     try {
-      const record = await api.createRecord({
-        appointment_id: appointment.id,
-        diagnosis: text('diagnosis') ?? '',
-        complaints: text('complaints'),
-        examination: text('examination'),
-        recommendations: text('recommendations'),
-        weight_kg: weight ? Number(weight) : undefined,
-      })
+      const record = await api.createRecord(data)
       onSaved()
       setSaved(record)
       setSaving(false)
@@ -73,26 +92,72 @@ export function RecordForm({ pet, appointment, onClose, onSaved }: Props) {
           <button type="button" className="drawer-close" aria-label="Закрити" onClick={close}>✕</button>
         </div>
         {pet.allergies.length > 0 && <p className="allergy-pill">Алергія: {pet.allergies.join(', ')}</p>}
-        <label className="field">
-          Скарги
-          <textarea name="complaints" rows={2} maxLength={5000} defaultValue={appointment.reason ?? ''} />
-        </label>
-        <label className="field">
-          Огляд
-          <textarea name="examination" rows={3} maxLength={5000} />
-        </label>
-        <label className="field">
-          Діагноз
-          <input name="diagnosis" required maxLength={500} pattern=".*\S.*" />
-        </label>
+        {service && <p className="small muted">{service.name}</p>}
+        {type === 'EXAM' && (
+          <>
+            <label className="field">
+              Скарги
+              <textarea name="complaints" rows={2} maxLength={5000} defaultValue={appointment.reason ?? ''} />
+            </label>
+            <label className="field">
+              Огляд
+              <textarea name="examination" rows={3} maxLength={5000} />
+            </label>
+            <label className="field">
+              Діагноз{diagnosisRequired ? '' : ' (необов’язково)'}
+              <input name="diagnosis" required={diagnosisRequired} maxLength={500} pattern={diagnosisRequired ? '.*\\S.*' : undefined} />
+            </label>
+          </>
+        )}
+        {type === 'VACCINATION' && (
+          <>
+            <label className="field">
+              Вакцина
+              <input name="vaccine_name" required maxLength={255} pattern=".*\S.*" />
+            </label>
+            <label className="field">
+              Серія (необов’язково)
+              <input name="vaccine_batch" maxLength={100} />
+            </label>
+          </>
+        )}
+        {type === 'PROCEDURE' && (
+          <label className="field">
+            Результат або висновок
+            <textarea name="diagnosis" required rows={3} maxLength={500} />
+          </label>
+        )}
         <label className="field">
           Вага, кг
           <input name="weight" type="number" min="0.01" max="999.99" step="0.01" defaultValue={pet.weight_kg ?? ''} />
         </label>
-        <label className="field">
-          Рекомендації
-          <textarea name="recommendations" rows={3} maxLength={5000} />
-        </label>
+        {type === 'VACCINATION' ? (
+          <>
+            <label className="field">
+              Реакція (необов’язково)
+              <textarea name="notes" rows={2} maxLength={5000} />
+            </label>
+            <label className="field">
+              Дата наступного щеплення (необов’язково)
+              <input name="next_vaccination_date" type="date" min={nextDay(appointment.starts_at)} />
+              <span className="small muted">За 3 дні до цієї дати власник отримає нагадування.</span>
+            </label>
+          </>
+        ) : (
+          <>
+            <label className="field">
+              Рекомендації
+              <textarea name="recommendations" rows={3} maxLength={5000} />
+            </label>
+            <fieldset className="field">
+              <legend>Подальші дії</legend>
+              <div className="segmented">
+                <button type="button" aria-pressed={!needsPlan} onClick={() => setNeedsPlan(false)}>План лікування не потрібен</button>
+                <button type="button" aria-pressed={needsPlan} onClick={() => setNeedsPlan(true)}>Потрібен план лікування</button>
+              </div>
+            </fieldset>
+          </>
+        )}
         {error && <p className="small error" role="alert">{error}</p>}
         <div className="form-actions">
           <button type="button" className="btn btn-secondary" onClick={close}>Скасувати</button>

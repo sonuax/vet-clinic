@@ -10,7 +10,7 @@ import summaryVet from '../../assets/summary-service.svg'
 import '../../styles/owner.css'
 import '../../styles/pages.css'
 import { PetPhoto } from './PetPhoto'
-import { dayLabel, inDays, longDate, monthLabel, price, timeLabel, weekdayLabel } from './schedule'
+import { dayLabel, inDays, longDate, monthLabel, price, recordTitle, timeLabel, weekdayLabel } from './schedule'
 
 interface Data {
   pets: api.Pet[]
@@ -120,7 +120,7 @@ export default function AppointmentsPage() {
             <span className="small muted">
               {serviceOf(item)?.name ?? 'Прийом'} · {pet.name} · {vetName(item.vet_id)}
             </span>
-            <span className="visit-result">{record?.diagnosis ?? STATUS[item.status]}</span>
+            <span className="visit-result">{record ? recordTitle(record) : STATUS[item.status]}</span>
           </span>
           {record && (
             <button className="text-button link" aria-expanded={opened === item.id} onClick={() => setOpened(opened === item.id ? null : item.id)}>
@@ -131,7 +131,7 @@ export default function AppointmentsPage() {
         </div>
         {record && opened === item.id && (
           <div className="conclusion small">
-            <strong>{record.diagnosis}</strong>
+            <strong>{recordTitle(record)}</strong>
             <p>{record.recommendations || record.notes || 'Без додаткових приміток.'}</p>
           </div>
         )}

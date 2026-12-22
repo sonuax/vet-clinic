@@ -41,7 +41,17 @@ export interface Named {
   name: string
 }
 
+/** Тип послуги визначає форму «Завершити прийом» і вигляд запису в медкартці */
+export type RecordType = 'EXAM' | 'VACCINATION' | 'PROCEDURE'
+
+export const RECORD_TYPES: [RecordType, string][] = [
+  ['EXAM', 'Огляд'],
+  ['VACCINATION', 'Вакцинація'],
+  ['PROCEDURE', 'Процедура'],
+]
+
 export interface Service extends Named {
+  record_type: RecordType
   price: string
   duration_minutes: number
   requires_reason: boolean
@@ -71,6 +81,7 @@ export interface TreatmentPlan {
   id: number
   pet_id: number
   vet_id: number
+  medical_record_id: number | null
   status: 'ACTIVE' | 'COMPLETED' | 'CANCELLED'
   title: string
   description: string | null
@@ -84,7 +95,12 @@ export interface MedicalRecord {
   pet_id: number
   vet_id: number
   appointment_id: number | null
-  diagnosis: string
+  record_type: RecordType
+  diagnosis: string | null
+  vaccine_name: string | null
+  vaccine_batch: string | null
+  next_vaccination_date: string | null
+  needs_treatment_plan: boolean
   notes: string | null
   complaints: string | null
   examination: string | null
@@ -94,9 +110,32 @@ export interface MedicalRecord {
 }
 
 /** Запис створюється лише із прийому свого лікаря («Завершити прийом»): тварина береться з прийому */
-export type RecordInput = { appointment_id: number; diagnosis: string; complaints?: string; examination?: string; recommendations?: string; weight_kg?: number }
+export type RecordInput = {
+  appointment_id: number
+  diagnosis?: string
+  complaints?: string
+  examination?: string
+  recommendations?: string
+  notes?: string
+  weight_kg?: number
+  vaccine_name?: string
+  vaccine_batch?: string
+  next_vaccination_date?: string
+  needs_treatment_plan?: boolean
+}
+
+/** Обчислюється на бекенді: від найтермінового до «Завершено» */
+export type PatientStatus = 'ATTENTION' | 'AWAITING' | 'TREATMENT' | 'DONE'
+
+export const PATIENT_STATUSES: Record<PatientStatus, string> = {
+  ATTENTION: 'Потребує дій',
+  AWAITING: 'Очікує прийому',
+  TREATMENT: 'На лікуванні',
+  DONE: 'Завершено',
+}
 
 export interface Patient {
+  status: PatientStatus
   pet: Pet
   last_visit: { starts_at: string; service: string | null } | null
   on_treatment: boolean
@@ -198,10 +237,20 @@ export const previewPlan = (petId: number, prescriptions: PrescriptionInput[]) =
 export const createPlan = (data: { medical_record_id: number; title: string; start_date: string; prescriptions: PrescriptionInput[] }) =>
   request<TreatmentPlan>('/treatment-plans', json('POST', data))
 export const createRecord = (data: RecordInput) => request<MedicalRecord>('/medical-records', json('POST', data))
-export const fetchPatients = (params: { search: string; filter: PatientFilter | null; limit: number; offset: number }) => {
+export interface Attention {
+  unclosed_appointments: number
+  patients_need_plan: number
+  missed_procedures: number
+  total: number
+}
+
+export const fetchAttention = () => request<Attention>('/patients/attention')
+
+export const fetchPatients = (params: { search: string; filter: PatientFilter | null; status: PatientStatus | null; limit: number; offset: number }) => {
   const query = new URLSearchParams({ limit: String(params.limit), offset: String(params.offset) })
   if (params.search) query.set('search', params.search)
   if (params.filter) query.set('filter', params.filter)
+  if (params.status) query.set('status', params.status)
   return request<Page<Patient> & { pets_total: number; owners_total: number }>(`/patients?${query}`)
 }
 

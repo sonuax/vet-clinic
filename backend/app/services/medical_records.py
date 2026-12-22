@@ -6,6 +6,7 @@ from app.models import (
     AppointmentStatus,
     MedicalRecord,
     Pet,
+    RecordType,
     TreatmentPlan,
     User,
     UserRole,
@@ -47,6 +48,49 @@ def list_records(
     return paginate(db, query, limit, offset)
 
 
+# які поля має кожен тип форми «Завершити прийом»
+FIELDS = {
+    RecordType.EXAM: {"complaints", "examination", "diagnosis", "weight_kg", "recommendations", "notes", "needs_treatment_plan"},
+    RecordType.VACCINATION: {"vaccine_name", "vaccine_batch", "weight_kg", "notes", "next_vaccination_date"},
+    RecordType.PROCEDURE: {"diagnosis", "weight_kg", "recommendations", "notes", "needs_treatment_plan"},
+}
+LABELS = {
+    "complaints": "Скарги",
+    "examination": "Огляд",
+    "diagnosis": "Діагноз",
+    "weight_kg": "Вага",
+    "recommendations": "Рекомендації",
+    "notes": "Примітки",
+    "needs_treatment_plan": "Подальші дії",
+    "vaccine_name": "Вакцина",
+    "vaccine_batch": "Серія",
+    "next_vaccination_date": "Дата наступного щеплення",
+}
+ALL_FIELDS = set(LABELS)
+
+
+def validate_fields(appointment: Appointment, values: dict) -> None:
+    """Обов'язкові й дозволені поля залежать від типу послуги прийому.
+
+    EXAM: діагноз обов'язковий лише для послуг із `requires_reason` («Прийом при захворюванні»);
+    VACCINATION: вакцина; PROCEDURE: результат (поле `diagnosis`).
+    """
+    service = appointment.service
+    kind = service.record_type if service else RecordType.EXAM
+    for name in ALL_FIELDS - FIELDS[kind]:
+        if values.get(name) not in (None, False, ""):
+            raise InvalidDataError(f"Поле «{LABELS[name]}» не використовується для цього типу прийому")
+    if kind == RecordType.VACCINATION and not values.get("vaccine_name"):
+        raise InvalidDataError("Вкажіть вакцину")
+    if kind == RecordType.PROCEDURE and not values.get("diagnosis"):
+        raise InvalidDataError("Вкажіть результат або висновок")
+    if kind == RecordType.EXAM and (service is None or service.requires_reason) and not values.get("diagnosis"):
+        raise InvalidDataError("Вкажіть діагноз")
+    next_date = values.get("next_vaccination_date")
+    if next_date is not None and next_date <= appointment.starts_at.astimezone(scheduling.clinic_tz()).date():
+        raise InvalidDataError("Дата наступного щеплення має бути пізнішою за дату прийому")
+
+
 def create_record(db: Session, actor: User, data: MedicalRecordCreate) -> MedicalRecord:
     appointment = db.get(Appointment, data.appointment_id)
     if appointment is None:
@@ -54,6 +98,7 @@ def create_record(db: Session, actor: User, data: MedicalRecordCreate) -> Medica
     if appointment.vet_id != actor.id:
         raise ForbiddenError("Запис створює лише лікар цього прийому")
     pet = db.get(Pet, appointment.pet_id)
+    validate_fields(appointment, data.model_dump())
     used = select(MedicalRecord.id).where(MedicalRecord.appointment_id == appointment.id)
     if db.scalar(used) is not None:
         raise ConflictError("Для цього прийому вже є медичний запис")
@@ -72,6 +117,7 @@ def create_record(db: Session, actor: User, data: MedicalRecordCreate) -> Medica
         db.flush()
         treatment_schedule.recalculate_doses(db, pet)
     db.flush()
+    reminders.sync_record(db, record)
     return record
 
 
@@ -81,8 +127,12 @@ def update_record(
     record = get_record(db, actor, record_id)
     if record.vet_id != actor.id:
         raise ForbiddenError("Змінити запис може лише лікар, який його створив")
+    merged = {name: getattr(record, name) for name in ALL_FIELDS} | data.model_dump(exclude_unset=True)
+    if record.appointment is not None:
+        validate_fields(record.appointment, merged)
     apply_changes(record, data)
     db.flush()
+    reminders.sync_record(db, record)
     return record
 
 

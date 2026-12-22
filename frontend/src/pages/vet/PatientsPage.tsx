@@ -2,6 +2,9 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import * as api from '../../api/clinic'
 import alert from '../../assets/patient-alert.svg'
+import awaiting from '../../assets/clock.svg'
+import finished from '../../assets/st-check.svg'
+import treatment from '../../assets/st-pill.svg'
 import chevron from '../../assets/patient-chevron.svg'
 import search_ from '../../assets/search.svg'
 import '../../styles/owner.css'
@@ -11,6 +14,7 @@ import { PetPhoto } from '../owner/PetPhoto'
 import { fullDate, number, plural } from '../owner/schedule'
 
 const PAGE = 10
+const STATUS_ICON: Record<api.PatientStatus, string> = { ATTENTION: alert, AWAITING: awaiting, TREATMENT: treatment, DONE: finished }
 const FILTERS: [api.PatientFilter | null, string][] = [
   [null, 'Усі'],
   ['treatment', 'На лікуванні'],
@@ -24,6 +28,7 @@ const FILTERS: [api.PatientFilter | null, string][] = [
 export default function PatientsPage() {
   const [search, setSearch] = useState('')
   const [filter, setFilter] = useState<api.PatientFilter | null>(null)
+  const [status, setStatus] = useState<api.PatientStatus | null>(null)
   const [page, setPage] = useState(0)
   const [data, setData] = useState<Awaited<ReturnType<typeof api.fetchPatients>> | null>(null)
   const [error, setError] = useState('')
@@ -33,7 +38,7 @@ export default function PatientsPage() {
     // пауза, щоб не слати запит на кожну літеру
     const timer = setTimeout(() => {
       api
-        .fetchPatients({ search: search.trim(), filter, limit: PAGE, offset: page * PAGE })
+        .fetchPatients({ search: search.trim(), filter, status, limit: PAGE, offset: page * PAGE })
         .then((result) => !cancelled && (setData(result), setError('')))
         .catch((err) => !cancelled && setError(err.message))
     }, 250)
@@ -41,7 +46,7 @@ export default function PatientsPage() {
       cancelled = true
       clearTimeout(timer)
     }
-  }, [search, filter, page])
+  }, [search, filter, status, page])
 
   if (!data) return <p className={error ? 'error' : 'muted'}>{error || 'Завантаження…'}</p>
 
@@ -68,6 +73,17 @@ export default function PatientsPage() {
             onChange={(e) => (setSearch(e.target.value), setPage(0))}
           />
         </label>
+        <select
+          className="status-filter"
+          aria-label="Статус пацієнта"
+          value={status ?? ''}
+          onChange={(e) => (setStatus((e.target.value || null) as api.PatientStatus | null), setPage(0))}
+        >
+          <option value="">Усі статуси</option>
+          {(Object.keys(api.PATIENT_STATUSES) as api.PatientStatus[]).map((value) => (
+            <option key={value} value={value}>{api.PATIENT_STATUSES[value]}</option>
+          ))}
+        </select>
         {FILTERS.map(([value, label]) => (
           <button key={label} className="filter" aria-pressed={filter === value} onClick={() => (setFilter(value), setPage(0))}>
             {label}
@@ -84,9 +100,9 @@ export default function PatientsPage() {
           <span>Статус</span>
         </div>
         <ul className="lined">
-          {data.items.map(({ pet, last_visit: visit, on_treatment: treated, vaccination_soon: due }) => (
+          {data.items.map(({ pet, last_visit: visit, vaccination_soon: due, status: state }) => (
             <li key={pet.id}>
-              <Link className="patient tap" to={`/vet/records/${pet.id}`}>
+              <Link className={`patient tap${state === 'DONE' ? ' patient-done' : ''}`} to={`/vet/records/${pet.id}`}>
                 <span className="patient-pet">
                   <PetPhoto pet={pet} size={44} radius={999} />
                   <span>
@@ -106,7 +122,10 @@ export default function PatientsPage() {
                 </span>
                 <strong className="small">{pet.weight_kg ? `${number(pet.weight_kg)} кг` : '—'}</strong>
                 <span className="patient-status">
-                  {treated && <span className="status-tag">На лікуванні</span>}
+                  <span className={`state-tag state-${state}`}>
+                    <img src={STATUS_ICON[state]} alt="" />
+                    {api.PATIENT_STATUSES[state]}
+                  </span>
                   {due && <span className="status-tag due">Щеплення скоро</span>}
                 </span>
                 <img className="patient-chevron chev" src={chevron} alt="" />

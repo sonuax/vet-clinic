@@ -25,6 +25,7 @@ class ReminderRead(BaseModel):
     owner_name: str
     appointment_id: int | None
     procedure_id: int | None
+    medical_record_id: int | None = None
     # для нагадувань про процедуру: де виконується й чи вже відмічена (кнопки «Дав» / «Пропустив»)
     procedure_place: TreatmentPlace | None = None
     procedure_status: ProcedureStatus | None = None

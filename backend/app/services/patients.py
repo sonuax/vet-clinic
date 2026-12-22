@@ -3,12 +3,13 @@
 from datetime import timedelta
 from enum import StrEnum
 
-from sqlalchemy import exists, func, or_, select
+from sqlalchemy import case, exists, func, or_, select
 from sqlalchemy.orm import Session, joinedload
 
 from app.models import (
     Appointment,
     AppointmentStatus,
+    MedicalRecord,
     Pet,
     Prescription,
     PrescriptionKind,
@@ -25,6 +26,88 @@ from app.services import scheduling
 from app.services.common import paginate
 
 VACCINATION_SOON = timedelta(days=30)
+
+
+class PatientStatus(StrEnum):
+    """Стан пацієнта за терміновістю (вищий пріоритет перемагає)."""
+
+    ATTENTION = "ATTENTION"  # потребує дій
+    AWAITING = "AWAITING"  # очікує прийому
+    TREATMENT = "TREATMENT"  # на лікуванні
+    DONE = "DONE"  # завершено
+
+
+STATUS_ORDER = [PatientStatus.ATTENTION, PatientStatus.AWAITING, PatientStatus.TREATMENT, PatientStatus.DONE]
+
+
+def _needs_plan():
+    """Тварина має запис із «потрібен план лікування», за яким плану ще немає."""
+    no_plan = ~exists(select(TreatmentPlan.id).where(TreatmentPlan.medical_record_id == MedicalRecord.id))
+    return exists(
+        select(MedicalRecord.id).where(
+            MedicalRecord.pet_id == Pet.id, MedicalRecord.needs_treatment_plan.is_(True), no_plan
+        )
+    )
+
+
+MISSED_AFTER = timedelta(hours=24)
+
+
+def attention(db: Session, actor: User) -> dict:
+    """Що потребує уваги лікаря: лічильники для вкладки «Розклад» і дзвіночка.
+
+    - незакриті прийоми: його SCHEDULED, що вже закінчились (статус автоматично не змінюється);
+    - пацієнти, яким потрібен план: його пацієнти із записом «потрібен план» без плану;
+    - пропущені процедури: у активних планах його пацієнтів — SKIPPED або PLANNED, прострочені понад добу.
+    """
+    now = scheduling.now()
+    unclosed = db.scalar(
+        select(func.count(Appointment.id)).where(
+            Appointment.vet_id == actor.id,
+            Appointment.status == AppointmentStatus.SCHEDULED,
+            Appointment.ends_at < now,
+        )
+    )
+    mine = Pet.id.in_(pet_access.patient_ids(actor))
+    need_plan = db.scalar(select(func.count(Pet.id)).where(mine, _needs_plan()))
+    missed = db.scalar(
+        select(func.count(TreatmentProcedure.id))
+        .join(TreatmentPlan, TreatmentProcedure.plan_id == TreatmentPlan.id)
+        .where(
+            TreatmentPlan.pet_id.in_(pet_access.patient_ids(actor)),
+            TreatmentPlan.status == TreatmentPlanStatus.ACTIVE,
+            or_(
+                TreatmentProcedure.status == ProcedureStatus.SKIPPED,
+                (TreatmentProcedure.status == ProcedureStatus.PLANNED)
+                & (TreatmentProcedure.scheduled_at < now - MISSED_AFTER),
+            ),
+        )
+    )
+    return {
+        "unclosed_appointments": unclosed,
+        "patients_need_plan": need_plan,
+        "missed_procedures": missed,
+        "total": unclosed + need_plan + missed,
+    }
+
+
+def status_rank(actor: User):
+    """SQL-вираз: 0 — потребує дій, 1 — очікує прийому, 2 — на лікуванні, 3 — завершено.
+
+    «Потребує дій»: незакритий минулий прийом (SCHEDULED, що вже закінчився) або медичний запис
+    із `needs_treatment_plan` без жодного плану. «Очікує»: прийом SCHEDULED, що ще не закінчився.
+    «На лікуванні»: активний план. Прийоми лікаря враховуються лише його власні; адмін бачить усі.
+    """
+    now = scheduling.now()
+    own = [Appointment.vet_id == actor.id] if actor.role == UserRole.VET else []
+    visits = select(Appointment.id).where(Appointment.pet_id == Pet.id, Appointment.status == AppointmentStatus.SCHEDULED, *own)
+    unclosed = exists(visits.where(Appointment.ends_at < now))
+    upcoming = exists(visits.where(Appointment.ends_at >= now))
+    needs_plan = _needs_plan()
+    active = exists(
+        select(TreatmentPlan.id).where(TreatmentPlan.pet_id == Pet.id, TreatmentPlan.status == TreatmentPlanStatus.ACTIVE)
+    )
+    return case((or_(unclosed, needs_plan), 0), (upcoming, 1), (active, 2), else_=3)
 
 
 class PatientFilter(StrEnum):
@@ -74,7 +157,14 @@ def _vaccination_soon():
 
 
 def list_patients(
-    db: Session, actor: User, *, search: str | None, only: PatientFilter | None, limit: int, offset: int
+    db: Session,
+    actor: User,
+    *,
+    search: str | None,
+    only: PatientFilter | None,
+    status: PatientStatus | None = None,
+    limit: int,
+    offset: int,
 ) -> dict:
     query = select(Pet).join(User, Pet.owner_id == User.id).options(joinedload(Pet.owner))
     mine = actor.role == UserRole.VET  # лікар бачить лише своїх пацієнтів, адмін — усіх
@@ -96,7 +186,11 @@ def list_patients(
         query = query.where(_vaccination_soon())
     elif only is not None:
         query = query.where(Pet.species.op("~*")(SPECIES[only]))
-    page = paginate(db, query.order_by(Pet.name, Pet.id), limit, offset)
+    rank = status_rank(actor)
+    if status is not None:
+        query = query.where(rank == STATUS_ORDER.index(status))
+    # найтерміновіші першими, «Завершено» внизу
+    page = paginate(db, query.order_by(rank, Pet.name, Pet.id), limit, offset)
 
     pets = page["items"]
     ids = [pet.id for pet in pets]
@@ -113,6 +207,7 @@ def list_patients(
         .order_by(Appointment.pet_id, Appointment.starts_at.desc())
     )
     last = {pet_id: {"starts_at": at, "service": name} for pet_id, at, name in visits}
+    ranks = dict(db.execute(select(Pet.id, rank).where(Pet.id.in_(ids))).all())
     treated = set(db.scalars(select(Pet.id).where(Pet.id.in_(ids), _on_treatment())))
     due = set(db.scalars(select(Pet.id).where(Pet.id.in_(ids), _vaccination_soon())))
     totals = select(func.count(Pet.id), func.count(Pet.owner_id.distinct()))
@@ -127,6 +222,7 @@ def list_patients(
                 "last_visit": last.get(pet.id),
                 "on_treatment": pet.id in treated,
                 "vaccination_soon": pet.id in due,
+                "status": STATUS_ORDER[ranks[pet.id]],
             }
             for pet in pets
         ],

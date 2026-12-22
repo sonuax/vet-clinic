@@ -15,6 +15,7 @@ const KIND_ICON: Record<ReminderKind, string> = {
   APPOINTMENT_2H: calendarIcon,
   PROCEDURE: pillIcon,
   VACCINATION: syringe,
+  NEXT_VACCINATION: syringe,
 }
 const CHANNEL: Record<ReminderChannel, { icon: string; label: string }> = {
   TELEGRAM: { icon: send, label: 'Telegram' },

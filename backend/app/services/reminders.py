@@ -11,7 +11,7 @@ import logging
 import math
 import threading
 from dataclasses import dataclass
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session, selectinload
@@ -20,6 +20,7 @@ from app.core.config import get_settings
 from app.models import (
     Appointment,
     AppointmentStatus,
+    MedicalRecord,
     Pet,
     PrescriptionKind,
     ProcedureStatus,
@@ -45,6 +46,7 @@ LEAD = {
     ReminderKind.APPOINTMENT_2H: timedelta(hours=2),
     ReminderKind.PROCEDURE: timedelta(minutes=30),
     ReminderKind.VACCINATION: timedelta(days=3),
+    ReminderKind.NEXT_VACCINATION: timedelta(days=3),
 }
 BATCH = 500
 
@@ -59,10 +61,11 @@ class Wanted:
     message: str
     appointment_id: int | None = None
     procedure_id: int | None = None
+    record_id: int | None = None
 
     @property
     def key(self):
-        return (self.appointment_id, self.procedure_id, self.kind, self.channel)
+        return (self.appointment_id, self.procedure_id, self.record_id, self.kind, self.channel)
 
 
 def channels_for(owner: User) -> list[ReminderChannel]:
@@ -89,7 +92,7 @@ def _reconcile(db: Session, existing: list[Reminder], wanted: list[Wanted]) -> N
     pending: dict[tuple, Reminder] = {}
     done: set[tuple] = set()
     for row in existing:
-        key = (row.appointment_id, row.procedure_id, row.kind, row.channel)
+        key = (row.appointment_id, row.procedure_id, row.medical_record_id, row.kind, row.channel)
         if row.status == ReminderStatus.PENDING:
             pending[key] = row
         elif row.status in (ReminderStatus.SENT, ReminderStatus.FAILED):
@@ -115,6 +118,7 @@ def _reconcile(db: Session, existing: list[Reminder], wanted: list[Wanted]) -> N
                     user_id=item.user_id,
                     appointment_id=item.appointment_id,
                     procedure_id=item.procedure_id,
+                    medical_record_id=item.record_id,
                     kind=item.kind,
                     channel=item.channel,
                     remind_at=item.remind_at,
@@ -166,6 +170,31 @@ def sync_appointment(db: Session, appointment: Appointment) -> None:
                 ],
                 message,
                 appointment_id=appointment.id,
+            )
+    _reconcile(db, existing, wanted)
+
+
+def sync_record(db: Session, record: MedicalRecord) -> None:
+    """Нагадування про наступне щеплення (за 3 дні) з дати в медичному записі."""
+    existing = list(db.scalars(select(Reminder).where(Reminder.medical_record_id == record.id)))
+    wanted: list[Wanted] = []
+    now = scheduling.now()
+    if record.next_vaccination_date is not None:
+        pet = db.get(Pet, record.pet_id)
+        owner = db.get(User, pet.owner_id)
+        if owner.is_active and owner.role == UserRole.OWNER:
+            tz = scheduling.clinic_tz()
+            # дата без часу: нагадуємо відносно початку робочого дня клініки
+            event_at = datetime.combine(
+                record.next_vaccination_date, get_settings().clinic_open, tzinfo=tz
+            ).astimezone(timezone.utc)
+            vaccine = f" «{record.vaccine_name}»" if record.vaccine_name else ""
+            message = (
+                f"{pet.name}: наступне щеплення{vaccine}\n"
+                f"щеплення {record.next_vaccination_date.strftime('%d.%m')} · запишіться на прийом"
+            )
+            wanted = _wanted(
+                owner, now, [(ReminderKind.NEXT_VACCINATION, event_at)], message, record_id=record.id
             )
     _reconcile(db, existing, wanted)
 
@@ -250,6 +279,13 @@ def sync_owner(db: Session, owner: User) -> None:
     )
     for plan in plans:
         sync_plan(db, plan)
+    records = db.scalars(
+        select(MedicalRecord)
+        .join(Pet, MedicalRecord.pet_id == Pet.id)
+        .where(Pet.owner_id == owner.id, MedicalRecord.next_vaccination_date.is_not(None))
+    )
+    for record in records:
+        sync_record(db, record)
 
 
 # ---- відправлення ----
@@ -395,13 +431,23 @@ def _visible(query, actor: User):
             .join(TreatmentPlan, TreatmentProcedure.plan_id == TreatmentPlan.id)
             .where(TreatmentPlan.pet_id.in_(patients))
         )
+        mine_records = select(MedicalRecord.id).where(MedicalRecord.pet_id.in_(patients))
         return query.where(
             or_(
                 Reminder.appointment_id.in_(mine_appointments),
                 Reminder.procedure_id.in_(mine_procedures),
+                Reminder.medical_record_id.in_(mine_records),
             )
         )
     return query
+
+
+def _pet_id(row: Reminder) -> int:
+    if row.appointment:
+        return row.appointment.pet_id
+    if row.medical_record:
+        return row.medical_record.pet_id
+    return row.procedure.plan.pet_id
 
 
 def list_reminders(
@@ -411,6 +457,7 @@ def list_reminders(
     statuses: list[ReminderStatus] | None,
     channel: ReminderChannel | None,
     pet_id: int | None,
+    appointment_id: int | None = None,
     date_from: datetime | None,
     date_to: datetime | None,
     newest_first: bool,
@@ -431,12 +478,16 @@ def list_reminders(
             .join(TreatmentPlan, TreatmentProcedure.plan_id == TreatmentPlan.id)
             .where(TreatmentPlan.pet_id == pet_id)
         )
+        pet_records = select(MedicalRecord.id).where(MedicalRecord.pet_id == pet_id)
         query = query.where(
             or_(
                 Reminder.appointment_id.in_(pet_appointments),
                 Reminder.procedure_id.in_(pet_procedures),
+                Reminder.medical_record_id.in_(pet_records),
             )
         )
+    if appointment_id is not None:
+        query = query.where(Reminder.appointment_id == appointment_id)
     if date_from is not None:
         query = query.where(Reminder.remind_at >= date_from)
     if date_to is not None:
@@ -447,6 +498,7 @@ def list_reminders(
         db.scalars(
             query.options(
                 selectinload(Reminder.appointment),
+                selectinload(Reminder.medical_record),
                 selectinload(Reminder.procedure).selectinload(TreatmentProcedure.plan),
                 selectinload(Reminder.procedure).selectinload(TreatmentProcedure.prescription),
             )
@@ -455,18 +507,13 @@ def list_reminders(
             .offset(offset)
         )
     )
-    pet_ids = {
-        row.appointment.pet_id if row.appointment else row.procedure.plan.pet_id
-        for row in rows
-        if row.appointment or row.procedure
-    }
+    pet_ids = {_pet_id(row) for row in rows}
     pets = {
         pet.id: pet for pet in db.scalars(select(Pet).where(Pet.id.in_(pet_ids)).options(selectinload(Pet.owner)))
     }
     items = []
     for row in rows:
-        source_pet = row.appointment.pet_id if row.appointment else row.procedure.plan.pet_id
-        pet = pets[source_pet]
+        pet = pets[_pet_id(row)]
         title, details = split_message(row.message)
         items.append(
             {
@@ -488,6 +535,7 @@ def list_reminders(
                 "owner_name": pet.owner.full_name,
                 "appointment_id": row.appointment_id,
                 "procedure_id": row.procedure_id,
+                "medical_record_id": row.medical_record_id,
                 "procedure_place": row.procedure.place if row.procedure else None,
                 "procedure_status": row.procedure.status if row.procedure else None,
             }

@@ -16,7 +16,7 @@ import '../../styles/owner.css'
 import '../../styles/pages.css'
 import { PetPhoto } from './PetPhoto'
 import {
-  addDays, age, courseProgress, dayKey, dayLabel, fromKey, fullDate, longDate, markedBy, monday, number, shortDate, timeLabel, weekdayLabel,
+  addDays, age, courseProgress, dayKey, dayLabel, fromKey, fullDate, longDate, markedBy, monday, number, shortDate, timeLabel, weekdayLabel, recordTitle,
 } from './schedule'
 import { useMarkDone } from './useMarkDone'
 
@@ -161,7 +161,7 @@ export default function PetPage() {
         </div>
 
         <aside className="column">
-          <Vaccinations plans={plans} procedures={procedures} />
+          <Vaccinations plans={plans} procedures={procedures} records={data.records} />
           <Visits data={data} />
         </aside>
       </div>
@@ -303,13 +303,13 @@ function Visits({ data }: { data: Data }) {
               <span className="small muted">{shortDate(row.date)}</span>
               <span className="small">
                 <strong>{row.title}</strong>
-                <span className="muted">{row.record?.diagnosis ?? 'висновку немає'}</span>
+                <span className="muted">{row.record ? recordTitle(row.record) : 'висновку немає'}</span>
               </span>
               <img src={rowChevron} alt="" />
             </button>
             {open === row.key && (
               <p className="small">
-                {fullDate(row.date)} · {row.record ? row.record.recommendations || row.record.notes || row.record.diagnosis : 'Лікар ще не додав висновок.'}
+                {fullDate(row.date)} · {row.record ? row.record.recommendations || row.record.notes || recordTitle(row.record) : 'Лікар ще не додав висновок.'}
               </p>
             )}
           </li>
