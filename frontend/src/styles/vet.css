@@ -103,6 +103,8 @@
   .patient > .patient-pet { grid-column: 1; grid-row: 1; }
   .patient-chevron { grid-column: 2; grid-row: 1; }
   .patient-status:empty { display: none; }
+  /* без заголовка таблиці відступ потрібен лише для підсвітки: текст лишається на місці */
+  .tap.patient { margin-inline: -14px; }
 }
 
 @media (max-width: 719.98px) {
@@ -117,3 +119,4 @@
   .event .slot-mark { position: static; }
   .search-box { flex-basis: 100%; }
 }
+.tap.patient { padding: 12px 14px; }

@@ -13,8 +13,14 @@
 
 /* макет 08: картки тварин і форма */
 .column { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
-.pet-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); align-items: start; gap: 24px; margin: 0; padding: 0; list-style: none; }
+/* блок має внутрішній відступ 12px: проміжок між блоками на стільки ж менший (24 − 2×12), а сітка виходить за межі на 12px, тож розміри й висота сторінки не змінюються (мінімум колонки 220 + 24 = 244px, щоб кількість колонок лишилась тією самою) */
+.pet-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(244px, 1fr)); align-items: start; gap: 0; margin: -12px; padding: 0; list-style: none; }
+.pet-cards > li { padding: 12px; }
 .pet-card { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.pet-card .pet-name > a { color: inherit; text-decoration: none; }
+/* вся картка — одне посилання (на назві); «Редагувати» лишається окремою кнопкою над ним */
+.pet-card .tap-link::after { content: ''; position: absolute; inset: 0; border-radius: 20px; }
+.pet-card .text-button { position: relative; z-index: 1; }
 .pet-card .pet-photo { width: 100% !important; height: 260px !important; font-size: 64px; }
 .pet-name { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 24px; font-weight: 900; overflow-wrap: break-word; }
 .card-body { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
@@ -305,3 +311,21 @@
 .test-results .bad { color: var(--primary-light); }
 .mark-buttons { display: inline-flex; align-items: center; gap: 10px; }
 .save-hint { flex-basis: 100%; text-align: right; }
+
+/* клікабельні блоки й рядки списків: однаковий вигляд у всіх кабінетах */
+.tap { position: relative; border-radius: 20px; cursor: pointer; transition: background-color 150ms; }
+.tap:hover { background: color-mix(in srgb, var(--primary-light) 35%, transparent); }
+.tap:active { background: color-mix(in srgb, var(--primary-light) 55%, transparent); }
+.tap:focus-visible, .tap:has(.tap-link:focus-visible) { background: color-mix(in srgb, var(--primary-light) 35%, transparent); outline: 2px solid var(--primary); outline-offset: -2px; }
+.tap-link:focus-visible { outline: none; }
+.tap .chev { display: inline-block; flex-shrink: 0; transition: transform 150ms; }
+.tap:hover .chev { transform: translateX(4px); }
+@media (prefers-reduced-motion: reduce) {
+  .tap, .tap .chev { transition: none; }
+  .tap:hover .chev { transform: none; }
+}
+/* рядки списків: відступ 12px забираємо від відступу елемента списку, щоб висота не змінилась */
+.lined > li:has(> .tap) { padding-block: 2px; }
+.tap.plan-row, .tap.record-link { padding: 12px; margin-inline: -12px; }
+.record-chevron { margin-left: auto; }
+.pet-name .chev { margin-left: 6px; }

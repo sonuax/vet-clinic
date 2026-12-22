@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import * as api from '../../api/clinic'
 import '../../styles/owner.css'
 import '../../styles/pages.css'
+import chevron from '../../assets/patient-chevron.svg'
 import { PetPhoto } from '../owner/PetPhoto'
 
 /** Вибір медкартки: пошук за кличкою, власником або чипом. */
@@ -28,13 +29,14 @@ export default function RecordsPage() {
       <ul className="lined">
         {found.map((pet) => (
           <li key={pet.id}>
-            <Link className="record-link" to={`/vet/records/${pet.id}`}>
+            <Link className="record-link tap" to={`/vet/records/${pet.id}`}>
               <PetPhoto pet={pet} size={56} radius={999} />
               <span>
                 <strong>{pet.name}</strong>
                 <span className="small muted">{pet.species} · {pet.owner.full_name}</span>
               </span>
               {pet.allergies.length > 0 && <span className="allergy-pill">Алергія: {pet.allergies.join(', ')}</span>}
+              <img className="chev record-chevron" src={chevron} alt="" />
             </Link>
           </li>
         ))}
