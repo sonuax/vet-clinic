@@ -1,24 +1,57 @@
 from sqlalchemy import Select, or_, select
 from sqlalchemy.orm import Session
 
-from app.models import Appointment, MedicalRecord, Pet, TreatmentPlan, User, UserRole
+from app.models import (
+    Appointment,
+    AppointmentStatus,
+    MedicalRecord,
+    Pet,
+    TreatmentPlan,
+    User,
+    UserRole,
+)
 from app.schemas.pet import PetCreate, PetUpdate
 from app.services import photos, treatment_schedule
 from app.services.common import apply_changes, paginate
 from app.services.errors import ConflictError, ForbiddenError, InvalidDataError, NotFoundError
 
 
-def limit_to_owner(query: Select, model, actor: User) -> Select:
-    """OWNER бачить лише записи про своїх тварин. model має поле pet_id."""
+def patient_ids(vet: User) -> Select:
+    """Пацієнти лікаря: тварини, у яких із ним є хоча б один прийом не в статусі CANCELLED."""
+    return select(Appointment.pet_id).where(
+        Appointment.vet_id == vet.id, Appointment.status != AppointmentStatus.CANCELLED
+    )
+
+
+def is_patient(db: Session, vet: User, pet_id: int) -> bool:
+    return db.scalar(patient_ids(vet).where(Appointment.pet_id == pet_id).limit(1)) is not None
+
+
+def limit_to_owner(query: Select, model, actor: User, *, own_vet=None) -> Select:
+    """Обмежує запит тим, що актор має право бачити; model має поле pet_id.
+
+    OWNER — лише свої тварини, VET — лише свої пацієнти (`own_vet` — стовпець лікаря: його власні
+    записи видно, навіть якщо тварина не пацієнт, наприклад скасований прийом), ADMIN — усе.
+    """
     if actor.role == UserRole.OWNER:
         query = query.join(Pet, model.pet_id == Pet.id).where(Pet.owner_id == actor.id)
+    elif actor.role == UserRole.VET:
+        allowed = model.pet_id.in_(patient_ids(actor))
+        if own_vet is not None:
+            allowed = or_(allowed, own_vet == actor.id)
+        query = query.where(allowed)
     return query
 
 
-def get_pet(db: Session, actor: User, pet_id: int) -> Pet:
+def get_pet(db: Session, actor: User, pet_id: int, *, booking: bool = False) -> Pet:
+    """`booking`: запис на прийом доступний лікарю й для тварини, яка ще не його пацієнт."""
     pet = db.get(Pet, pet_id)
-    # чужа тварина для власника виглядає як неіснуюча, щоб не розкривати id
-    if pet is None or (actor.role == UserRole.OWNER and pet.owner_id != actor.id):
+    # чужа тварина для власника чи лікаря виглядає як неіснуюча, щоб не розкривати id
+    if (
+        pet is None
+        or (actor.role == UserRole.OWNER and pet.owner_id != actor.id)
+        or (actor.role == UserRole.VET and not booking and not is_patient(db, actor, pet_id))
+    ):
         raise NotFoundError("Тварину не знайдено")
     return pet
 
@@ -36,6 +69,8 @@ def list_pets(
     query = select(Pet).order_by(Pet.id)
     if actor.role == UserRole.OWNER:
         query = query.where(Pet.owner_id == actor.id)
+    elif actor.role == UserRole.VET:
+        query = query.where(Pet.id.in_(patient_ids(actor)))
     if owner_id is not None:
         query = query.where(Pet.owner_id == owner_id)
     if species:

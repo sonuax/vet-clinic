@@ -11,6 +11,9 @@ from app.services import delivery, reminders, scheduling, telegram
 FIRST = "2027-01-10T08:00:00Z"
 
 
+pytestmark = pytest.mark.usefixtures("clinical")  # план створюється із запису `world.record`
+
+
 def rx(kind="MEDICATION", name="Препарат", **changes):
     return {
         "kind": kind,
@@ -22,7 +25,7 @@ def rx(kind="MEDICATION", name="Препарат", **changes):
 
 
 def make_plan(client, world, *items):
-    body = {"pet_id": world.pet.id, "title": "Курс", "start_date": "2027-01-10", "prescriptions": list(items)}
+    body = {"medical_record_id": world.record.id, "title": "Курс", "start_date": "2027-01-10", "prescriptions": list(items)}
     response = client.post("/api/treatment-plans", json=body, headers=world.auth["vet"])
     assert response.status_code == 201, response.text
     return response.json()
@@ -67,7 +70,7 @@ def test_place_can_be_set_explicitly(client, world):
     assert {i["name"]: i["place"] for i in procedures(client, world)} == {"Препарат": "CLINIC", "Укол": "HOME"}
     bad = client.post(
         "/api/treatment-plans",
-        json={"pet_id": world.pet.id, "title": "x", "start_date": "2027-01-10", "prescriptions": [rx(place="WORK")]},
+        json={"medical_record_id": world.record.id, "title": "x", "start_date": "2027-01-10", "prescriptions": [rx(place="WORK")]},
         headers=world.auth["vet"],
     )
     assert bad.status_code == 422

@@ -43,9 +43,9 @@ CSS-змінні в `src/index.css`, стилі екранів у `src/styles/`;
   - `VetDashboard` — часова сітка дня (на телефоні список), статуси значками; обраний або поточний прийом у панелі з «Завершити» та «Неявка» (помилкову неявку можна повернути в розклад, поки день не минув).
   - `VetRemindersPage` — нагадування пацієнтів лікаря зі статусами, лише перегляд.
   - `PatientsPage` (`/vet/patients`) — пошук, фільтри, сторінки (усе на бекенді).
-  - `RecordsPage`, `MedicalCardPage` (`/vet/records/:petId`) — історія, «Новий запис», «План лікування».
-  - `PlansPage`, `PlanPage` (відмітки «Виконано»/«Пропущено»), `NewPlanPage` — зберегти можна лише після «Попереднього перегляду» тих самих призначень (поки його немає чи призначення змінили — підказка біля кнопки; у призначення є перемикач «Де виконується»).
-  - `components/vet/RecordForm` — бічна панель запису; «Завершити» відкриває її з прийомом. Щеплення — спільний `components/Vaccinations`.
+  - `RecordsPage`, `MedicalCardPage` (`/vet/records/:petId`) — історія; біля записів власного авторства «Призначити лікування». Нового запису з картки немає.
+  - `PlansPage`, `PlanPage` (відмітки «Виконано»/«Пропущено»), `NewPlanPage` (`?record=id`, вибору пацієнта немає) — зберегти можна лише після «Попереднього перегляду» тих самих призначень (поки його немає чи призначення змінили — підказка біля кнопки; у призначення є перемикач «Де виконується»).
+  - `components/vet/RecordForm` — бічна панель «Завершити прийом» (єдиний спосіб створити запис); після збереження пропонує «Призначити лікування». Щеплення — спільний `components/Vaccinations`.
   - Спільні `DoseRow`, `PetSwitch` — у `components/owner/`; стилі — `styles/pages.css`.
 - `pages/admin/` (макет 07, стилі `styles/admin.css`, спільне — `components/admin/`: `Drawer`, `Pager`, `StatusTag`):
   - `AdminDashboard` — період «Тиждень/Місяць/Рік» (календарний), 5 ключових чисел, стовпчики прийомів по днях (для року — по місяцях), популярність послуг, завантаженість лікарів, останні прийоми; «Експорт звіту» веде на «Звіти» з тим самим періодом.
@@ -71,21 +71,23 @@ CSS-змінні в `src/index.css`, стилі екранів у `src/styles/`;
 | `/auth/register`, `/auth/login` | — | без токена; реєстрація створює лише OWNER | |
 | `/users` | ADMIN | ADMIN: створення (типово VET), PATCH, деактивація (не себе) | role, is_active, search |
 | `/users/vets` | усі | — (лише id та ім'я активних лікарів) | |
-| `/pets` | OWNER свої; VET, ADMIN усі | створення й PATCH: OWNER свої, VET, ADMIN; видалення: OWNER своїх, ADMIN | owner_id, species, search |
+| `/pets` | OWNER свої; VET лише пацієнти; ADMIN усі | створення: OWNER свої, VET, ADMIN; PATCH: OWNER свої, VET пацієнти, ADMIN; видалення: OWNER своїх, ADMIN | owner_id, species, search |
 | `/services` | усі (OWNER лише активні) | ADMIN | is_active, search |
-| `/appointments` | OWNER своїх тварин; VET, ADMIN усі | створення: усі; PATCH: VET, ADMIN, OWNER лише скасовує SCHEDULED; видалення: ADMIN | pet_id, vet_id, status, date_from, date_to |
+| `/appointments` | OWNER своїх тварин; VET свої й прийоми пацієнтів; ADMIN усі | створення: усі; PATCH: VET, ADMIN, OWNER лише скасовує SCHEDULED; видалення: ADMIN | pet_id, vet_id, status, date_from, date_to |
 | `/appointments/available-slots` | усі | — | vet_id, date, service_id (усі обов'язкові) |
-| `/medical-records` | як прийоми | створення: VET; PATCH: автор; видалення: автор або ADMIN | pet_id, vet_id, search |
-| `/patients` | VET, ADMIN | — (тварини з останнім візитом і станом) | search (кличка, власник, чип, телефон), filter |
-| `/treatment-plans/preview` | — | POST: VET, ADMIN; нічого не зберігає | |
-| `/treatment-procedures` | як прийоми | PATCH (DONE/SKIPPED): VET, ADMIN усі; OWNER лише своїх тварин і лише `place = HOME` (у клініці → 403) | date, pet_id, plan_id, plan_status |
+| `/medical-records` | OWNER своїх; VET пацієнтів (записи всіх лікарів); ADMIN усі | створення: лише VET, лише з `appointment_id` свого прийому (`pet_id` не приймається; чужий прийом → 403, відсутній → 404); PATCH: автор; видалення: автор або ADMIN | pet_id, vet_id, search |
+| `/patients` | VET свої пацієнти, ADMIN усі | — (тварини з останнім візитом і станом) | search (кличка, власник, чип, телефон), filter |
+| `/treatment-plans/preview` | — | POST: VET (лише пацієнт); нічого не зберігає | |
+| `/treatment-procedures` | OWNER своїх; VET пацієнтів; ADMIN усі | PATCH (DONE/SKIPPED): VET пацієнтів; OWNER лише своїх тварин і лише `place = HOME` (у клініці → 403); ADMIN → 403 | date, pet_id, plan_id, plan_status |
 | `/pets/{id}/photo` | статика `/media/pets/` (без токена) | POST: як PATCH тварини | |
 | `/reminders` (+ `/test`, `/channels`, `/unread-count`, `/{id}/read`, `/read-all`) | OWNER свої; VET своїх пацієнтів; ADMIN усі | прочитано: лише OWNER, лише отримане IN_APP | status (повторюване), channel, pet_id, date_from, date_to (за `remind_at`), newest_first |
 | `/auth/me` | усі | PATCH `notify_email`/`notify_telegram`, POST `/me/telegram/link`, DELETE `/me/telegram`: лише OWNER | |
 | `/reports/dashboard`, `/reports/summary`, `/reports/summary.csv`, `/reports/appointments` | ADMIN | — | period; date_from, date_to; vet_id, status |
-| `/treatment-plans` (+ `/{id}/prescriptions`) | як прийоми | створення: VET; PATCH і призначення: автор; видалення: автор або ADMIN | pet_id, vet_id, status |
+| `/treatment-plans` (+ `/{id}/prescriptions`) | OWNER своїх; VET пацієнтів; ADMIN усі | створення: лише VET, лише з `medical_record_id` (обов'язковий, `pet_id` не приймається; без запису → 422), лише автор запису (інакше 403); зміна, скасування, видалення, призначення: будь-який VET, у якого тварина пацієнт; ADMIN → 403 | pet_id, vet_id, status |
 
-Чужі для OWNER записи повертають 404, а не 403. Записи з пов'язаною історією не видаляються (409).
+**Пацієнт лікаря** — тварина, у якої з ним є хоча б один прийом не в статусі CANCELLED (минулий чи запланований): `pets.patient_ids`, `limit_to_owner(... own_vet=)` у `services/pets.py`. Лікар бачить пацієнта повністю (записи, плани, нагадування, прийоми всіх лікарів), чужу тварину — ні. Власний прийом лікар бачить завжди, навіть скасований; записати тварину на прийом (`booking=True`) може й до того, як вона стала пацієнтом. Скасування єдиного прийому забирає тварину з пацієнтів.
+
+Чужі для OWNER чи VET записи повертають 404, а не 403. Записи з пов'язаною історією не видаляються (409).
 
 ## Розклад прийомів (`services/scheduling.py`)
 
@@ -111,7 +113,7 @@ CSS-змінні в `src/index.css`, стилі екранів у `src/styles/`;
 - Доза = вага × `dose_mg_per_kg`, до 0,1 мг; вага й норма зберігаються в процедурі. Без ваги — без дози.
 - Препарат має перемикач «Доза: за вагою / фіксована». Фіксована — це лише `dosage` («3 см пасти», одиниці: мг, мл, таблетка, крапля, см пасти, капсула) і `dose_mg_per_kg = null`, без розрахунку. Режим у формі визначає `dose_mg_per_kg` (є — «за вагою»); «Змінити» біля призначення повертає його у форму. Для процедур і вакцинацій перемикача немає.
   Зміна ваги тварини перераховує дози лише майбутніх PLANNED; виконані й прострочені не змінюються.
-- `Prescription.place` (HOME/CLINIC): без значення препарат — вдома, процедура й вакцинація — у клініці. Процедура береться з призначення; без нього — CLINIC. «Вдома» відмічає власник (свої тварини) чи лікар, «у клініці» — лише лікар/адмін (бекенд, `treatment_schedule.mark`). `TreatmentProcedure.completed_by_id` зберігає, хто відмітив; `ProcedureRead` має `place`, `completed_by_name`, `completed_by_role`; на фронтенді — «відмітка: Ім'я, час» (`markedBy`). Лікар може виправити відмітку власника (DONE ↔ SKIPPED).
+- `Prescription.place` (HOME/CLINIC): без значення препарат — вдома, процедура й вакцинація — у клініці. Процедура береться з призначення; без нього — CLINIC. «Вдома» відмічає власник (свої тварини) чи лікар, «у клініці» — лише лікар, у якого тварина пацієнт; адміністратор лише переглядає (бекенд, `treatment_schedule.mark`). `TreatmentProcedure.completed_by_id` зберігає, хто відмітив; `ProcedureRead` має `place`, `completed_by_name`, `completed_by_role`; на фронтенді — «відмітка: Ім'я, час» (`markedBy`). Лікар може виправити відмітку власника (DONE ↔ SKIPPED).
 - Процедура вночі переноситься на кінець нічного вікна (`rescheduled`); збіги одного призначення зливаються.
 - Перетини різних призначень (< N хв) і попередження повертає лише `preview`; час сам не змінюється.
 - Процедури створюються разом із призначенням. При зміні назви, інтервалу, тривалості, першого прийому
@@ -119,6 +121,8 @@ CSS-змінні в `src/index.css`, стилі екранів у `src/styles/`;
 
 ## Прийом і медичний запис
 
+- Запис створюється лише через «Завершити прийом»: `appointment_id` обов'язковий, прийом має належати лікарю-актору, `pet_id` береться з прийому. Інших способів немає ні в API, ні в інтерфейсі.
+- План лікування створюється лише з запису (`medical_record_id`), на фронтенді — «Призначити лікування» на записі в медкартці й одразу після «Зберегти й завершити» (`/vet/plans/new?record=id`). У БД `medical_record_id` лишається nullable для старих даних; seed (`link_clinical_data`) прив'язує старі записи до прийомів, а плани до записів.
 - Запис: `complaints`, `examination`, `diagnosis` (обов'язковий), `weight_kg`, `recommendations`, `notes`.
 - Запис з `appointment_id` переводить прийом у COMPLETED; не можна до початку прийому (422), для CANCELLED чи NO_SHOW (409).
 - `weight_kg` при створенні стає вагою тварини й перераховує майбутні дози.

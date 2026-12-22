@@ -65,8 +65,8 @@ class PrescriptionRead(ORMModel):
 
 
 class TreatmentPlanCreate(InputModel):
-    pet_id: Id
-    medical_record_id: Id | None = None
+    # план створюється лише з медичного запису, тварина береться із запису
+    medical_record_id: Id
     title: Str255
     description: Text | None = None
     start_date: date

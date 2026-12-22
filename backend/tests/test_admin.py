@@ -205,7 +205,7 @@ def test_no_show_can_be_undone_on_the_same_day(client, world, db, monkeypatch):
     restored = set_status(client, world, item, "SCHEDULED")
     assert restored.status_code == 200 and restored.json()["status"] == "SCHEDULED"
     # після зняття неявки прийом можна завершити
-    record = {"pet_id": world.pet.id, "appointment_id": item.id, "diagnosis": "Здоровий"}
+    record = {"appointment_id": item.id, "diagnosis": "Здоровий"}
     assert client.post("/api/medical-records", json=record, headers=world.auth["vet"]).status_code == 201
 
 

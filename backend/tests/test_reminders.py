@@ -11,6 +11,9 @@ from app.services import delivery, reminders, scheduling, telegram
 START = "2027-01-11T10:00:00Z"  # понеділок, 12:00 за Києвом
 
 
+pytestmark = pytest.mark.usefixtures("clinical")  # план створюється із запису `world.record`
+
+
 def utc(text: str) -> datetime:
     return datetime.fromisoformat(text).replace(tzinfo=timezone.utc)
 
@@ -104,7 +107,7 @@ def test_reschedule_updates_and_cancel_cancels(client, world, db):
 
 
 def plan(client, world, *items):
-    body = {"pet_id": world.pet.id, "title": "Курс", "start_date": "2027-01-10", "prescriptions": list(items)}
+    body = {"medical_record_id": world.record.id, "title": "Курс", "start_date": "2027-01-10", "prescriptions": list(items)}
     response = client.post("/api/treatment-plans", json=body, headers=world.auth["vet"])
     assert response.status_code == 201, response.text
     return response.json()
@@ -259,6 +262,18 @@ def test_visibility_by_role(client, world, db):
     assert count("admin") == 2
     assert client.get("/api/reminders/unread-count", headers=world.auth["vet"]).json() == {"count": 0}
     assert client.get("/api/reminders", headers=None).status_code == 401
+
+
+def test_vet_sees_reminders_of_all_own_patients_appointments(client, world, db):
+    """Нагадування пацієнтів лікаря: зокрема про прийоми й плани інших лікарів; чужих пацієнтів — ні."""
+    book(client, world)  # прийом у vet: тварина — його пацієнт
+    other = book(client, world, vet_id=world.other_vet.id, starts_at="2027-01-12T10:00:00+02:00")
+    count = lambda role: client.get("/api/reminders?limit=100", headers=world.auth[role]).json()["total"]
+    assert count("vet") == 4  # і прийом іншого лікаря свого пацієнта
+    assert count("other_vet") == 4  # тварина і його пацієнт: бачить усі нагадування про неї
+    client.patch(f"/api/appointments/{other['id']}", json={"status": "CANCELLED"}, headers=world.auth["owner"])
+    assert count("other_vet") == 0  # після скасування вона вже не його пацієнт
+    assert count("vet") == 4  # а для vet лишається пацієнтом (рядки скасованих нагадувань теж видно)
 
 
 def test_list_filters_and_order(client, world, db):

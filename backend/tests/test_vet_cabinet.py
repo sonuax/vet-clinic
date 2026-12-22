@@ -38,7 +38,7 @@ def status(client, world, appointment, value, role="vet"):
 
 
 def record(client, world, appointment, **extra):
-    data = {"pet_id": world.pet.id, "appointment_id": appointment["id"], "diagnosis": "Отит"}
+    data = {"appointment_id": appointment["id"], "diagnosis": "Отит"}
     return client.post("/api/medical-records", json=data | extra, headers=world.auth["vet"])
 
 
@@ -55,8 +55,9 @@ def prescription(**extra):
 
 
 def add_plan(client, world, *items):
+    # план створюється лише із медичного запису (тут — `clinical`)
     data = {
-        "pet_id": world.pet.id,
+        "medical_record_id": world.record.id,
         "title": "Курс",
         "start_date": "2027-03-01",
         "prescriptions": list(items),
@@ -64,7 +65,7 @@ def add_plan(client, world, *items):
     return client.post("/api/treatment-plans", json=data, headers=world.auth["vet"])
 
 
-def test_record_completes_appointment_and_updates_weight(client, world, appointment, clock):
+def test_record_completes_appointment_and_updates_weight(client, world, clinical, appointment, clock):
     add_plan(client, world, prescription(first_dose_at="2027-03-02T10:00:00+02:00"))
     clock()
     fields = {
@@ -112,8 +113,8 @@ def test_patients_are_for_staff(client, world):
         assert client.get("/api/patients", headers=world.auth[role]).status_code == 200
 
 
-def patients(client, world, **params):
-    response = client.get("/api/patients", params=params, headers=world.auth["vet"])
+def patients(client, world, role="admin", **params):
+    response = client.get("/api/patients", params=params, headers=world.auth[role])
     assert response.status_code == 200, response.text
     return response.json()
 
@@ -144,7 +145,19 @@ def test_patient_search_by_phone(client, world, db):
     assert patients(client, world, search="999999")["total"] == 0
 
 
-def test_patient_state(client, world, appointment, clock):
+def test_vet_sees_only_own_patients(client, world, appointment):
+    client.post("/api/pets", json={"name": "Бобік", "species": "Пес"}, headers=world.auth["owner"])
+    page = patients(client, world, "vet")
+    # прийом є лише в Барсика; пошук і лічильники теж рахуються лише по пацієнтах лікаря
+    assert names(page) == {"Барсик"} and page["total"] == page["pets_total"] == 1
+    assert page["owners_total"] == 1
+    assert names(patients(client, world, "vet", search="Бобік")) == set()
+    assert names(patients(client, world, "vet", filter="dogs")) == set()
+    assert patients(client, world, "other_vet")["total"] == 0
+    assert patients(client, world, "admin")["total"] == 5
+
+
+def test_patient_state(client, world, clinical, appointment, clock):
     add_plan(client, world, prescription())
     add_plan(
         client,
@@ -152,15 +165,15 @@ def test_patient_state(client, world, appointment, clock):
         {"kind": "VACCINATION", "name": "Сказ", "first_dose_at": "2027-03-10T10:00:00+02:00"},
     )
     clock()
-    page = patients(client, world, filter="treatment")
+    page = patients(client, world, "vet", filter="treatment")
     assert page["total"] == 1
     item = page["items"][0]
     assert item["on_treatment"] and item["vaccination_soon"]
     assert item["last_visit"]["service"] == "Профілактичний огляд"
-    assert names(patients(client, world, filter="vaccination")) == names(page)
+    assert names(patients(client, world, "vet", filter="vaccination")) == names(page)
 
 
-def test_preview_numbers_prescriptions_in_conflicts(client, world):
+def test_preview_numbers_prescriptions_in_conflicts(client, world, clinical):
     body = {
         "pet_id": world.pet.id,
         "prescriptions": [prescription(), prescription(name="Краплі", dose_mg_per_kg=None)],

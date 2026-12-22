@@ -1,12 +1,12 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import * as api from '../../api/clinic'
 import crumb from '../../assets/crumb.svg'
 import alert from '../../assets/health-alert.svg'
 import pill from '../../assets/timeline-pill.svg'
 import syringe from '../../assets/timeline-syringe.svg'
-import { RecordForm } from '../../components/vet/RecordForm'
 import { Vaccinations } from '../../components/Vaccinations'
+import { useAuth } from '../../context/AuthContext'
 import '../../styles/owner.css'
 import '../../styles/pages.css'
 import '../../styles/vet.css'
@@ -32,8 +32,7 @@ export default function MedicalCardPage() {
   const [error, setError] = useState('')
 
   const [filter, setFilter] = useState<'all' | 'exam' | 'vaccine'>('all')
-  const [adding, setAdding] = useState(false)
-  const [version, setVersion] = useState(0)
+  const { user } = useAuth()
 
   useEffect(() => {
     let cancelled = false
@@ -51,9 +50,7 @@ export default function MedicalCardPage() {
     return () => {
       cancelled = true
     }
-  }, [petId, version])
-
-  const reload = useCallback(() => setVersion((value) => value + 1), [])
+  }, [petId])
 
   if (error) return <p className="error" role="alert">{error}</p>
   if (!data || data.pet.id !== petId) return <p className="muted">Завантаження…</p>
@@ -118,10 +115,6 @@ export default function MedicalCardPage() {
           <strong>{pet.owner.full_name}</strong>
           {pet.owner.phone && <span>{pet.owner.phone}</span>}
           <span>{pet.owner.email}</span>
-          <span className="card-actions">
-            <Link className="btn btn-primary" to={`/vet/plans/new?pet=${pet.id}`}>План лікування</Link>
-            <button className="btn btn-secondary" onClick={() => setAdding(true)}>Новий запис</button>
-          </span>
         </address>
       </header>
 
@@ -154,6 +147,10 @@ export default function MedicalCardPage() {
                       <p key={label} className="small"><strong>{label}:</strong> {value}</p>
                     ))}
                     <p className="small muted">{vets.find((vet) => vet.id === record.vet_id)?.full_name ?? 'Лікар'}</p>
+                    {/* план створюється лише з запису і лише його автором */}
+                    {record.vet_id === user?.id && (
+                      <Link className="btn btn-secondary" to={`/vet/plans/new?record=${record.id}`}>Призначити лікування</Link>
+                    )}
                   </div>
                 </li>
               ))}
@@ -188,7 +185,6 @@ export default function MedicalCardPage() {
           <Vaccinations plans={plans} procedures={procedures} />
         </aside>
       </div>
-      {adding && <RecordForm pet={pet} onClose={() => setAdding(false)} onSaved={reload} />}
     </div>
   )
 }

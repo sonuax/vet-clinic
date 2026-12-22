@@ -21,7 +21,7 @@ from app.services.errors import ConflictError, ForbiddenError, InvalidDataError,
 
 def get_appointment(db: Session, actor: User, appointment_id: int) -> Appointment:
     query = select(Appointment).where(Appointment.id == appointment_id)
-    appointment = db.scalar(pets.limit_to_owner(query, Appointment, actor))
+    appointment = db.scalar(pets.limit_to_owner(query, Appointment, actor, own_vet=Appointment.vet_id))
     if appointment is None:
         raise NotFoundError("Прийом не знайдено")
     return appointment
@@ -40,7 +40,7 @@ def list_appointments(
     offset: int,
 ):
     query = select(Appointment).order_by(Appointment.starts_at, Appointment.id)
-    query = pets.limit_to_owner(query, Appointment, actor)
+    query = pets.limit_to_owner(query, Appointment, actor, own_vet=Appointment.vet_id)
     if pet_id is not None:
         query = query.where(Appointment.pet_id == pet_id)
     if vet_id is not None:
@@ -65,7 +65,7 @@ def _check_reason(service: Service | None, reason: str | None) -> None:
 
 
 def create_appointment(db: Session, actor: User, data: AppointmentCreate) -> Appointment:
-    pets.get_pet(db, actor, data.pet_id)
+    pets.get_pet(db, actor, data.pet_id, booking=True)
     # власник не задає тривалість сам, інакше міг би «втиснутися» у зайнятий час
     if actor.role == UserRole.OWNER and (data.service_id is None or data.ends_at is not None):
         raise InvalidDataError("Вкажіть service_id без ends_at: тривалість визначає послуга")

@@ -2,7 +2,7 @@
 
 import os
 import tempfile
-from datetime import datetime, time, timezone
+from datetime import datetime, time, timedelta, timezone
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -27,7 +27,7 @@ from app.core.security import create_access_token
 from app.db.seed import seed
 from app.db.session import get_db
 from app.main import app
-from app.models import Pet, Service, User, UserRole
+from app.models import Appointment, AppointmentStatus, MedicalRecord, Pet, Service, User, UserRole
 from app.services import scheduling, users
 
 BACKEND_DIR = Path(__file__).resolve().parents[1]
@@ -147,3 +147,29 @@ def world(db):
         service=service,
         auth={name: bearer(user) for name, user in people.items()},
     )
+
+
+@pytest.fixture
+def clinical(world, db):
+    """Тварина `world.pet` — пацієнт лікаря `vet`: завершений прийом і запис до нього.
+
+    Плани лікування створюються лише з медичного запису (`world.record`).
+    """
+    visit_at = datetime(2026, 11, 20, 10, 0, tzinfo=timezone.utc)
+    visit = Appointment(
+        pet_id=world.pet.id,
+        vet_id=world.vet.id,
+        service_id=world.service.id,
+        starts_at=visit_at,
+        ends_at=visit_at + timedelta(minutes=30),
+        status=AppointmentStatus.COMPLETED,
+    )
+    db.add(visit)
+    db.flush()
+    record = MedicalRecord(
+        pet_id=world.pet.id, vet_id=world.vet.id, appointment_id=visit.id, diagnosis="Профілактичний огляд"
+    )
+    db.add(record)
+    db.commit()
+    world.visit, world.record = visit, record
+    return world

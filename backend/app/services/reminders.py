@@ -35,7 +35,7 @@ from app.models import (
     User,
     UserRole,
 )
-from app.services import delivery, scheduling, telegram
+from app.services import delivery, pets, scheduling, telegram
 from app.services.errors import ForbiddenError, NotFoundError, RateLimitError
 
 log = logging.getLogger("vetclinic.reminders")
@@ -387,11 +387,13 @@ def _visible(query, actor: User):
     if actor.role == UserRole.OWNER:
         return query.where(Reminder.user_id == actor.id)
     if actor.role == UserRole.VET:
-        mine_appointments = select(Appointment.id).where(Appointment.vet_id == actor.id)
+        # нагадування про всіх пацієнтів лікаря, зокрема про прийоми й плани інших лікарів
+        patients = pets.patient_ids(actor)
+        mine_appointments = select(Appointment.id).where(Appointment.pet_id.in_(patients))
         mine_procedures = (
             select(TreatmentProcedure.id)
             .join(TreatmentPlan, TreatmentProcedure.plan_id == TreatmentPlan.id)
-            .where(TreatmentPlan.vet_id == actor.id)
+            .where(TreatmentPlan.pet_id.in_(patients))
         )
         return query.where(
             or_(

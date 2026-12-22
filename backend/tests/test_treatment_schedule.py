@@ -9,6 +9,9 @@ from app.models import TreatmentProcedure
 from app.services import scheduling, treatment_schedule
 
 
+pytestmark = pytest.mark.usefixtures("clinical")  # план створюється із запису `world.record`
+
+
 def utc(text: str) -> datetime:
     return datetime.fromisoformat(text).replace(tzinfo=timezone.utc)
 
@@ -37,7 +40,7 @@ def times(result):
 
 def create(client, world, *items):
     body = {
-        "pet_id": world.pet.id,
+        "medical_record_id": world.record.id,
         "title": "Курс",
         "start_date": "2027-01-10",
         "prescriptions": list(items),
@@ -219,7 +222,8 @@ def test_change_keeps_history(client, world, db, monkeypatch):
     ] == [8] * 5  # 11.01 08:00 уже пропущено
     assert client.delete(url, headers=world.auth["vet"]).status_code == 409
     plan_url = f"/api/treatment-plans/{plan['id']}"
-    assert client.delete(plan_url, headers=world.auth["admin"]).status_code == 409
+    # адміністратор лише переглядає
+    assert client.delete(plan_url, headers=world.auth["admin"]).status_code == 403
 
 
 def test_notes_change_does_not_regenerate(client, world):
@@ -236,7 +240,10 @@ def test_mark_permissions(client, world, db):
     done = {"status": "DONE"}
     assert client.patch(url, json=done).status_code == 401
     assert client.patch(url, json=done, headers=world.auth["other_owner"]).status_code == 404
-    for role in ("owner", "vet", "other_vet", "admin"):
+    # лікар, у якого тварина не пацієнт, процедури не бачить; адміністратор лише переглядає
+    assert client.patch(url, json=done, headers=world.auth["other_vet"]).status_code == 404
+    assert client.patch(url, json=done, headers=world.auth["admin"]).status_code == 403
+    for role in ("owner", "vet"):
         response = client.patch(url, json=done, headers=world.auth[role])
         assert response.status_code == 200 and response.json()["completed_at"]
     owner = world.auth["owner"]

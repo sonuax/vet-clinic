@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import * as api from '../../api/clinic'
-import plus from '../../assets/plus.svg'
 import chevron from '../../assets/patient-chevron.svg'
 import { ProcedureList } from '../../components/vet/ProcedureList'
 import '../../styles/owner.css'
@@ -39,10 +38,6 @@ export default function PlansPage() {
     <div className="page">
       <div className="page-head">
         <h1 className="display page-title">Плани лікування</h1>
-        <Link className="btn btn-accent" to="/vet/plans/new">
-          <img src={plus} alt="" />
-          Новий план
-        </Link>
       </div>
       <div className="split pet-details">
         <div className="column">

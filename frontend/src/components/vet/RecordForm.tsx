@@ -1,20 +1,23 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useNavigate } from 'react-router-dom'
 import * as api from '../../api/clinic'
 import '../../styles/pages.css'
 
 interface Props {
   pet: api.Pet
-  /** прийом, який запис завершує; без нього — окремий запис у картці */
-  appointment?: api.Appointment
+  /** прийом, який запис завершує: запис створюється лише так */
+  appointment: api.Appointment
   onClose: () => void
   onSaved: () => void
 }
 
-/** Бічна панель нового медичного запису. */
+/** Бічна панель «Завершити прийом»: медичний запис. Після збереження можна одразу призначити лікування. */
 export function RecordForm({ pet, appointment, onClose, onSaved }: Props) {
   const dialog = useRef<HTMLDialogElement>(null)
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
+  const [saved, setSaved] = useState<api.MedicalRecord | null>(null)
+  const navigate = useNavigate()
 
   useEffect(() => {
     dialog.current?.showModal()
@@ -30,9 +33,8 @@ export function RecordForm({ pet, appointment, onClose, onSaved }: Props) {
     setSaving(true)
     setError('')
     try {
-      await api.createRecord({
-        pet_id: pet.id,
-        appointment_id: appointment?.id,
+      const record = await api.createRecord({
+        appointment_id: appointment.id,
         diagnosis: text('diagnosis') ?? '',
         complaints: text('complaints'),
         examination: text('examination'),
@@ -40,7 +42,8 @@ export function RecordForm({ pet, appointment, onClose, onSaved }: Props) {
         weight_kg: weight ? Number(weight) : undefined,
       })
       onSaved()
-      close()
+      setSaved(record)
+      setSaving(false)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Не вдалося зберегти запис')
       setSaving(false)
@@ -49,15 +52,30 @@ export function RecordForm({ pet, appointment, onClose, onSaved }: Props) {
 
   return (
     <dialog className="drawer" ref={dialog} onClose={onClose}>
+      {saved ? (
+        <div className="pet-form">
+          <div className="drawer-head">
+            <h2>Прийом завершено: {pet.name}</h2>
+            <button type="button" className="drawer-close" aria-label="Закрити" onClick={close}>✕</button>
+          </div>
+          <p>Медичний запис збережено. Призначити лікування за цим записом?</p>
+          <div className="form-actions">
+            <button type="button" className="btn btn-secondary" onClick={close}>Пізніше</button>
+            <button type="button" className="btn btn-primary" onClick={() => navigate(`/vet/plans/new?record=${saved.id}`)}>
+              Призначити лікування
+            </button>
+          </div>
+        </div>
+      ) : (
       <form className="pet-form" onSubmit={submit}>
         <div className="drawer-head">
-          <h2>{appointment ? 'Завершити прийом' : 'Новий запис'}: {pet.name}</h2>
+          <h2>Завершити прийом: {pet.name}</h2>
           <button type="button" className="drawer-close" aria-label="Закрити" onClick={close}>✕</button>
         </div>
         {pet.allergies.length > 0 && <p className="allergy-pill">Алергія: {pet.allergies.join(', ')}</p>}
         <label className="field">
           Скарги
-          <textarea name="complaints" rows={2} maxLength={5000} defaultValue={appointment?.reason ?? ''} />
+          <textarea name="complaints" rows={2} maxLength={5000} defaultValue={appointment.reason ?? ''} />
         </label>
         <label className="field">
           Огляд
@@ -78,9 +96,10 @@ export function RecordForm({ pet, appointment, onClose, onSaved }: Props) {
         {error && <p className="small error" role="alert">{error}</p>}
         <div className="form-actions">
           <button type="button" className="btn btn-secondary" onClick={close}>Скасувати</button>
-          <button className="btn btn-primary" disabled={saving}>{appointment ? 'Зберегти й завершити' : 'Зберегти запис'}</button>
+          <button className="btn btn-primary" disabled={saving}>Зберегти й завершити</button>
         </div>
       </form>
+      )}
     </dialog>
   )
 }
