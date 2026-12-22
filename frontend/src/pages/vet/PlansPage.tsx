@@ -51,7 +51,7 @@ export default function PlansPage() {
               const pet = petById.get(plan.pet_id)
               return (
                 <li key={plan.id}>
-                  <Link className="row plan-row" to={`/vet/plans/${plan.id}`}>
+                  <Link className="row plan-row tap" to={`/vet/plans/${plan.id}`}>
                     {pet && <PetPhoto pet={pet} size={48} radius={999} />}
                     <span className="row-body">
                       <strong>{plan.title}</strong>
@@ -61,7 +61,7 @@ export default function PlansPage() {
                       <span className="small">{plan.prescriptions.map((item) => item.name).join(', ')}</span>
                     </span>
                     {all && <span className="status-tag">{PLAN_STATUS[plan.status]}</span>}
-                    <img src={chevron} alt="" />
+                    <img className="chev" src={chevron} alt="" />
                   </Link>
                 </li>
               )

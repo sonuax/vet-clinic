@@ -94,17 +94,18 @@ export default function PetsPage() {
           {pets.map((pet) => {
             const state = status(pet, plans)
             return (
-              <li key={pet.id} className="pet-card">
-                <Link to={`/owner/pets/${pet.id}`}>
-                  <PetPhoto pet={pet} size={220} radius={24} />
-                </Link>
+              <li key={pet.id} className="pet-card tap">
+                <PetPhoto pet={pet} size={220} radius={24} />
                 <div className="pet-name">
-                  <Link to={`/owner/pets/${pet.id}`}>{pet.name}</Link>
+                  <Link className="tap-link" to={`/owner/pets/${pet.id}`}>
+                    {pet.name}
+                    <span className="chev" aria-hidden="true">›</span>
+                  </Link>
                   <button className="text-button" aria-label={`Редагувати: ${pet.name}`} onClick={() => open(pet.id)}>
                     Редагувати
                   </button>
                 </div>
-                <Link className="card-body" to={`/owner/pets/${pet.id}`}>
+                <div className="card-body">
                   <span className="small muted">
                     {[pet.species, pet.breed, pet.birth_date && age(pet.birth_date)].filter(Boolean).join(' · ')}
                   </span>
@@ -122,7 +123,7 @@ export default function PetsPage() {
                       Алергія: {pet.allergies.join(', ')}
                     </span>
                   )}
-                </Link>
+                </div>
               </li>
             )
           })}

@@ -86,7 +86,7 @@ export default function PatientsPage() {
         <ul className="lined">
           {data.items.map(({ pet, last_visit: visit, on_treatment: treated, vaccination_soon: due }) => (
             <li key={pet.id}>
-              <Link className="patient" to={`/vet/records/${pet.id}`}>
+              <Link className="patient tap" to={`/vet/records/${pet.id}`}>
                 <span className="patient-pet">
                   <PetPhoto pet={pet} size={44} radius={999} />
                   <span>
@@ -109,7 +109,7 @@ export default function PatientsPage() {
                   {treated && <span className="status-tag">На лікуванні</span>}
                   {due && <span className="status-tag due">Щеплення скоро</span>}
                 </span>
-                <img className="patient-chevron" src={chevron} alt="" />
+                <img className="patient-chevron chev" src={chevron} alt="" />
               </Link>
             </li>
           ))}
