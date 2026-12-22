@@ -93,7 +93,8 @@ export interface MedicalRecord {
   created_at: string
 }
 
-export type RecordInput = { pet_id: number; appointment_id?: number; diagnosis: string; complaints?: string; examination?: string; recommendations?: string; weight_kg?: number }
+/** Запис створюється лише із прийому свого лікаря («Завершити прийом»): тварина береться з прийому */
+export type RecordInput = { appointment_id: number; diagnosis: string; complaints?: string; examination?: string; recommendations?: string; weight_kg?: number }
 
 export interface Patient {
   pet: Pet
@@ -177,6 +178,7 @@ export const fetchServices = () => list<Service>('/services')
 export const fetchVets = () => list<Vet>('/users/vets')
 export const fetchActivePlans = () => list<TreatmentPlan>('/treatment-plans?status=ACTIVE')
 export const fetchPlans = () => list<TreatmentPlan>('/treatment-plans')
+export const fetchRecord = (id: number) => request<MedicalRecord>(`/medical-records/${id}`)
 export const fetchRecords = () => list<MedicalRecord>('/medical-records')
 export const fetchPetProcedures = (petId: number) => list<Procedure>(`/treatment-procedures?pet_id=${petId}`)
 export const fetchAppointments = () => list<Appointment>('/appointments')
@@ -192,7 +194,8 @@ export const fetchPlan = (id: number) => request<TreatmentPlan>(`/treatment-plan
 export const fetchPlanProcedures = (planId: number) => list<Procedure>(`/treatment-procedures?plan_id=${planId}`)
 export const previewPlan = (petId: number, prescriptions: PrescriptionInput[]) =>
   request<Preview>('/treatment-plans/preview', json('POST', { pet_id: petId, prescriptions }))
-export const createPlan = (data: { pet_id: number; title: string; start_date: string; prescriptions: PrescriptionInput[] }) =>
+/** План створюється лише з медичного запису: тварина береться із запису */
+export const createPlan = (data: { medical_record_id: number; title: string; start_date: string; prescriptions: PrescriptionInput[] }) =>
   request<TreatmentPlan>('/treatment-plans', json('POST', data))
 export const createRecord = (data: RecordInput) => request<MedicalRecord>('/medical-records', json('POST', data))
 export const fetchPatients = (params: { search: string; filter: PatientFilter | null; limit: number; offset: number }) => {

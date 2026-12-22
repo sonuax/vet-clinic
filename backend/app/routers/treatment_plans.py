@@ -1,6 +1,4 @@
-from typing import Annotated
-
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter
 
 from app.core.deps import (
     CurrentUser,
@@ -9,9 +7,8 @@ from app.core.deps import (
     PathId,
     QueryId,
     VetUser,
-    require_roles,
 )
-from app.models import TreatmentPlanStatus, User, UserRole
+from app.models import TreatmentPlanStatus
 from app.schemas.common import Page
 from app.schemas.procedure import PreviewRequest, PreviewResponse
 from app.schemas.treatment import (
@@ -25,9 +22,6 @@ from app.schemas.treatment import (
 from app.services import treatment_plans, treatment_schedule
 
 router = APIRouter(prefix="/treatment-plans", tags=["treatment-plans"])
-
-Staff = Annotated[User, Depends(require_roles(UserRole.ADMIN, UserRole.VET))]
-
 
 @router.get("", response_model=Page[TreatmentPlanRead])
 def list_plans(
@@ -57,7 +51,7 @@ def create_plan(data: TreatmentPlanCreate, db: DbSession, actor: VetUser):
 
 
 @router.post("/preview", response_model=PreviewResponse)
-def preview_schedule(data: PreviewRequest, db: DbSession, actor: Staff):
+def preview_schedule(data: PreviewRequest, db: DbSession, actor: VetUser):
     """Графік без збереження."""
     return treatment_schedule.preview(db, actor, data.pet_id, data.prescriptions)
 
@@ -75,7 +69,7 @@ def update_plan(plan_id: PathId, data: TreatmentPlanUpdate, db: DbSession, actor
 
 
 @router.delete("/{plan_id}", status_code=204)
-def delete_plan(plan_id: PathId, db: DbSession, actor: Staff) -> None:
+def delete_plan(plan_id: PathId, db: DbSession, actor: VetUser) -> None:
     treatment_plans.delete_plan(db, actor, plan_id)
     db.commit()
 

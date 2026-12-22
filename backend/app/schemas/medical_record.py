@@ -7,8 +7,8 @@ from app.schemas.pet import Weight
 
 
 class MedicalRecordCreate(InputModel):
-    pet_id: Id
-    appointment_id: Id | None = None
+    # запис створюється лише із прийому свого лікаря; тварина береться з прийому
+    appointment_id: Id
     diagnosis: Str500
     notes: Text | None = None
     complaints: Text | None = None

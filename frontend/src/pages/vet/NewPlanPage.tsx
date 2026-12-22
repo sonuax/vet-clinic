@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { useNavigate, useSearchParams } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import * as api from '../../api/clinic'
 import add from '../../assets/plan-add.svg'
 import alertIcon from '../../assets/plan-alert.svg'
@@ -10,7 +10,7 @@ import '../../styles/owner.css'
 import '../../styles/pages.css'
 import '../../styles/vet.css'
 import { PetPhoto } from '../owner/PetPhoto'
-import { addDays, dayKey, dayLabel, fromClinicInput, fromKey, number, plural, shortDate, timeLabel, toClinicInput, weekdayLabel } from '../owner/schedule'
+import { addDays, dayKey, dayLabel, fromClinicInput, fromKey, fullDate, number, plural, shortDate, timeLabel, toClinicInput, weekdayLabel } from '../owner/schedule'
 
 const KINDS = { MEDICATION: 'Препарат', PROCEDURE: 'Процедура', VACCINATION: 'Вакцинація' }
 const NAME_LABEL = { MEDICATION: 'Назва препарату', PROCEDURE: 'Назва процедури', VACCINATION: 'Назва вакцини' }
@@ -64,8 +64,10 @@ function toDraft(item: api.PrescriptionInput): Draft {
 /** «Новий план лікування» за макетом «06»: зберегти можна лише те, що показано в попередньому перегляді. */
 export default function NewPlanPage() {
   const navigate = useNavigate()
-  const [params, setParams] = useSearchParams()
-  const [pets, setPets] = useState<api.Pet[] | null>(null)
+  const [params] = useSearchParams()
+  const [pet, setPet] = useState<api.Pet | null>(null)
+  const [record, setRecord] = useState<api.MedicalRecord | null>(null)
+  const [loaded, setLoaded] = useState(false)
   const [title, setTitle] = useState('')
   const [kind, setKind] = useState<api.Prescription['kind']>('MEDICATION')
   const [draft, setDraft] = useState<Draft>(empty)
@@ -75,13 +77,37 @@ export default function NewPlanPage() {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
 
+  // план створюється лише з медичного запису: тварина береться із запису
+  const recordId = Number(params.get('record'))
+
   useEffect(() => {
-    api.fetchPets().then(setPets).catch((err) => setError(message(err)))
-  }, [])
+    if (!recordId) {
+      setLoaded(true)
+      return
+    }
+    api
+      .fetchRecord(recordId)
+      .then(async (found) => {
+        const pets = await api.fetchPets()
+        setRecord(found)
+        setPet(pets.find((item) => item.id === found.pet_id) ?? null)
+      })
+      .catch((err) => setError(message(err)))
+      .finally(() => setLoaded(true))
+  }, [recordId])
 
-  if (!pets) return <p className={error ? 'error' : 'muted'}>{error || 'Завантаження…'}</p>
-
-  const pet = pets.find((item) => item.id === Number(params.get('pet')))
+  if (!loaded) return <p className="muted">Завантаження…</p>
+  if (!record || !pet) {
+    return (
+      <div className="page">
+        <h1 className="display booking-title">Новий план лікування</h1>
+        <p className={error ? 'error' : 'muted'} role={error ? 'alert' : undefined}>
+          {error || 'План лікування створюється з медичного запису: оберіть запис у медичній картці пацієнта або призначте лікування після «Зберегти й завершити».'}
+        </p>
+        <Link className="btn btn-secondary" to="/vet/records">До медкарток</Link>
+      </div>
+    )
+  }
   const fixed = kind === 'MEDICATION' && draft.mode === 'fixed'
   const rate = fixed ? 0 : Number(draft.rate.replace(',', '.'))
   const dose = pet?.weight_kg && rate > 0 ? Math.round(Number(pet.weight_kg) * rate * 10 + 1e-6) / 10 : null
@@ -152,12 +178,12 @@ export default function NewPlanPage() {
   }
 
   async function savePlan() {
-    if (!pet) return
+    if (!pet || !record) return
     setBusy(true)
     setError('')
     try {
       const plan = await api.createPlan({
-        pet_id: pet.id,
+        medical_record_id: record.id,
         title: title.trim() || items.map((item) => item.name).join(', ').slice(0, 255),
         start_date: items.map((item) => dayKey(new Date(item.first_dose_at))).sort()[0],
         prescriptions: items,
@@ -203,15 +229,7 @@ export default function NewPlanPage() {
 
       <div className="plan-grid">
         <div className="column">
-          <label className="field">
-            Пацієнт
-            <select value={pet?.id ?? ''} onChange={(e) => (setParams({ pet: e.target.value }, { replace: true }), setPreview(null))}>
-              <option value="" disabled>Оберіть тварину</option>
-              {pets.map((item) => (
-                <option key={item.id} value={item.id}>{item.name} — {item.owner.full_name}</option>
-              ))}
-            </select>
-          </label>
+          <p className="small muted">За записом: {record.diagnosis} · {fullDate(new Date(record.created_at))}</p>
           {pet && pet.allergies.length > 0 && <p className="pet-state urgent">Алергія: {pet.allergies.join(', ')}</p>}
           <label className="field">
             Назва плану

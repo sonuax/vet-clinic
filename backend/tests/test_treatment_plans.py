@@ -10,49 +10,101 @@ PRESCRIPTION = {
 }
 
 
-@pytest.fixture
-def plan(client, world):
-    data = {
-        "pet_id": world.pet.id,
+def body(world, **changes):
+    return {
+        "medical_record_id": world.record.id,
         "title": "Лікування отиту",
         "start_date": "2027-01-10",
         "prescriptions": [PRESCRIPTION],
-    }
-    response = client.post("/api/treatment-plans", json=data, headers=world.auth["vet"])
+    } | changes
+
+
+@pytest.fixture
+def plan(client, clinical):
+    world = clinical
+    response = client.post("/api/treatment-plans", json=body(world), headers=world.auth["vet"])
     assert response.status_code == 201, response.text
-    body = response.json()
-    assert body["status"] == "ACTIVE" and len(body["prescriptions"]) == 1
-    return body
+    created = response.json()
+    assert created["status"] == "ACTIVE" and len(created["prescriptions"]) == 1
+    assert created["pet_id"] == world.pet.id and created["medical_record_id"] == world.record.id
+    return created
+
+
+def make_patient(client, world, vet="other_vet"):
+    """Тварина стає пацієнтом ще одного лікаря: у нього є запланований прийом."""
+    booking = {
+        "pet_id": world.pet.id,
+        "vet_id": getattr(world, vet).id,
+        "service_id": world.service.id,
+        "starts_at": "2027-02-01T10:00:00Z",
+    }
+    response = client.post("/api/appointments", json=booking, headers=world.auth["owner"])
+    assert response.status_code == 201, response.text
 
 
 def test_visibility_and_filters(client, world, plan):
     url = f"/api/treatment-plans/{plan['id']}"
-    for role in ("owner", "other_vet", "admin"):
+    # чужий для лікаря пацієнт: 404, а не 403
+    assert client.get(url, headers=world.auth["other_vet"]).status_code == 404
+    for role in ("owner", "vet", "admin"):
         assert client.get(url, headers=world.auth[role]).status_code == 200
     assert client.get(url, headers=world.auth["other_owner"]).status_code == 404
+    make_patient(client, world)
+    assert client.get(url, headers=world.auth["other_vet"]).status_code == 200
 
     def total(role, query=""):
         return client.get(f"/api/treatment-plans{query}", headers=world.auth[role]).json()["total"]
 
-    assert total("owner") == 1
-    assert total("other_owner") == 0
+    assert total("owner") == 1 and total("other_owner") == 0 and total("other_vet") == 1
     assert total("vet", "?status=COMPLETED") == 0
     assert total("vet", f"?pet_id={world.pet.id}&vet_id={world.vet.id}") == 1
 
 
-def test_only_author_edits(client, world, plan):
+def test_plan_needs_medical_record(client, clinical):
+    world = clinical
+    vet = world.auth["vet"]
+    no_record = body(world)
+    del no_record["medical_record_id"]
+    assert client.post("/api/treatment-plans", json=no_record, headers=vet).status_code == 422
+    # тварину задавати не можна: вона береться із запису
+    with_pet = body(world, pet_id=world.pet.id)
+    assert client.post("/api/treatment-plans", json=with_pet, headers=vet).status_code == 422
+    assert client.post("/api/treatment-plans", json=body(world, medical_record_id=999999), headers=vet).status_code == 404
+
+
+def test_only_record_author_creates_plan(client, clinical):
+    world = clinical
+    data = body(world)
+    # інший лікар без цього пацієнта запису не бачить, адмін і власник плану не створюють
+    assert client.post("/api/treatment-plans", json=data, headers=world.auth["other_vet"]).status_code == 404
+    make_patient(client, world)
+    assert client.post("/api/treatment-plans", json=data, headers=world.auth["other_vet"]).status_code == 403
+    assert client.post("/api/treatment-plans", json=data, headers=world.auth["admin"]).status_code == 403
+    assert client.post("/api/treatment-plans", json=data, headers=world.auth["owner"]).status_code == 403
+    assert client.post("/api/treatment-plans", json=data, headers=world.auth["vet"]).status_code == 201
+
+
+def test_patients_vets_edit_admin_only_views(client, world, plan):
     url = f"/api/treatment-plans/{plan['id']}"
-    other = world.auth["other_vet"]
-    assert client.patch(url, json={"title": "X"}, headers=other).status_code == 403
-    assert client.delete(url, headers=other).status_code == 403
-    assert client.post(f"{url}/prescriptions", json=PRESCRIPTION, headers=other).status_code == 403
-    author = world.auth["vet"]
-    response = client.patch(url, json={"status": "COMPLETED"}, headers=author)
-    assert response.json()["status"] == "COMPLETED"
+    other, admin = world.auth["other_vet"], world.auth["admin"]
+    # чужий пацієнт: 404 на будь-яку зміну
+    assert client.patch(url, json={"title": "X"}, headers=other).status_code == 404
+    assert client.delete(url, headers=other).status_code == 404
+    assert client.post(f"{url}/prescriptions", json=PRESCRIPTION, headers=other).status_code == 404
+    # адміністратор лише переглядає
+    assert client.patch(url, json={"title": "X"}, headers=admin).status_code == 403
+    assert client.post(f"{url}/prescriptions", json=PRESCRIPTION, headers=admin).status_code == 403
+    assert client.delete(url, headers=admin).status_code == 403
+    # лікар, у якого тварина пацієнт, змінює й скасовує план, навіть не будучи автором
+    make_patient(client, world)
+    assert client.patch(url, json={"title": "Нова назва"}, headers=other).json()["title"] == "Нова назва"
+    assert client.post(f"{url}/prescriptions", json=PRESCRIPTION, headers=other).status_code == 201
+    cancelled = client.patch(url, json={"status": "CANCELLED"}, headers=other)
+    assert cancelled.json()["status"] == "CANCELLED"
     bad = {"end_date": "2027-01-01"}
-    assert client.patch(url, json=bad, headers=author).status_code == 422
-    assert client.delete(url, headers=world.auth["admin"]).status_code == 204
-    assert client.get(url, headers=author).status_code == 404
+    assert client.patch(url, json=bad, headers=world.auth["vet"]).status_code == 422
+    assert client.delete(url, headers=world.auth["vet"]).status_code == 204
+    assert client.get(url, headers=world.auth["vet"]).status_code == 404
 
 
 def test_prescription_crud(client, world, plan):
@@ -71,29 +123,15 @@ def test_prescription_crud(client, world, plan):
     assert client.delete(item, headers=vet).status_code == 404
 
 
-def test_bad_data(client, world):
-    base = {"pet_id": world.pet.id, "title": "План", "start_date": "2027-01-10"}
+def test_bad_data(client, clinical):
+    world = clinical
     for change in (
         {"end_date": "2027-01-01"},
-        {"medical_record_id": 999999},
         {"prescriptions": [PRESCRIPTION | {"interval_hours": 0}]},
     ):
-        response = client.post("/api/treatment-plans", json=base | change, headers=world.auth["vet"])
+        response = client.post("/api/treatment-plans", json=body(world) | change, headers=world.auth["vet"])
         assert response.status_code == 422
-    missing = base | {"pet_id": 999999}
-    response = client.post("/api/treatment-plans", json=missing, headers=world.auth["vet"])
-    assert response.status_code == 404
 
 
-def test_linked_record_cannot_be_deleted(client, world):
-    vet = world.auth["vet"]
-    record = {"pet_id": world.pet.id, "diagnosis": "Отит"}
-    record_id = client.post("/api/medical-records", json=record, headers=vet).json()["id"]
-    plan = {
-        "pet_id": world.pet.id,
-        "medical_record_id": record_id,
-        "title": "План",
-        "start_date": "2027-01-10",
-    }
-    assert client.post("/api/treatment-plans", json=plan, headers=vet).status_code == 201
-    assert client.delete(f"/api/medical-records/{record_id}", headers=vet).status_code == 409
+def test_linked_record_cannot_be_deleted(client, world, plan):
+    assert client.delete(f"/api/medical-records/{world.record.id}", headers=world.auth["vet"]).status_code == 409

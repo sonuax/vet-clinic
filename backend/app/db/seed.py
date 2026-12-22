@@ -1,13 +1,22 @@
 """Демо-дані: користувачі, послуги, тварини. Запуск: python -m app.db.seed (повторний запуск безпечний)."""
 
-from datetime import date
+from datetime import date, datetime, timedelta
 from decimal import Decimal
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.db.session import SessionLocal
-from app.models import Pet, Service, Sex, UserRole
+from app.models import (
+    Appointment,
+    AppointmentStatus,
+    MedicalRecord,
+    Pet,
+    Service,
+    Sex,
+    TreatmentPlan,
+    UserRole,
+)
 from app.services import users
 
 DEMO_USERS = [
@@ -104,9 +113,61 @@ def seed_pets(db: Session) -> int:
     return len(new)
 
 
+def _past_visit(db: Session, pet_id: int, vet_id: int, at: datetime) -> Appointment:
+    """Завершений прийом у минулому, до якого прив'язується запис."""
+    service = db.scalar(select(Service).where(Service.is_active).order_by(Service.id))
+    visit = Appointment(
+        pet_id=pet_id,
+        vet_id=vet_id,
+        service_id=service.id if service else None,
+        starts_at=at,
+        ends_at=at + timedelta(minutes=30),
+        status=AppointmentStatus.COMPLETED,
+    )
+    db.add(visit)
+    db.flush()
+    return visit
+
+
+def link_clinical_data(db: Session) -> int:
+    """Кожен медичний запис прив'язано до прийому, а кожен план лікування — до запису.
+
+    Для старих демо-даних, створених до цього правила: бракуючі прийоми й записи додаються
+    заднім числом. Порожня база нічого не змінює.
+    """
+    changed = 0
+    for record in db.scalars(select(MedicalRecord).where(MedicalRecord.appointment_id.is_(None))):
+        record.appointment_id = _past_visit(
+            db, record.pet_id, record.vet_id, record.created_at - timedelta(hours=1)
+        ).id
+        changed += 1
+    db.flush()
+    for plan in db.scalars(select(TreatmentPlan).where(TreatmentPlan.medical_record_id.is_(None))):
+        records = list(
+            db.scalars(
+                select(MedicalRecord)
+                .where(MedicalRecord.pet_id == plan.pet_id)
+                .order_by(MedicalRecord.vet_id != plan.vet_id, MedicalRecord.created_at.desc())
+            )
+        )
+        record = records[0] if records else None
+        if record is None:
+            at = plan.created_at - timedelta(hours=1)
+            visit = _past_visit(db, plan.pet_id, plan.vet_id, at)
+            record = MedicalRecord(
+                pet_id=plan.pet_id, vet_id=plan.vet_id, appointment_id=visit.id, diagnosis=plan.title
+            )
+            db.add(record)
+            db.flush()
+        plan.medical_record_id = record.id
+        changed += 1
+    return changed
+
+
 def seed(db: Session) -> dict[str, int]:
     """Додає лише відсутні записи."""
     created = {"users": seed_users(db), "services": seed_services(db), "pets": seed_pets(db)}
+    created["linked"] = link_clinical_data(db)
     db.commit()
     return created
 

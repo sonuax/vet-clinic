@@ -32,7 +32,7 @@ def test_new_pet_has_no_allergies(client, world):
     assert response.json()["allergies"] == []
 
 
-def test_preview_warns_about_allergy(client, world):
+def test_preview_warns_about_allergy(client, world, clinical):
     client.patch(f"/api/pets/{world.pet.id}", json={"allergies": ["пеніцилін"]}, headers=world.auth["owner"])
 
     def warnings(name):

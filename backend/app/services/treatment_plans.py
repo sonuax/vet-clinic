@@ -20,7 +20,7 @@ from app.schemas.treatment import (
     TreatmentPlanCreate,
     TreatmentPlanUpdate,
 )
-from app.services import pets, reminders, treatment_schedule
+from app.services import medical_records, pets, reminders, treatment_schedule
 from app.services.common import apply_changes, paginate
 from app.services.errors import ConflictError, ForbiddenError, InvalidDataError, NotFoundError
 
@@ -70,21 +70,21 @@ def _check_dates(start: date, end: date | None) -> None:
 
 
 def _own_plan(db: Session, actor: User, plan_id: int) -> TreatmentPlan:
-    plan = get_plan(db, actor, plan_id)
-    if plan.vet_id != actor.id:
-        raise ForbiddenError("Змінити план може лише лікар, який його створив")
+    """План, який може змінювати актор: будь-який лікар, у якого тварина пацієнт. Адмін лише переглядає."""
+    plan = get_plan(db, actor, plan_id)  # чужого пацієнта лікар не бачить: 404
+    if actor.role != UserRole.VET:
+        raise ForbiddenError("Адміністратор лише переглядає плани лікування")
     return plan
 
 
 def create_plan(db: Session, actor: User, data: TreatmentPlanCreate) -> TreatmentPlan:
-    pets.get_pet(db, actor, data.pet_id)
-    if data.medical_record_id is not None:
-        record = db.get(MedicalRecord, data.medical_record_id)
-        if record is None or record.pet_id != data.pet_id:
-            raise InvalidDataError("Медичний запис не належить цій тварині")
+    record = medical_records.get_record(db, actor, data.medical_record_id)  # чужого пацієнта: 404
+    if record.vet_id != actor.id:
+        raise ForbiddenError("План можна створити лише з власного медичного запису")
     _check_dates(data.start_date, data.end_date)
     plan = TreatmentPlan(
         **data.model_dump(exclude={"prescriptions"}),
+        pet_id=record.pet_id,
         vet_id=actor.id,
         prescriptions=[Prescription(**item.model_dump()) for item in data.prescriptions],
     )
@@ -109,9 +109,7 @@ def update_plan(
 
 
 def delete_plan(db: Session, actor: User, plan_id: int) -> None:
-    plan = get_plan(db, actor, plan_id)
-    if actor.role != UserRole.ADMIN and plan.vet_id != actor.id:
-        raise ForbiddenError("Видалити план може лише його автор або адміністратор")
+    plan = _own_plan(db, actor, plan_id)
     if treatment_schedule.has_history(db, TreatmentProcedure.plan_id == plan.id):
         raise ConflictError("У плані є виконані або пропущені процедури, видалення неможливе")
     db.delete(plan)

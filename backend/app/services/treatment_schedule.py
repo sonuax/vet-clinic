@@ -376,6 +376,8 @@ def mark(
     procedure = db.scalar(_visible(actor).where(TreatmentProcedure.id == procedure_id))
     if procedure is None:
         raise NotFoundError("Процедуру не знайдено")
+    if actor.role == UserRole.ADMIN:
+        raise ForbiddenError("Адміністратор лише переглядає процедури")
     # у клініці процедуру відмічає лише лікар (чи адміністратор)
     if actor.role == UserRole.OWNER and procedure.place != TreatmentPlace.HOME:
         raise ForbiddenError("Процедуру, що виконується в клініці, відмічає лише лікар")

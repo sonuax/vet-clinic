@@ -18,7 +18,9 @@ from app.models import (
     TreatmentPlanStatus,
     TreatmentProcedure,
     User,
+    UserRole,
 )
+from app.services import pets as pet_access
 from app.services import scheduling
 from app.services.common import paginate
 
@@ -72,9 +74,12 @@ def _vaccination_soon():
 
 
 def list_patients(
-    db: Session, *, search: str | None, only: PatientFilter | None, limit: int, offset: int
+    db: Session, actor: User, *, search: str | None, only: PatientFilter | None, limit: int, offset: int
 ) -> dict:
     query = select(Pet).join(User, Pet.owner_id == User.id).options(joinedload(Pet.owner))
+    mine = actor.role == UserRole.VET  # лікар бачить лише своїх пацієнтів, адмін — усіх
+    if mine:
+        query = query.where(Pet.id.in_(pet_access.patient_ids(actor)))
     if search:
         matches = [
             column.icontains(search, autoescape=True)
@@ -110,9 +115,10 @@ def list_patients(
     last = {pet_id: {"starts_at": at, "service": name} for pet_id, at, name in visits}
     treated = set(db.scalars(select(Pet.id).where(Pet.id.in_(ids), _on_treatment())))
     due = set(db.scalars(select(Pet.id).where(Pet.id.in_(ids), _vaccination_soon())))
-    pets_total, owners_total = db.execute(
-        select(func.count(Pet.id), func.count(Pet.owner_id.distinct()))
-    ).one()
+    totals = select(func.count(Pet.id), func.count(Pet.owner_id.distinct()))
+    if mine:
+        totals = totals.where(Pet.id.in_(pet_access.patient_ids(actor)))
+    pets_total, owners_total = db.execute(totals).one()
 
     return page | {
         "items": [

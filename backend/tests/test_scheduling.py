@@ -121,7 +121,7 @@ def test_changing_vet_or_service_checks_schedule(client, world):
     other = book(
         client, world, "10:00", role="admin", vet=world.other_vet, pet_id=world.other_pet.id
     ).json()["id"]
-    assert patch(client, world, other, {"vet_id": world.vet.id}).status_code == 409
+    assert patch(client, world, other, {"vet_id": world.vet.id}, "admin").status_code == 409
     book(client, world, "10:30")
     services = client.get("/api/services", headers=world.auth["vet"]).json()["items"]
     hour = next(s["id"] for s in services if s["duration_minutes"] == 60)
@@ -198,10 +198,11 @@ def test_pet_back_to_back_with_another_vet(client, world):
 def test_pet_overlap_on_reschedule_and_revive(client, world):
     first = book(client, world, "10:00").json()["id"]
     second = book(client, world, "11:00", vet=world.other_vet).json()["id"]
-    assert patch(client, world, second, {"starts_at": at("10:15")}).status_code == 409
-    patch(client, world, first, {"status": "CANCELLED"})
-    assert patch(client, world, second, {"starts_at": at("10:15")}).status_code == 200
-    assert patch(client, world, first, {"status": "SCHEDULED"}).status_code == 409
+    # адміністратор бачить усе: після скасування першого прийому тварина вже не пацієнт лікаря vet
+    assert patch(client, world, second, {"starts_at": at("10:15")}, "admin").status_code == 409
+    patch(client, world, first, {"status": "CANCELLED"}, "admin")
+    assert patch(client, world, second, {"starts_at": at("10:15")}, "admin").status_code == 200
+    assert patch(client, world, first, {"status": "SCHEDULED"}, "admin").status_code == 409
 
 
 def test_sunday_is_closed(client, world):
