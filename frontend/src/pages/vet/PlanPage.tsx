@@ -56,7 +56,7 @@ export default function PlanPage() {
           </span>
         )}
       </div>
-      <p className="small muted">Відмічено {marked} з {procedures.length}. Майбутні дні відмічати не можна.</p>
+      <p className="small muted">Відмічено {marked} з {procedures.length}. Майбутні дні відмічати не можна. Процедури вдома відмічає власник, у клініці — лікар.</p>
       <ProcedureList
         procedures={procedures}
         onChange={(changed) => setData({ ...data, procedures: procedures.map((item) => (item.id === changed.id ? changed : item)) })}

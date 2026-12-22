@@ -39,7 +39,7 @@ class ProcedureRead(Dose):
 
 
 class ProcedureMark(InputModel):
-    status: Literal[ProcedureStatus.DONE, ProcedureStatus.SKIPPED]
+    status: ProcedureStatus  # PLANNED скасовує відмітку
     completed_at: AwareDatetime | None = None
 
 

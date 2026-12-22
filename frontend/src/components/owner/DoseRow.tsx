@@ -1,6 +1,7 @@
 import type { Procedure } from '../../api/clinic'
 import clockNow from '../../assets/clock-now.svg'
 import clock from '../../assets/clock.svg'
+import { MarkChange } from './MarkChange'
 import { markedBy, timeLabel } from '../../pages/owner/schedule'
 
 interface Props {
@@ -9,7 +10,7 @@ interface Props {
   petName?: string
   saving: boolean
   /** без onDone кнопки немає (майбутні дні) */
-  onDone?: (id: number) => void
+  onDone?: (id: number, status?: 'DONE' | 'SKIPPED' | 'PLANNED') => void
 }
 
 export function DoseRow({ dose, isNext, petName, saving, onDone }: Props) {
@@ -33,6 +34,7 @@ export function DoseRow({ dose, isNext, petName, saving, onDone }: Props) {
         </button>
       )}
       {dose.status === 'SKIPPED' && <span className="small muted">пропущено</span>}
+      {onDone && <MarkChange dose={dose} saving={saving} onDone={onDone} />}
     </li>
   )
 }

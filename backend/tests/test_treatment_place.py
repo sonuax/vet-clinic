@@ -102,14 +102,74 @@ def test_owner_cannot_mark_other_owners_pet(client, world, plan):
     assert procedures(client, world)[0]["status"] == "PLANNED"
 
 
-def test_vet_marks_any_and_can_correct_owner(client, world, plan):
+def test_vet_and_admin_cannot_mark_home_procedure(client, world, plan):
     _, by_name = plan
-    assert mark(client, world, "owner", by_name["Паста"]["id"]).status_code == 200
-    fixed = mark(client, world, "vet", by_name["Паста"]["id"], "SKIPPED").json()
-    assert fixed["status"] == "SKIPPED"
-    assert (fixed["completed_by_name"], fixed["completed_by_role"]) == (world.vet.full_name, "VET")
-    clinic = mark(client, world, "vet", by_name["Капельниця"]["id"]).json()
-    assert clinic["status"] == "DONE" and clinic["completed_by_role"] == "VET"
+    home = by_name["Паста"]["id"]
+    assert mark(client, world, "vet", home).status_code == 403
+    assert mark(client, world, "admin", home).status_code == 403
+    assert mark(client, world, "other_vet", home).status_code == 404  # не пацієнт
+    assert procedures(client, world)[0]["status"] == "PLANNED"
+    # після відмітки власника лікар її теж не виправляє
+    assert mark(client, world, "owner", home).status_code == 200
+    assert mark(client, world, "vet", home, "SKIPPED").status_code == 403
+    assert procedures(client, world, "vet")[0]["status"] == "DONE"
+
+
+def test_only_patient_vet_marks_clinic_procedure(client, world, plan):
+    _, by_name = plan
+    clinic = by_name["Капельниця"]["id"]
+    assert mark(client, world, "admin", clinic).status_code == 403
+    assert mark(client, world, "owner", clinic).status_code == 403
+    assert mark(client, world, "other_vet", clinic).status_code == 404
+    done = mark(client, world, "vet", clinic).json()
+    assert done["status"] == "DONE" and (done["completed_by_name"], done["completed_by_role"]) == (world.vet.full_name, "VET")
+    # лікар виправляє й скасовує свою відмітку без обмеження в часі
+    assert mark(client, world, "vet", clinic, "SKIPPED").json()["status"] == "SKIPPED"
+    cleared = mark(client, world, "vet", clinic, "PLANNED").json()
+    assert (cleared["status"], cleared["completed_at"], cleared["completed_by_name"]) == ("PLANNED", None, None)
+    assert mark(client, world, "vet", clinic, "PLANNED").status_code == 422  # відмітки вже немає
+
+
+def test_owner_can_change_or_clear_own_mark(client, world, plan):
+    _, by_name = plan
+    home = by_name["Паста"]["id"]
+    assert mark(client, world, "owner", home, "PLANNED").status_code == 422  # нічого скасовувати
+    assert mark(client, world, "owner", home).json()["status"] == "DONE"
+    assert mark(client, world, "owner", home, "SKIPPED").json()["status"] == "SKIPPED"
+    cleared = mark(client, world, "owner", home, "PLANNED").json()
+    assert (cleared["status"], cleared["completed_at"], cleared["completed_by_name"]) == ("PLANNED", None, None)
+    assert mark(client, world, "owner", home).json()["status"] == "DONE"
+
+
+def at_clinic_time(monkeypatch, moment):
+    monkeypatch.setattr(scheduling, "now", lambda: datetime.fromisoformat(moment))
+
+
+def test_owner_change_window_ends_at_end_of_next_day(client, world, plan, monkeypatch):
+    _, by_name = plan
+    home = by_name["Паста"]["id"]  # scheduled_at 2027-01-10 08:00Z = 10:00 за Києвом
+    at_clinic_time(monkeypatch, "2027-01-10T09:00:00+00:00")
+    assert mark(client, world, "owner", home).status_code == 200
+    # 23:59 наступного дня (11.01) ще можна
+    at_clinic_time(monkeypatch, "2027-01-11T21:59:00+00:00")
+    assert mark(client, world, "owner", home, "SKIPPED").status_code == 200
+    # 00:00 12.01 за Києвом — вже ні, змінити й скасувати не можна
+    at_clinic_time(monkeypatch, "2027-01-11T22:00:00+00:00")
+    for status in ("DONE", "PLANNED"):
+        late = mark(client, world, "owner", home, status)
+        assert late.status_code == 422 and late.json()["detail"] == "Відмітку вже не можна змінити"
+    assert procedures(client, world)[0]["status"] == "SKIPPED"
+    # лікар цю «домашню» відмітку теж не змінює
+    assert mark(client, world, "vet", home).status_code == 403
+
+
+def test_owner_cannot_change_mark_of_someone_else(client, world, plan, db):
+    _, by_name = plan
+    home = by_name["Паста"]["id"]
+    row = db.get(TreatmentProcedure, home)  # стара відмітка лікаря (до нового правила)
+    row.status, row.completed_by_id, row.completed_at = ProcedureStatus.DONE, world.vet.id, scheduling.now()
+    db.flush()
+    assert mark(client, world, "owner", home, "SKIPPED").status_code == 403
 
 
 def test_unmarked_procedure_has_no_author(client, plan):
@@ -219,3 +279,13 @@ def test_reminder_list_exposes_place_and_status_of_procedure(client, world, plan
     found = {(r["procedure_id"], r["procedure_place"], r["procedure_status"]) for r in response.json()["items"]}
     # відмічену процедуру нагадування вже не стосуються, але ті, що лишились, мають поля
     assert any(p == "CLINIC" and s == "PLANNED" for _, p, s in found)
+
+
+def test_button_follows_same_time_limit(world, plan, bot, db, monkeypatch):
+    _, by_name = plan
+    pid = by_name["Паста"]["id"]
+    assert press(db, 777, f"p:{pid}:d").startswith("Записано")
+    # після 23:59 наступного дня за часом клініки відмітку не змінити і кнопкою
+    monkeypatch.setattr(scheduling, "now", lambda: datetime(2027, 1, 11, 22, 0, tzinfo=timezone.utc))
+    assert press(db, 777, f"p:{pid}:s") == "Відмітку вже не можна змінити"
+    assert status_of(db, pid).status == ProcedureStatus.DONE

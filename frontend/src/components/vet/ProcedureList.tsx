@@ -11,13 +11,16 @@ interface Props {
 
 const DONE = { DONE: 'виконано', SKIPPED: 'пропущено', PLANNED: 'заплановано' }
 
-/** Процедури з відмітками «Виконано» / «Пропущено»; майбутні дні відмічати не можна. */
+/**
+ * Процедури з відмітками. Лікар відмічає й виправляє лише «у клініці»; «вдома» відмічає власник,
+ * тому для них лише статус і «відмітка: Ім'я, час» без кнопок. Майбутні дні відмічати не можна.
+ */
 export function ProcedureList({ procedures, onChange, caption }: Props) {
   const [saving, setSaving] = useState<number | null>(null)
   const [error, setError] = useState('')
   const today = dayKey(new Date())
 
-  async function mark(id: number, status: 'DONE' | 'SKIPPED') {
+  async function mark(id: number, status: 'DONE' | 'SKIPPED' | 'PLANNED') {
     setSaving(id)
     setError('')
     try {
@@ -51,7 +54,7 @@ export function ProcedureList({ procedures, onChange, caption }: Props) {
                   {markedBy(item) && ` · ${markedBy(item)}`}
                 </span>
               </span>
-              {item.status === 'PLANNED' && dayKey(at) <= today ? (
+              {item.place === 'CLINIC' && item.status === 'PLANNED' && dayKey(at) <= today ? (
                 <span className="procedure-actions">
                   <button className="dose-done" disabled={saving === item.id} onClick={() => mark(item.id, 'DONE')}>Виконано</button>
                   <button className="text-button danger" disabled={saving === item.id} onClick={() => mark(item.id, 'SKIPPED')}>Пропущено</button>
@@ -59,11 +62,14 @@ export function ProcedureList({ procedures, onChange, caption }: Props) {
               ) : (
                 <span className="procedure-actions">
                   <span className={item.status === 'SKIPPED' ? 'status-tag missed' : 'status-tag'}>{DONE[item.status]}</span>
-                  {/* лікар виправляє відмітку, зокрема власника */}
-                  {item.status !== 'PLANNED' && (
-                    <button className="text-button small" disabled={saving === item.id} onClick={() => mark(item.id, item.status === 'DONE' ? 'SKIPPED' : 'DONE')}>
-                      {item.status === 'DONE' ? 'Позначити пропущеною' : 'Позначити виконаною'}
-                    </button>
+                  {/* лікар виправляє або скасовує лише свої відмітки «у клініці» */}
+                  {item.place === 'CLINIC' && item.status !== 'PLANNED' && (
+                    <>
+                      <button className="text-button small" disabled={saving === item.id} onClick={() => mark(item.id, item.status === 'DONE' ? 'SKIPPED' : 'DONE')}>
+                        {item.status === 'DONE' ? 'Позначити пропущеною' : 'Позначити виконаною'}
+                      </button>
+                      <button className="text-button small" disabled={saving === item.id} onClick={() => mark(item.id, 'PLANNED')}>Скасувати відмітку</button>
+                    </>
                   )}
                 </span>
               )}
