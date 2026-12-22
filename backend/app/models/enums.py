@@ -26,6 +26,14 @@ class TreatmentPlace(StrEnum):
     CLINIC = "CLINIC"
 
 
+class RecordType(StrEnum):
+    """Тип форми «Завершити прийом» — задається послугою."""
+
+    EXAM = "EXAM"
+    VACCINATION = "VACCINATION"
+    PROCEDURE = "PROCEDURE"
+
+
 class ReminderChannel(StrEnum):
     EMAIL = "EMAIL"
     TELEGRAM = "TELEGRAM"
@@ -63,3 +71,5 @@ class ReminderKind(StrEnum):
     APPOINTMENT_2H = "APPOINTMENT_2H"
     PROCEDURE = "PROCEDURE"
     VACCINATION = "VACCINATION"
+    # дата наступного щеплення з медичного запису
+    NEXT_VACCINATION = "NEXT_VACCINATION"

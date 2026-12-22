@@ -44,6 +44,10 @@ export const monday = (key: string) => addDays(key, -((fromKey(key).getUTCDay() 
 export const shortDate = (date: Date) => format('uk-UA', { day: '2-digit', month: '2-digit' }).format(date)
 export const fullDate = (date: Date) => format('uk-UA', { day: '2-digit', month: '2-digit', year: 'numeric' }).format(date)
 export const price = (value: string) => `${Number(value).toLocaleString('uk-UA')} ₴`
+/** Короткий заголовок запису за його типом (діагноз, вакцина або результат) */
+export const recordTitle = (record: { record_type: string; diagnosis: string | null; vaccine_name: string | null }) =>
+  record.record_type === 'VACCINATION' ? `Вакцинація: ${record.vaccine_name ?? ''}` : record.diagnosis || 'Огляд'
+
 export const number = (value: string) => Number(value).toLocaleString('uk-UA')
 export const initials = (name: string) => name.split(/\s+/).slice(0, 2).map((word) => word[0]).join('').toUpperCase()
 

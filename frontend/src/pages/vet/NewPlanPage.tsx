@@ -229,7 +229,7 @@ export default function NewPlanPage() {
 
       <div className="plan-grid">
         <div className="column">
-          <p className="small muted">За записом: {record.diagnosis} · {fullDate(new Date(record.created_at))}</p>
+          <p className="small muted">За записом: {record.diagnosis ?? record.vaccine_name ?? 'без діагнозу'} · {fullDate(new Date(record.created_at))}</p>
           {pet && pet.allergies.length > 0 && <p className="pet-state urgent">Алергія: {pet.allergies.join(', ')}</p>}
           <label className="field">
             Назва плану

@@ -1,6 +1,6 @@
 import type { Role, User } from './auth'
 import { download, request } from './client'
-import { json, list, type Page, type Service } from './clinic'
+import { json, list, type Page, type RecordType, type Service } from './clinic'
 
 export type Status = 'SCHEDULED' | 'COMPLETED' | 'CANCELLED' | 'NO_SHOW'
 export type Period = 'week' | 'month' | 'year'
@@ -82,7 +82,7 @@ export interface AppointmentFilters {
   status: Status | ''
 }
 
-export type ServiceInput = { name: string; price: number; duration_minutes: number; requires_reason: boolean }
+export type ServiceInput = { name: string; price: number; duration_minutes: number; requires_reason: boolean; record_type: RecordType }
 
 const query = (params: Record<string, string | number>) =>
   new URLSearchParams(

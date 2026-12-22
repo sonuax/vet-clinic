@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import * as api from '../../api/admin'
+import { RECORD_TYPES, type RecordType } from '../../api/clinic'
 import { Drawer } from '../../components/admin/Drawer'
 import '../../styles/admin.css'
 import '../../styles/owner.css'
@@ -70,6 +71,7 @@ export default function ServicesPage() {
                 <span className="small" data-label="Тривалість">{service.duration_minutes} хв</span>
                 <span className="a-tags">
                   <span className={`status-tag ${service.is_active ? 'st-COMPLETED' : 'st-CANCELLED'}`}>{service.is_active ? 'Активна' : 'Вимкнена'}</span>
+                  <span className="status-tag">{RECORD_TYPES.find(([value]) => value === service.record_type)?.[1]}</span>
                   {service.requires_reason && <span className="status-tag">Потрібен опис</span>}
                 </span>
                 <span className="a-actions">
@@ -104,6 +106,7 @@ function ServiceForm({ service, close, onSaved }: { service: api.AdminService | 
       price: Number(form.get('price')),
       duration_minutes: Number(form.get('duration')),
       requires_reason: form.get('reason') === 'on',
+      record_type: String(form.get('record_type')) as RecordType,
     }
     setSaving(true)
     setError('')
@@ -133,6 +136,14 @@ function ServiceForm({ service, close, onSaved }: { service: api.AdminService | 
           <input name="duration" type="number" required min="1" max="1440" step="1" defaultValue={service?.duration_minutes ?? 30} />
         </label>
       </div>
+      <label className="field">
+        Тип запису (форма «Завершити прийом»)
+        <select name="record_type" defaultValue={service?.record_type ?? 'EXAM'}>
+          {RECORD_TYPES.map(([value, label]) => (
+            <option key={value} value={value}>{label}</option>
+          ))}
+        </select>
+      </label>
       <label className="a-check">
         <input name="reason" type="checkbox" defaultChecked={service?.requires_reason ?? false} />
         <span>Під час запису просити описати, що турбує</span>

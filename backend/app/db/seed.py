@@ -12,6 +12,7 @@ from app.models import (
     AppointmentStatus,
     MedicalRecord,
     Pet,
+    RecordType,
     Service,
     Sex,
     TreatmentPlan,
@@ -28,15 +29,15 @@ DEMO_USERS = [
 
 OLD_DEMO_NAMES = ["Адміністратор Демо", "Ветеринар Демо", "Власник Демо"]
 
-# назва, ціна (грн), тривалість (хв), чи обов'язковий опис скарги
+# назва, ціна (грн), тривалість (хв), чи обов'язковий опис скарги, тип форми «Завершити прийом»
 DEMO_SERVICES = [
-    ("Профілактичний огляд", "450.00", 30, False),
-    ("Прийом при захворюванні", "650.00", 40, True),
-    ("Вакцинація", "600.00", 20, False),
-    ("Аналізи", "350.00", 15, False),
-    ("УЗД", "900.00", 40, False),
-    ("Чистка зубів", "1800.00", 60, False),
-    ("Обробка від паразитів", "400.00", 20, False),
+    ("Профілактичний огляд", "450.00", 30, False, RecordType.EXAM),
+    ("Прийом при захворюванні", "650.00", 40, True, RecordType.EXAM),
+    ("Вакцинація", "600.00", 20, False, RecordType.VACCINATION),
+    ("Аналізи", "350.00", 15, False, RecordType.PROCEDURE),
+    ("УЗД", "900.00", 40, False, RecordType.PROCEDURE),
+    ("Чистка зубів", "1800.00", 60, False, RecordType.PROCEDURE),
+    ("Обробка від паразитів", "400.00", 20, False, RecordType.PROCEDURE),
 ]
 
 # демо-послуги з попередніх версій: не видаляємо (на них є прийоми), а деактивуємо
@@ -97,8 +98,14 @@ def seed_services(db: Session) -> int:
     if scan and (scan.price, scan.duration_minutes) == (Decimal("700.00"), 30):
         scan.price, scan.duration_minutes = Decimal("900.00"), 40
     new = [
-        Service(name=name, price=Decimal(price), duration_minutes=minutes, requires_reason=required)
-        for name, price, minutes, required in DEMO_SERVICES
+        Service(
+            name=name,
+            price=Decimal(price),
+            duration_minutes=minutes,
+            requires_reason=required,
+            record_type=record_type,
+        )
+        for name, price, minutes, required, record_type in DEMO_SERVICES
         if name not in existing
     ]
     db.add_all(new)
@@ -142,6 +149,13 @@ def link_clinical_data(db: Session) -> int:
         ).id
         changed += 1
     db.flush()
+    # запис, за яким уже є план, має позначку «потрібен план лікування»
+    planned = select(TreatmentPlan.medical_record_id).where(TreatmentPlan.medical_record_id.is_not(None))
+    for record in db.scalars(select(MedicalRecord).where(MedicalRecord.id.in_(planned))):
+        if not record.needs_treatment_plan:
+            record.needs_treatment_plan = True
+            changed += 1
+    db.flush()
     for plan in db.scalars(select(TreatmentPlan).where(TreatmentPlan.medical_record_id.is_(None))):
         records = list(
             db.scalars(
@@ -160,6 +174,8 @@ def link_clinical_data(db: Session) -> int:
             db.add(record)
             db.flush()
         plan.medical_record_id = record.id
+        # лікування призначено за цим записом
+        record.needs_treatment_plan = True
         changed += 1
     return changed
 

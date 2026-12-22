@@ -7,13 +7,15 @@ import alert from '../../assets/health-alert.svg'
 import chevron from '../../assets/row-chevron.svg'
 import done from '../../assets/slot-done.svg'
 import now_ from '../../assets/slot-now.svg'
+import * as remindersApi from '../../api/reminders'
+import { notifyAttentionChanged } from '../../components/useAttention'
 import { RecordForm } from '../../components/vet/RecordForm'
 import { useAuth } from '../../context/AuthContext'
 import '../../styles/owner.css'
 import '../../styles/pages.css'
 import '../../styles/vet.css'
 import { PetPhoto } from '../owner/PetPhoto'
-import { addDays, age, dayKey, dayLabel, fromKey, isSunday, longDate, monday, number, plural, timeLabel, weekdayLabel } from '../owner/schedule'
+import { addDays, age, dayKey, dayLabel, fromKey, isSunday, longDate, monday, number, plural, shortDate, timeLabel, weekdayLabel } from '../owner/schedule'
 
 interface Data {
   pets: api.Pet[]
@@ -32,6 +34,49 @@ const minutes = (date: Date) => {
 
 /** Колір смужки за типом послуги, як у легенді макета */
 const kindOf = (service: string) => (/вакцин/i.test(service) ? 'vaccine' : /огляд|прийом/i.test(service) ? 'exam' : 'care')
+
+const CHANNEL: Record<remindersApi.ReminderChannel, string> = { IN_APP: 'на сайті', EMAIL: 'email', TELEGRAM: 'Telegram' }
+
+/** Стан одного нагадування власнику: «доставлено в Telegram 21.12 о 09:45», «не доставлено», «заплановано…» */
+function reminderState(item: remindersApi.Reminder) {
+  const when = (iso: string) => `${shortDate(new Date(iso))} о ${timeLabel(new Date(iso))}`
+  const channel = CHANNEL[item.channel]
+  if (item.status === 'SENT') return `доставлено ${item.channel === 'IN_APP' ? '' : 'в '}${channel} ${when(item.sent_at ?? item.remind_at)}`
+  if (item.status === 'FAILED') return `не доставлено (${channel})${item.error ? `: ${item.error}` : ''}`
+  if (item.status === 'CANCELLED') return `скасовано (${channel})`
+  return `заплановано в ${channel} на ${when(item.remind_at)}`
+}
+
+/** Нагадування власнику про прийом: канал, статус, час. */
+function AppointmentReminders({ appointmentId }: { appointmentId: number }) {
+  const [items, setItems] = useState<remindersApi.Reminder[] | null>(null)
+  useEffect(() => {
+    let current = true
+    setItems(null)
+    remindersApi.fetchAppointmentReminders(appointmentId).then((result) => current && setItems(result)).catch(() => current && setItems([]))
+    return () => {
+      current = false
+    }
+  }, [appointmentId])
+  if (!items) return null
+  const shown = items.filter((item) => item.status !== 'CANCELLED')
+  return (
+    <section aria-label="Нагадування власнику">
+      <h3 className="block-title">Нагадування власнику</h3>
+      {shown.length === 0 ? (
+        <p className="small muted">Нагадувань немає.</p>
+      ) : (
+        <ul className="lined small">
+          {shown.map((item) => (
+            <li key={item.id}>
+              <strong>{remindersApi.LEAD[item.kind]}</strong> · <span className={item.status === 'FAILED' ? 'error' : undefined}>{reminderState(item)}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  )
+}
 
 /** «Розклад» лікаря за макетом «04». */
 export default function VetDashboard() {
@@ -77,6 +122,8 @@ export default function VetDashboard() {
   const close = Math.max(18, ...shown.map((item) => Math.ceil(minutes(new Date(item.ends_at)) / 60)))
   const hours = Array.from({ length: close - open + 1 }, (_, index) => open + index)
   const procedures = data.procedures.filter((item) => item.status === 'PLANNED').length
+  // прийом, що закінчився, але лишився SCHEDULED: статус автоматично не змінюється
+  const unclosed = mine.filter((item) => item.status === 'SCHEDULED' && new Date(item.ends_at) < now).sort((a, b) => a.starts_at.localeCompare(b.starts_at))
   const started = active && new Date(active.starts_at) <= now
 
   function choose(next_: string) {
@@ -90,6 +137,7 @@ export default function VetDashboard() {
     try {
       await (undo ? api.undoNoShow(id) : api.markNoShow(id))
       load()
+      notifyAttentionChanged()
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Не вдалося змінити позначку')
     } finally {
@@ -121,6 +169,26 @@ export default function VetDashboard() {
             <button className="round" aria-label="Наступний тиждень" onClick={() => choose(addDays(day, 7))}>›</button>
           </div>
         </div>
+        {unclosed.length > 0 && (
+          <section className="notice needs-action" aria-label="Потребують дій">
+            <h2 className="block-title">Потребують дій · {unclosed.length}</h2>
+            <p className="small muted">Ці прийоми вже закінчились, але не закриті: завершіть їх із записом або позначте неявку.</p>
+            <ul className="lined">
+              {unclosed.map((item) => (
+                <li key={item.id} className="needs-row">
+                  <span className="small">
+                    <strong>{shortDate(new Date(item.starts_at))} {timeLabel(new Date(item.starts_at))}</strong> · {petOf(item)?.name} · {serviceOf(item)}
+                    <span className="muted"> · {petOf(item)?.owner.full_name}</span>
+                  </span>
+                  <span className="needs-actions">
+                    <button className="btn btn-primary a-small" disabled={!petOf(item)} onClick={() => setFinishing(item)}>Завершити</button>
+                    <button className="btn btn-secondary a-small" disabled={saving} onClick={() => noShow(item.id)}>Не з’явився</button>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
         <p className="kinds small muted">
           <span>{shown.length} {plural(shown.length, 'прийом', 'прийоми', 'прийомів')}</span>
           <span className="kind exam">огляд</span>
@@ -187,6 +255,7 @@ export default function VetDashboard() {
               {pet.chronic_conditions && <p className="small"><strong>Хронічні:</strong> {pet.chronic_conditions}</p>}
               {pet.notes && <p className="small"><strong>Особливості:</strong> {pet.notes}</p>}
               {active.reason && <p className="small"><strong>Скарга:</strong> {active.reason}</p>}
+              {active.status !== 'CANCELLED' && <AppointmentReminders appointmentId={active.id} />}
               <div className="form-actions">
                 <Link className="btn btn-secondary" to={`/vet/records/${pet.id}`}>Медкартка</Link>
                 {active.status === 'SCHEDULED' && started && (
@@ -233,7 +302,13 @@ export default function VetDashboard() {
         )}
       </aside>
       {finishing && petOf(finishing) && (
-        <RecordForm pet={petOf(finishing)!} appointment={finishing} onClose={() => setFinishing(null)} onSaved={load} />
+        <RecordForm
+          pet={petOf(finishing)!}
+          appointment={finishing}
+          services={data.services}
+          onClose={() => setFinishing(null)}
+          onSaved={() => (load(), notifyAttentionChanged())}
+        />
       )}
     </div>
   )

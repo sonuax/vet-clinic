@@ -3,7 +3,7 @@ import { list } from './clinic'
 
 export type ReminderStatus = 'PENDING' | 'SENT' | 'FAILED' | 'CANCELLED'
 export type ReminderChannel = 'EMAIL' | 'TELEGRAM' | 'IN_APP'
-export type ReminderKind = 'APPOINTMENT_24H' | 'APPOINTMENT_2H' | 'PROCEDURE' | 'VACCINATION'
+export type ReminderKind = 'APPOINTMENT_24H' | 'APPOINTMENT_2H' | 'PROCEDURE' | 'VACCINATION' | 'NEXT_VACCINATION'
 
 /** Одне нагадування в одному каналі. */
 export interface Reminder {
@@ -25,6 +25,7 @@ export interface Reminder {
   owner_name: string
   appointment_id: number | null
   procedure_id: number | null
+  medical_record_id: number | null
   procedure_place: 'HOME' | 'CLINIC' | null
   procedure_status: 'PLANNED' | 'DONE' | 'SKIPPED' | null
 }
@@ -35,6 +36,7 @@ export const LEAD: Record<ReminderKind, string> = {
   APPOINTMENT_2H: 'за 2 год',
   PROCEDURE: 'за 30 хв',
   VACCINATION: 'за 3 дні',
+  NEXT_VACCINATION: 'за 3 дні',
 }
 
 const DAY = 24 * 3_600_000
@@ -48,6 +50,9 @@ export const fetchSent = () =>
   list<Reminder>(
     `/reminders?status=SENT&status=FAILED&newest_first=true&date_from=${encodeURIComponent(new Date(Date.now() - 30 * DAY).toISOString())}`,
   )
+
+/** Нагадування власнику про один прийом: канал, статус, час */
+export const fetchAppointmentReminders = (appointmentId: number) => list<Reminder>(`/reminders?appointment_id=${appointmentId}`)
 
 export interface TestResult {
   results: { channel: ReminderChannel; ok: boolean; error: string | null }[]
@@ -85,7 +90,7 @@ export interface ReminderEvent {
 export function groupEvents(items: Reminder[]): ReminderEvent[] {
   const groups = new Map<string, ReminderEvent>()
   for (const item of items) {
-    const key = `${item.appointment_id ?? ''}/${item.procedure_id ?? ''}/${item.kind}/${item.event_at}`
+    const key = `${item.appointment_id ?? ''}/${item.procedure_id ?? ''}/${item.medical_record_id ?? ''}/${item.kind}/${item.event_at}`
     const group = groups.get(key)
     if (group) {
       group.channels.push(item)
