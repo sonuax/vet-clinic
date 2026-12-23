@@ -11,7 +11,8 @@
   "dependencies": {
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "react-router-dom": "^7.18.8"
+    "react-router-dom": "^7.18.8",
+    "shevchenko": "^4.0.3"
   },
   "devDependencies": {
     "@types/react": "^19.3.4",

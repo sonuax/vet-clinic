@@ -6,19 +6,13 @@ import chevron from '../../assets/chevron.svg'
 import plus from '../../assets/plus.svg'
 import { DoseRow } from '../../components/owner/DoseRow'
 import { PetSwitch } from '../../components/owner/PetSwitch'
+import { useGreeting } from '../../components/useGreeting'
 import { useAuth } from '../../context/AuthContext'
 import '../../styles/owner.css'
 import { PetPhoto } from './PetPhoto'
 import { dayKey, dayLabel, daysBetween, longDate, monthLabel, plural, timeLabel } from './schedule'
 import { useMarkDone } from './useMarkDone'
 import { useOwnerData, type OwnerData } from './useOwnerData'
-
-/** Кличний відмінок для поширених закінчень імен; інші імена лишаються як є. */
-function vocative(name: string) {
-  const endings: [RegExp, string][] = [[/ія$/, 'іє'], [/я$/, 'ю'], [/а$/, 'о'], [/[йь]$/, 'ю'], [/ко$/, 'ку'], [/ро$/, 'ре']]
-  const rule = endings.find(([ending]) => ending.test(name))
-  return rule ? name.replace(...rule) : name
-}
 
 export default function OwnerDashboard() {
   const { data, error } = useOwnerData()
@@ -29,6 +23,7 @@ export default function OwnerDashboard() {
 
 function Home({ data }: { data: OwnerData }) {
   const { user } = useAuth()
+  const greeting = useGreeting(user?.full_name)
   const [selected, setSelected] = useState<number | null>(null)
   const { procedures, saving, markError, complete } = useMarkDone(data.procedures)
   const now = new Date()
@@ -75,7 +70,9 @@ function Home({ data }: { data: OwnerData }) {
     <div className="home">
       <div className="home-head">
         <div className="home-intro">
-          <h1 className="display page-title">Привіт, {vocative(user?.full_name.trim().split(/\s+/)[0] ?? '')}!</h1>
+          <h1 className="display page-title" style={greeting ? undefined : { visibility: 'hidden' }}>
+            {greeting ?? 'Привіт!'}
+          </h1>
           <p className="home-summary muted">{data.pets.length ? summary : 'Додайте першу тварину, щоб записатися на прийом.'}</p>
           <div className="home-actions">
             <Link className="btn btn-accent" to="/owner/appointments/new">

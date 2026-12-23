@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import * as api from '../../api/clinic'
+import { notifyAttentionChanged } from '../useAttention'
 import '../../styles/pages.css'
 
 interface Props {
@@ -64,6 +65,7 @@ export function RecordForm({ pet, appointment, services, onClose, onSaved }: Pro
     setError('')
     try {
       const record = await api.createRecord(data)
+      notifyAttentionChanged()
       onSaved()
       setSaved(record)
       setSaving(false)

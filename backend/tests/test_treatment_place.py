@@ -289,3 +289,42 @@ def test_button_follows_same_time_limit(world, plan, bot, db, monkeypatch):
     monkeypatch.setattr(scheduling, "now", lambda: datetime(2027, 1, 11, 22, 0, tzinfo=timezone.utc))
     assert press(db, 777, f"p:{pid}:s") == "Відмітку вже не можна змінити"
     assert status_of(db, pid).status == ProcedureStatus.DONE
+
+
+def test_vet_changes_place_only_for_unmarked_procedures(client, world, plan):
+    plan, _ = plan
+    home = next(p for p in plan["prescriptions"] if p["kind"] == "MEDICATION")
+    items = [p for p in procedures(client, world) if p["name"] == "Паста"]
+    assert len(items) == 2 and all(p["place"] == "HOME" for p in items)
+    assert mark(client, world, "owner", items[0]["id"]).status_code == 200  # одну вже дано вдома
+    url = f"/api/treatment-plans/{plan['id']}/prescriptions/{home['id']}"
+    response = client.patch(url, json={"place": "CLINIC"}, headers=world.auth["vet"])
+    assert response.status_code == 200 and response.json()["place"] == "CLINIC"
+    after = {p["id"]: p for p in procedures(client, world) if p["name"] == "Паста"}
+    assert after[items[0]["id"]]["place"] == "HOME" and after[items[0]["id"]]["status"] == "DONE"
+    assert after[items[1]["id"]]["place"] == "CLINIC"
+    # тепер власник цю процедуру не відмічає, а лікар відмічає
+    assert mark(client, world, "owner", items[1]["id"]).status_code == 403
+    assert mark(client, world, "vet", items[1]["id"]).status_code == 200
+
+
+def test_place_cannot_change_without_unmarked_future_procedures(client, world, plan):
+    plan, _ = plan
+    home = next(p for p in plan["prescriptions"] if p["kind"] == "MEDICATION")
+    for item in procedures(client, world):
+        if item["name"] == "Паста":
+            assert mark(client, world, "owner", item["id"]).status_code == 200
+    url = f"/api/treatment-plans/{plan['id']}/prescriptions/{home['id']}"
+    response = client.patch(url, json={"place": "CLINIC"}, headers=world.auth["vet"])
+    assert response.status_code == 422
+    # те саме значення — не зміна
+    assert client.patch(url, json={"place": "HOME"}, headers=world.auth["vet"]).status_code == 200
+
+
+def test_only_patient_vet_changes_place(client, world, plan):
+    plan, _ = plan
+    home = next(p for p in plan["prescriptions"] if p["kind"] == "MEDICATION")
+    url = f"/api/treatment-plans/{plan['id']}/prescriptions/{home['id']}"
+    for role in ("owner", "admin"):
+        assert client.patch(url, json={"place": "CLINIC"}, headers=world.auth[role]).status_code == 403
+    assert client.patch(url, json={"place": "CLINIC"}, headers=world.auth["other_vet"]).status_code == 404

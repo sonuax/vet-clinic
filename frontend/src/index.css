@@ -36,6 +36,10 @@ button:disabled { cursor: default; opacity: 0.6; }
 .btn-primary { background: var(--primary); color: var(--surface); }
 .btn-accent { background: var(--accent); color: var(--surface); }
 .btn-secondary { background: var(--surface); border-color: var(--border); color: var(--primary); }
+/* кнопки з рамкою: при наведенні рамка лишається й стає --primary, фон — --primary-light 35% */
+.btn-secondary:hover:not(:disabled), .dose-done:hover:not(:disabled), .round:hover:not(:disabled), .slot:not([aria-pressed='true']):hover:not(:disabled) {
+  border-color: var(--primary); background: color-mix(in srgb, var(--primary-light) 35%, transparent); filter: none;
+}
 
 .center { text-align: center; margin-top: 4rem; }
 .error { color: var(--accent); font-weight: 700; }

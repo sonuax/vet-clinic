@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router-dom'
 import * as api from '../../api/clinic'
 import crumb from '../../assets/crumb.svg'
 import alert from '../../assets/health-alert.svg'
+import { PlaceSettings } from '../../components/vet/PlaceSettings'
 import { ProcedureList } from '../../components/vet/ProcedureList'
 import '../../styles/owner.css'
 import '../../styles/pages.css'
@@ -57,6 +58,14 @@ export default function PlanPage() {
         )}
       </div>
       <p className="small muted">Відмічено {marked} з {procedures.length}. Майбутні дні відмічати не можна. Процедури вдома відмічає власник, у клініці — лікар.</p>
+      <PlaceSettings
+        plan={plan}
+        procedures={procedures}
+        onChanged={async () => {
+          const [fresh, items] = await Promise.all([api.fetchPlan(planId), api.fetchPlanProcedures(planId)])
+          setData((current) => current && { ...current, plan: fresh, procedures: items })
+        }}
+      />
       <ProcedureList
         procedures={procedures}
         onChange={(changed) => setData({ ...data, procedures: procedures.map((item) => (item.id === changed.id ? changed : item)) })}

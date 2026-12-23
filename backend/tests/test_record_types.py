@@ -323,3 +323,48 @@ def test_next_vaccination_date_must_be_tomorrow_or_later(client, world, db, cloc
         assert "завтра" in denied.json()["detail"]
     ok = finish(client, world, appointment, vaccine_name="Нобівак", next_vaccination_date="2027-01-12")
     assert ok.status_code == 201, ok.text
+
+
+def test_attention_items_list_what_counters_count(client, world, db, monkeypatch):
+    appointment = book(client, world, world.service)
+    monkeypatch.setattr(scheduling, "now", lambda: AFTER)
+
+    def items(role="vet"):
+        response = client.get("/api/patients/attention/items", headers=world.auth[role])
+        assert response.status_code == 200, response.text
+        return response.json()
+
+    found = items()
+    assert [u["appointment_id"] for u in found["unclosed"]] == [appointment]
+    assert found["unclosed"][0]["pet_name"] == world.pet.name
+    assert found["need_plan"] == [] and found["missed"] == []
+    record = finish(client, world, appointment, needs_treatment_plan=True)
+    assert record.status_code == 201, record.text
+    found = items()
+    assert found["unclosed"] == []
+    assert found["need_plan"] == [
+        {"pet_id": world.pet.id, "pet_name": world.pet.name, "record_id": record.json()["id"], "can_plan": True}
+    ]
+    assert attention(client, world)["patients_need_plan"] == len(found["need_plan"])
+    # власник не бачить; чужий лікар не бачить чужих справ; адмін — порожньо
+    assert client.get("/api/patients/attention/items", headers=world.auth["owner"]).status_code == 403
+    assert items("other_vet") == {"unclosed": [], "need_plan": [], "missed": []}
+    assert items("admin") == {"unclosed": [], "need_plan": [], "missed": []}
+
+
+def test_last_no_show_flag(client, world, monkeypatch):
+    first = book(client, world, world.service)
+    second = book(client, world, world.service, starts_at="2027-01-12T10:00:00Z")
+    monkeypatch.setattr(scheduling, "now", lambda: datetime(2027, 1, 13, 9, 0, tzinfo=timezone.utc))
+
+    def flag():
+        items = client.get("/api/patients", headers=world.auth["vet"]).json()["items"]
+        return {i["pet"]["name"]: i["last_no_show"] for i in items}
+
+    assert flag() == {world.pet.name: False}
+    assert client.patch(f"/api/appointments/{second}", json={"status": "NO_SHOW"}, headers=world.auth["vet"]).status_code == 200
+    assert flag() == {world.pet.name: True}
+    # неявку за минулий день не скасувати; ще одна неявка раніше позначку не змінює
+    assert client.patch(f"/api/appointments/{second}", json={"status": "SCHEDULED"}, headers=world.auth["vet"]).status_code == 422
+    assert client.patch(f"/api/appointments/{first}", json={"status": "NO_SHOW"}, headers=world.auth["vet"]).status_code == 200
+    assert flag() == {world.pet.name: True}

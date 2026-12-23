@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useNavigate, useParams } from 'react-router-dom'
 import * as api from '../../api/clinic'
 import pillIcon from '../../assets/course-pill.svg'
 import stethoscope from '../../assets/course-steth.svg'
@@ -11,6 +11,7 @@ import legendNext from '../../assets/legend-next.svg'
 import alert from '../../assets/health-alert.svg'
 import plus from '../../assets/plus.svg'
 import rowChevron from '../../assets/row-chevron.svg'
+import { PetForm } from '../../components/owner/PetForm'
 import { PetFacts } from '../../components/PetFacts'
 import { Vaccinations } from '../../components/Vaccinations'
 import '../../styles/owner.css'
@@ -36,6 +37,10 @@ export default function PetPage() {
   const petId = Number(useParams().petId)
   const [data, setData] = useState<Data | null>(null)
   const [error, setError] = useState('')
+  const [editing, setEditing] = useState(false)
+  // ключ форми: кожне відкриття починається з чистого стану
+  const [formVersion, setFormVersion] = useState(0)
+  const navigate = useNavigate()
   const { procedures, setProcedures, saving, markError, complete } = useMarkDone([])
 
   useEffect(() => {
@@ -99,9 +104,16 @@ export default function PetPage() {
             <img src={plus} alt="" />
             Записатися
           </Link>
-          <Link className="btn btn-secondary" to={`/owner/pets?edit=${pet.id}`}>
+          <button
+            type="button"
+            className="btn btn-secondary"
+            onClick={() => {
+              setFormVersion((value) => value + 1)
+              setEditing(true)
+            }}
+          >
             Редагувати
-          </Link>
+          </button>
         </div>
       </header>
 
@@ -152,8 +164,26 @@ export default function PetPage() {
           <Visits data={data} />
         </aside>
       </div>
+
+      {editing && (
+        <dialog className="drawer" ref={openModal} onClose={() => setEditing(false)} aria-label="Форма тварини">
+          <PetForm
+            key={formVersion}
+            pet={pet}
+            onSaved={(saved) => setData((current) => current && { ...current, pet: saved })}
+            onPhotoFailed={() => {}}
+            onDeleted={() => navigate('/owner/pets', { replace: true })}
+            onClose={() => setEditing(false)}
+          />
+        </dialog>
+      )}
     </div>
   )
+}
+
+/** Модальне вікно браузера: затемнення, Esc і фокус усередині */
+const openModal = (dialog: HTMLDialogElement | null) => {
+  if (dialog && !dialog.open) dialog.showModal()
 }
 
 interface CourseProps {
@@ -240,15 +270,20 @@ function Course({ plan, vet, doses, saving, onDone }: CourseProps) {
                         <strong>{timeLabel(new Date(dose.scheduled_at))}</strong>
                         {icon && <img src={icon} alt={dose.status === 'DONE' ? 'виконано' : dose.status === 'SKIPPED' ? 'пропущено' : 'наступна'} />}
                       </div>
-                      <span className="cell-name">{dose.name}</span>
+                      <span className="cell-name" title={dose.name}>{dose.name}</span>
                       {dose.dose_mg && <span>{number(dose.dose_mg)} мг</span>}
                       {markedBy(dose) && <span className="small muted">{markedBy(dose)}</span>}
-                      {dose.status === 'PLANNED' && dose.place === 'CLINIC' && <span className="small muted">у клініці</span>}
+                      {dose.status === 'PLANNED' && dose.place === 'CLINIC' && <span className="small muted cell-place">у клініці</span>}
                       {/* наперед не відмічаємо, щоб не сплутати день; у клініці відмічає лише лікар */}
                       {dose.status === 'PLANNED' && dose.place === 'HOME' && day <= today && (
-                        <button className="dose-done" disabled={saving.includes(dose.id)} onClick={() => onDone(dose.id)}>
-                          Виконано
-                        </button>
+                        <span className="dose-actions">
+                          <button className="dose-done" disabled={saving.includes(dose.id)} onClick={() => onDone(dose.id, 'DONE')}>
+                            Виконано
+                          </button>
+                          <button className="dose-done dose-skip" disabled={saving.includes(dose.id)} onClick={() => onDone(dose.id, 'SKIPPED')}>
+                            Пропущено
+                          </button>
+                        </span>
                       )}
                       <MarkChange dose={dose} saving={saving.includes(dose.id)} onDone={(id, status) => onDone(id, status)} />
                     </div>

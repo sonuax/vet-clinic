@@ -91,6 +91,64 @@ def attention(db: Session, actor: User) -> dict:
     }
 
 
+def attention_items(db: Session, actor: User) -> dict:
+    """Ті самі три групи, що й у `attention`, але зі списком: прийоми, записи без плану, плани з пропусками."""
+    now = scheduling.now()
+    unclosed = db.execute(
+        select(Appointment.id, Pet.id, Pet.name, Service.name, Appointment.starts_at)
+        .join(Pet, Appointment.pet_id == Pet.id)
+        .join(Service, Appointment.service_id == Service.id, isouter=True)
+        .where(
+            Appointment.vet_id == actor.id,
+            Appointment.status == AppointmentStatus.SCHEDULED,
+            Appointment.ends_at < now,
+        )
+        .order_by(Appointment.starts_at)
+    ).all()
+    patient_ids = pet_access.patient_ids(actor)
+    no_plan = ~exists(select(TreatmentPlan.id).where(TreatmentPlan.medical_record_id == MedicalRecord.id))
+    records = db.execute(
+        select(MedicalRecord.id, MedicalRecord.vet_id, Pet.id, Pet.name)
+        .join(Pet, MedicalRecord.pet_id == Pet.id)
+        .where(Pet.id.in_(patient_ids), MedicalRecord.needs_treatment_plan.is_(True), no_plan)
+        .order_by(MedicalRecord.created_at.desc())
+    ).all()
+    # на тварину — один найновіший запис, як і в лічильнику
+    need_plan: dict[int, dict] = {}
+    for record_id, vet_id, pet_id, pet_name in records:
+        need_plan.setdefault(
+            pet_id,
+            {"pet_id": pet_id, "pet_name": pet_name, "record_id": record_id, "can_plan": vet_id == actor.id},
+        )
+    missed = db.execute(
+        select(TreatmentPlan.id, TreatmentPlan.title, Pet.id, Pet.name, func.count(TreatmentProcedure.id))
+        .join(TreatmentPlan, TreatmentProcedure.plan_id == TreatmentPlan.id)
+        .join(Pet, TreatmentPlan.pet_id == Pet.id)
+        .where(
+            Pet.id.in_(patient_ids),
+            TreatmentPlan.status == TreatmentPlanStatus.ACTIVE,
+            or_(
+                TreatmentProcedure.status == ProcedureStatus.SKIPPED,
+                (TreatmentProcedure.status == ProcedureStatus.PLANNED)
+                & (TreatmentProcedure.scheduled_at < now - MISSED_AFTER),
+            ),
+        )
+        .group_by(TreatmentPlan.id, TreatmentPlan.title, Pet.id, Pet.name)
+        .order_by(Pet.name)
+    ).all()
+    return {
+        "unclosed": [
+            {"appointment_id": a, "pet_id": p, "pet_name": n, "service": s, "starts_at": t}
+            for a, p, n, s, t in unclosed
+        ],
+        "need_plan": list(need_plan.values()),
+        "missed": [
+            {"plan_id": i, "plan_title": t, "pet_id": p, "pet_name": n, "count": c}
+            for i, t, p, n, c in missed
+        ],
+    }
+
+
 def status_rank(actor: User):
     """SQL-вираз: 0 — потребує дій, 1 — очікує прийому, 2 — на лікуванні, 3 — завершено.
 
@@ -207,6 +265,18 @@ def list_patients(
         .order_by(Appointment.pet_id, Appointment.starts_at.desc())
     )
     last = {pet_id: {"starts_at": at, "service": name} for pet_id, at, name in visits}
+    # «Остання неявка»: останній минулий (не скасований) прийом тварини — NO_SHOW
+    latest = db.execute(
+        select(Appointment.pet_id, Appointment.status)
+        .where(
+            Appointment.pet_id.in_(ids),
+            Appointment.starts_at <= scheduling.now(),
+            Appointment.status != AppointmentStatus.CANCELLED,
+        )
+        .distinct(Appointment.pet_id)
+        .order_by(Appointment.pet_id, Appointment.starts_at.desc())
+    )
+    no_show = {pet_id for pet_id, state in latest if state == AppointmentStatus.NO_SHOW}
     ranks = dict(db.execute(select(Pet.id, rank).where(Pet.id.in_(ids))).all())
     treated = set(db.scalars(select(Pet.id).where(Pet.id.in_(ids), _on_treatment())))
     due = set(db.scalars(select(Pet.id).where(Pet.id.in_(ids), _vaccination_soon())))
@@ -222,6 +292,7 @@ def list_patients(
                 "last_visit": last.get(pet.id),
                 "on_treatment": pet.id in treated,
                 "vaccination_soon": pet.id in due,
+                "last_no_show": pet.id in no_show,
                 "status": STATUS_ORDER[ranks[pet.id]],
             }
             for pet in pets

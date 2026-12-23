@@ -139,10 +139,17 @@ def update_prescription(
 ) -> Prescription:
     plan = _own_plan(db, actor, plan_id)
     prescription = _get_prescription(plan, prescription_id)
+    moves = data.place is not None and data.place != prescription.place
+    if moves and not treatment_schedule.has_unmarked_future(db, prescription):
+        raise InvalidDataError(
+            "Місце виконання змінити не можна: невідмічених майбутніх процедур немає"
+        )
     apply_changes(prescription, data)
     db.flush()
     if data.model_fields_set & SCHEDULE_FIELDS:
         treatment_schedule.regenerate(db, plan, prescription)
+    if moves:
+        treatment_schedule.move_unmarked(db, prescription)
     return prescription
 
 

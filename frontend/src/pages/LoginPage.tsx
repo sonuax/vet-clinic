@@ -141,6 +141,11 @@ export default function LoginPage() {
           <p className="small muted">Демо: owner@ / vet@ / admin@example.com</p>
         </form>
       </div>
+      <footer className="login-info">
+        <span>м. Львів, вул. Зелена, 12</span>
+        <span>Пн–Сб 9:00–18:00</span>
+        <span>+38 (032) 123-45-67</span>
+      </footer>
     </main>
   )
 }

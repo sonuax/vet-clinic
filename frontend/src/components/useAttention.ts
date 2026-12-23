@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { fetchAttention, type Attention } from '../api/clinic'
+import { fetchAttention, fetchAttentionItems, type Attention, type AttentionItems } from '../api/clinic'
 
 const EVENT = 'attention:changed'
 
@@ -29,4 +29,29 @@ export function useAttention(enabled: boolean) {
   }, [enabled, refresh])
 
   return enabled ? value : EMPTY
+}
+
+const NO_ITEMS: AttentionItems = { unclosed: [], need_plan: [], missed: [] }
+
+/** Конкретні справи лікаря (прийоми, записи без плану, пропуски); оновлюються разом з лічильниками. */
+export function useAttentionItems(enabled: boolean) {
+  const [value, setValue] = useState(NO_ITEMS)
+  const refresh = useCallback(() => {
+    if (enabled) fetchAttentionItems().then(setValue).catch(() => undefined)
+  }, [enabled])
+
+  useEffect(() => {
+    refresh()
+    if (!enabled) return
+    const timer = setInterval(refresh, 60_000)
+    window.addEventListener(EVENT, refresh)
+    window.addEventListener('focus', refresh)
+    return () => {
+      clearInterval(timer)
+      window.removeEventListener(EVENT, refresh)
+      window.removeEventListener('focus', refresh)
+    }
+  }, [enabled, refresh])
+
+  return enabled ? value : NO_ITEMS
 }

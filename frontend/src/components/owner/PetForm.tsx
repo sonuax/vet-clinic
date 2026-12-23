@@ -12,10 +12,12 @@ interface Props {
   onSaved: (pet: api.Pet) => void
   /** дані збережені, а фото ні */
   onPhotoFailed: (pet: api.Pet) => void
+  /** тварину видалено (лише для наявної) */
+  onDeleted?: (pet: api.Pet) => void
   onClose: () => void
 }
 
-export function PetForm({ pet, onSaved, onPhotoFailed, onClose }: Props) {
+export function PetForm({ pet, onSaved, onPhotoFailed, onDeleted, onClose }: Props) {
   const [form, setForm] = useState({
     name: pet?.name ?? '',
     species: pet?.species ?? 'Кіт',
@@ -34,6 +36,8 @@ export function PetForm({ pet, onSaved, onPhotoFailed, onClose }: Props) {
   const [preview, setPreview] = useState('')
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
+  const [confirmDelete, setConfirmDelete] = useState(false)
+  const [photoRemoved, setPhotoRemoved] = useState(false)
 
   useEffect(() => () => URL.revokeObjectURL(preview), [preview])
 
@@ -114,7 +118,42 @@ export function PetForm({ pet, onSaved, onPhotoFailed, onClose }: Props) {
     e.currentTarget.closest('dialog')?.close()
   }
 
-  const shown = preview || pet?.photo_url
+  const shown = preview || (photoRemoved ? null : pet?.photo_url)
+
+  /** Прибрати фото: не вибране в формі — просто скидається, збережене — видаляється на сервері */
+  async function removePhoto() {
+    setError('')
+    if (preview) {
+      setPhoto(null)
+      setPreview('')
+      return
+    }
+    if (!pet) return
+    setSaving(true)
+    try {
+      onSaved(await api.removePetPhoto(pet.id))
+      setPhotoRemoved(true)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Не вдалося прибрати фото')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  async function remove() {
+    if (!pet) return
+    setError('')
+    setSaving(true)
+    try {
+      await api.deletePet(pet.id)
+      onDeleted?.(pet)
+    } catch (err) {
+      // наприклад, 409 «Тварина має медичну історію або прийоми, видалення неможливе»
+      setError(err instanceof Error ? err.message : 'Не вдалося видалити')
+      setSaving(false)
+      setConfirmDelete(false)
+    }
+  }
 
   return (
     <form className="pet-form" onSubmit={submit}>
@@ -130,6 +169,11 @@ export function PetForm({ pet, onSaved, onPhotoFailed, onClose }: Props) {
         </span>
         <input type="file" accept="image/jpeg,image/png,image/webp" onChange={choosePhoto} />
       </label>
+      {shown && (
+        <button type="button" className="text-button danger photo-remove" onClick={removePhoto} disabled={saving}>
+          Прибрати фото
+        </button>
+      )}
       <div className="field-pair">
         <label className="field">
           Кличка
@@ -225,6 +269,29 @@ export function PetForm({ pet, onSaved, onPhotoFailed, onClose }: Props) {
         <textarea rows={3} maxLength={5000} {...field('notes')} />
       </label>
       {error && <p className="small error" role="alert">{error}</p>}
+      {pet && (
+        <div className="delete-zone">
+          {confirmDelete ? (
+            <>
+              <p className="small" role="alert">
+                Видалити «{pet.name}»? Це незворотно. Тварину з історією прийомів чи лікування видалити не вдасться.
+              </p>
+              <div className="form-actions">
+                <button type="button" className="btn btn-secondary" onClick={() => setConfirmDelete(false)} disabled={saving}>
+                  Ні, залишити
+                </button>
+                <button type="button" className="btn btn-accent" onClick={remove} disabled={saving}>
+                  Так, видалити
+                </button>
+              </div>
+            </>
+          ) : (
+            <button type="button" className="text-button danger" onClick={() => setConfirmDelete(true)} disabled={saving}>
+              Видалити тварину
+            </button>
+          )}
+        </div>
+      )}
       <div className="form-actions">
         <button type="button" className="btn btn-secondary" onClick={close}>
           Скасувати

@@ -4,6 +4,7 @@ import type { Role } from '../api/auth'
 import bell from '../assets/tab-bell.svg'
 import { useAuth } from '../context/AuthContext'
 import '../styles/layout.css'
+import { AttentionBell } from './AttentionBell'
 import { Logo } from './Logo'
 import { useAttention } from './useAttention'
 import { useUnread } from './useUnread'
@@ -37,17 +38,7 @@ export function AppLayout() {
         {ROLE_LABEL[user.role] && (
           <span className="role-label">{user.role === 'VET' && user.specialization ? user.specialization : ROLE_LABEL[user.role]}</span>
         )}
-        {user.role === 'VET' && (
-          <Link
-            className="icon-button"
-            to={tabUrl(user.role, '')}
-            aria-label={attention.total ? `Потребують дій: ${attention.total}` : 'Потребують дій'}
-            title={attention.total ? `Потребують дій: ${attention.total}` : 'Усе закрито'}
-          >
-            <img src={bell} alt="" width={20} height={20} />
-            {attention.total > 0 && <span className="bell-badge">{attention.total > 99 ? '99+' : attention.total}</span>}
-          </Link>
-        )}
+        {user.role === 'VET' && <AttentionBell />}
         {reminders && (
           <Link
             className="icon-button"

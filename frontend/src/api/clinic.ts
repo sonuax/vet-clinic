@@ -1,4 +1,4 @@
-import { request } from './client'
+import { request, requestVoid } from './client'
 
 export interface Page<T> {
   items: T[]
@@ -146,6 +146,8 @@ export interface Patient {
   last_visit: { starts_at: string; service: string | null } | null
   on_treatment: boolean
   vaccination_soon: boolean
+  /** останній минулий прийом — неявка */
+  last_no_show: boolean
 }
 
 export type PatientFilter = 'treatment' | 'vaccination' | 'cats' | 'dogs' | 'birds'
@@ -239,6 +241,8 @@ export const fetchProcedures = (date: string) =>
 export const markProcedure = (id: number, status: 'DONE' | 'SKIPPED' | 'PLANNED') =>
   request<Procedure>(`/treatment-procedures/${id}`, json('PATCH', { status }))
 export const markDone = (id: number) => markProcedure(id, 'DONE')
+export const setPrescriptionPlace = (planId: number, prescriptionId: number, place: Place) =>
+  request<Prescription>(`/treatment-plans/${planId}/prescriptions/${prescriptionId}`, json('PATCH', { place }))
 export const fetchPlan = (id: number) => request<TreatmentPlan>(`/treatment-plans/${id}`)
 export const fetchPlanProcedures = (planId: number) => list<Procedure>(`/treatment-procedures?plan_id=${planId}`)
 export const previewPlan = (petId: number, prescriptions: PrescriptionInput[]) =>
@@ -256,6 +260,13 @@ export interface Attention {
 
 export const fetchAttention = () => request<Attention>('/patients/attention')
 
+export interface AttentionItems {
+  unclosed: { appointment_id: number; pet_id: number; pet_name: string; service: string | null; starts_at: string }[]
+  need_plan: { pet_id: number; pet_name: string; record_id: number; can_plan: boolean }[]
+  missed: { plan_id: number; plan_title: string; pet_id: number; pet_name: string; count: number }[]
+}
+export const fetchAttentionItems = () => request<AttentionItems>('/patients/attention/items')
+
 export const fetchPatients = (params: { search: string; filter: PatientFilter | null; status: PatientStatus | null; limit: number; offset: number }) => {
   const query = new URLSearchParams({ limit: String(params.limit), offset: String(params.offset) })
   if (params.search) query.set('search', params.search)
@@ -271,6 +282,8 @@ export const undoNoShow = (id: number) =>
   request<Appointment>(`/appointments/${id}`, json('PATCH', { status: 'SCHEDULED' }))
 export const createPet = (data: PetInput) => request<Pet>('/pets', json('POST', data))
 export const updatePet = (id: number, data: PetInput) => request<Pet>(`/pets/${id}`, json('PATCH', data))
+export const deletePet = (id: number) => requestVoid(`/pets/${id}`, { method: 'DELETE' })
+export const removePetPhoto = (id: number) => request<Pet>(`/pets/${id}/photo`, { method: 'DELETE' })
 export const uploadPetPhoto = (id: number, file: File) => {
   const body = new FormData()
   body.append('file', file)

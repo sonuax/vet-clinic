@@ -8,7 +8,7 @@ import re
 from datetime import date, datetime, time, timedelta, timezone
 from decimal import ROUND_HALF_UP, Decimal
 
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
@@ -260,6 +260,7 @@ def _procedure(plan: TreatmentPlan, prescription: Prescription, item: Item) -> T
         dose_mg=item.dose_mg,
         dose_weight_kg=item.dose_weight_kg,
         dose_mg_per_kg=item.dose_mg_per_kg,
+        place=prescription.place,
     )
 
 
@@ -296,6 +297,36 @@ def regenerate(db: Session, plan: TreatmentPlan, prescription: Prescription) -> 
     )
     db.flush()
     reminders.sync_plan(db, plan)
+
+
+def has_unmarked_future(db: Session, prescription: Prescription) -> bool:
+    """Чи є в призначення невідмічені (PLANNED) майбутні процедури."""
+    return (
+        db.scalar(
+            select(TreatmentProcedure.id)
+            .where(
+                TreatmentProcedure.prescription_id == prescription.id,
+                TreatmentProcedure.status == ProcedureStatus.PLANNED,
+                TreatmentProcedure.scheduled_at > scheduling.now(),
+            )
+            .limit(1)
+        )
+        is not None
+    )
+
+
+def move_unmarked(db: Session, prescription: Prescription) -> None:
+    """Переносить на нове місце лише невідмічені процедури; DONE і SKIPPED не змінюються."""
+    db.execute(
+        update(TreatmentProcedure)
+        .where(
+            TreatmentProcedure.prescription_id == prescription.id,
+            TreatmentProcedure.status == ProcedureStatus.PLANNED,
+        )
+        .values(place=prescription.place)
+        .execution_options(synchronize_session="fetch")
+    )
+    db.flush()
 
 
 def recalculate_doses(db: Session, pet: Pet) -> None:

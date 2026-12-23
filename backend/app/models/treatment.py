@@ -107,6 +107,11 @@ class TreatmentProcedure(Base):
     dose_mg: Mapped[Decimal | None] = mapped_column(Numeric(10, 1))
     dose_weight_kg: Mapped[Decimal | None] = mapped_column(Numeric(5, 2))
     dose_mg_per_kg: Mapped[Decimal | None] = mapped_column(Numeric(8, 3))
+    # місце виконання береться з призначення при створенні; зміна в призначенні
+    # переносить лише невідмічені процедури
+    place: Mapped[TreatmentPlace] = mapped_column(
+        str_enum(TreatmentPlace), server_default=TreatmentPlace.CLINIC.value
+    )
 
     plan: Mapped["TreatmentPlan"] = relationship(back_populates="procedures")
     prescription: Mapped["Prescription | None"] = relationship(back_populates="procedures")
@@ -115,10 +120,6 @@ class TreatmentProcedure(Base):
     @property
     def pet_id(self) -> int:
         return self.plan.pet_id
-
-    @property
-    def place(self) -> TreatmentPlace:
-        return self.prescription.place if self.prescription else TreatmentPlace.CLINIC
 
     @property
     def completed_by_name(self) -> str | None:

@@ -294,6 +294,21 @@ def test_photo_rejected(client, world):
     assert upload(client, world, PNG, pet=world.other_pet).status_code == 404
 
 
+def test_photo_remove(client, world):
+    folder = get_settings().media_dir / "pets"
+    before = set(folder.iterdir()) if folder.exists() else set()
+    assert upload(client, world, PNG).status_code == 200
+    assert len(set(folder.iterdir()) - before) == 1
+    url = f"/api/pets/{world.pet.id}/photo"
+    # чужа тварина й чужа роль не можуть прибрати фото
+    assert client.delete(f"/api/pets/{world.other_pet.id}/photo", headers=world.auth["owner"]).status_code == 404
+    response = client.delete(url, headers=world.auth["owner"])
+    assert response.status_code == 200 and response.json()["photo_url"] is None
+    assert set(folder.iterdir()) == before
+    # повторне видалення без фото не помилка
+    assert client.delete(url, headers=world.auth["owner"]).status_code == 200
+
+
 def test_fixed_dose_is_stored_as_text_without_calculation(client, world):
     set_weight(client, world, 4.8)
     plan = create(client, world, rx(dosage="3 см пасти", duration_days=1))

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import * as api from '../../api/clinic'
 import check from '../../assets/confirm-check.svg'
 import missed from '../../assets/dose-alert.svg'
@@ -8,7 +8,7 @@ import chevron from '../../assets/row-chevron.svg'
 import done from '../../assets/slot-done.svg'
 import now_ from '../../assets/slot-now.svg'
 import * as remindersApi from '../../api/reminders'
-import { notifyAttentionChanged } from '../../components/useAttention'
+import { notifyAttentionChanged, useAttentionItems } from '../../components/useAttention'
 import { RecordForm } from '../../components/vet/RecordForm'
 import { useAuth } from '../../context/AuthContext'
 import '../../styles/owner.css'
@@ -82,12 +82,16 @@ function AppointmentReminders({ appointmentId }: { appointmentId: number }) {
 export default function VetDashboard() {
   const userId = useAuth().user?.id
   const today = dayKey(new Date())
-  const [day, setDay] = useState(today)
+  // дзвіночок веде сюди з днем і прийомом: ?day=YYYY-MM-DD&appointment=id
+  const [params] = useSearchParams()
+  const linkedDay = /^\d{4}-\d{2}-\d{2}$/.test(params.get('day') ?? '') ? params.get('day')! : null
+  const [day, setDay] = useState(linkedDay ?? today)
   const [data, setData] = useState<Data | null>(null)
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
   const [now, setNow] = useState(() => new Date())
-  const [selected, setSelected] = useState<number | null>(null)
+  const [selected, setSelected] = useState<number | null>(linkedDay ? Number(params.get('appointment')) || null : null)
+  const needPlan = useAttentionItems(true).need_plan
   const [finishing, setFinishing] = useState<api.Appointment | null>(null)
 
   const load = useCallback(() => {
@@ -169,10 +173,12 @@ export default function VetDashboard() {
             <button className="round" aria-label="Наступний тиждень" onClick={() => choose(addDays(day, 7))}>›</button>
           </div>
         </div>
-        {unclosed.length > 0 && (
+        {(unclosed.length > 0 || needPlan.length > 0) && (
           <section className="notice needs-action" aria-label="Потребують дій">
-            <h2 className="block-title">Потребують дій · {unclosed.length}</h2>
-            <p className="small muted">Ці прийоми вже закінчились, але не закриті: завершіть їх із записом або позначте неявку.</p>
+            <h2 className="block-title">Потребують дій · {unclosed.length + needPlan.length}</h2>
+            {unclosed.length > 0 && (
+              <p className="small muted">Ці прийоми вже закінчились, але не закриті: завершіть їх із записом або позначте неявку.</p>
+            )}
             <ul className="lined">
               {unclosed.map((item) => (
                 <li key={item.id} className="needs-row">
@@ -183,6 +189,21 @@ export default function VetDashboard() {
                   <span className="needs-actions">
                     <button className="btn btn-primary a-small" disabled={!petOf(item)} onClick={() => setFinishing(item)}>Завершити</button>
                     <button className="btn btn-secondary a-small" disabled={saving} onClick={() => noShow(item.id)}>Не з’явився</button>
+                  </span>
+                </li>
+              ))}
+              {needPlan.map((item) => (
+                <li key={`plan-${item.pet_id}`} className="needs-row">
+                  <span className="small">
+                    <strong>{item.pet_name}</strong> · потрібен план лікування
+                    {!item.can_plan && <span className="muted"> · запис іншого лікаря</span>}
+                  </span>
+                  <span className="needs-actions">
+                    {item.can_plan ? (
+                      <Link className="btn btn-primary a-small" to={`/vet/plans/new?record=${item.record_id}`}>Призначити лікування</Link>
+                    ) : (
+                      <Link className="btn btn-secondary a-small" to={`/vet/records/${item.pet_id}`}>Відкрити картку</Link>
+                    )}
                   </span>
                 </li>
               ))}

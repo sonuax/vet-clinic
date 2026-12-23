@@ -138,3 +138,15 @@
 .state-DONE svg { color: var(--text-muted); }
 .patient-done .patient-pet, .patient-done > span:not(.patient-status), .patient-done > strong { opacity: 0.6; }
 
+
+.place-settings { display: flex; flex-direction: column; gap: 10px; }
+.place-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
+
+.mark { display: inline-flex; vertical-align: middle; margin-left: 6px; }
+.mark img, .mark-icon { width: 16px; height: 16px; }
+.no-show { color: var(--accent); }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.mark-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; margin: 0; }
+.mark-legend div { display: inline-flex; align-items: center; gap: 8px; }
+.mark-legend dt { margin: 0; }
+.mark-legend img { width: 16px; height: 16px; }
