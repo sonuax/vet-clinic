@@ -146,7 +146,6 @@ export function RecordForm({ pet, appointment, services, onClose, onSaved }: Pro
               <input
                 name="next_vaccination_date"
                 type="date"
-                className={nextDate ? 'filled' : 'empty-date'}
                 min={earliestNext(appointment.starts_at)}
                 value={nextDate}
                 onChange={(e) => setNextDate(e.target.value)}

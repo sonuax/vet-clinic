@@ -65,7 +65,6 @@
 /* фільтри з датами */
 .a-filters { display: flex; flex-wrap: wrap; align-items: end; gap: 12px 16px; }
 .a-filters .field { display: grid; gap: 6px; min-width: 0; font-size: 13px; font-weight: 700; }
-.a-filters input, .a-filters select { min-width: 0; height: 44px; padding: 0 14px; border: 1.5px solid var(--border); border-radius: 14px; background: var(--surface); color: var(--text); font: inherit; font-size: 15px; font-weight: 400; }
 
 @media (max-width: 1100px) {
   .a-kpi:nth-child(odd) { padding-left: 0; border-left: 0; }
@@ -99,5 +98,3 @@
 /* група галочок у формі лікаря */
 .a-group { display: grid; font-size: 13px; font-weight: 700; gap: 8px; margin: 0; padding: 0; border: 0; min-width: 0; }
 .a-group legend { padding: 0; margin-bottom: 6px; font-size: 13px; font-weight: 700; }
-.pet-form .a-check input[type='checkbox'] { width: 20px; height: 20px; min-width: 20px; padding: 0; border-radius: 6px; }
-.pet-form .a-check { justify-content: flex-start; }

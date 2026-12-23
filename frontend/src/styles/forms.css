@@ -1,0 +1,97 @@
+/* Єдиний вигляд полів форм: input, select, textarea (Chrome, Safari/WebKit, Firefox).
+   Правила в :where() мають нульову специфічність, тож будь-яке виключення (пошук у «пігулці», теги,
+   поле причини) просто перекриває їх у своєму файлі стилів. */
+
+:root {
+  /* стрілка списків: колір відповідає --text-muted (#5b6b66), бо змінні в data-URI не працюють */
+  --select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16' fill='none' stroke='%235b6b66' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E");
+}
+
+:where(input:not([type='checkbox'], [type='radio'], [type='file'], [type='range'], [type='color'], [type='hidden'], [type='submit'], [type='button'], [type='reset'], [type='image']), select, textarea) {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  height: 48px;
+  padding: 0 16px;
+  border: 1.5px solid var(--border);
+  border-radius: 14px;
+  background-color: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 16px;
+  font-weight: 400;
+  line-height: normal;
+}
+:where(textarea) { height: auto; padding: 12px 16px; resize: vertical; }
+:where(input, select, textarea)::placeholder { color: var(--text-muted); opacity: 1; }
+:where(input:not([type='checkbox'], [type='radio'], [type='file']), select, textarea):focus { border-color: var(--primary); outline: 1px solid var(--primary); outline-offset: 0; }
+input[type='checkbox'], input[type='radio'], input[type='range'] { accent-color: var(--primary); }
+
+/* списки: власна стрілка замість рідної (однаково в Safari, Chrome і Firefox) */
+select {
+  appearance: none;
+  -webkit-appearance: none;
+  padding-right: 40px;
+  border-radius: 14px;
+  background-image: var(--select-chevron);
+  background-repeat: no-repeat;
+  background-position: right 16px center;
+  background-size: 16px 16px;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+
+/* дати й час: у Safari внутрішні частини поля мають власний колір, тож задаємо його явно */
+input[type='date'], input[type='datetime-local'] {
+  accent-color: var(--primary);
+  appearance: none;
+  -webkit-appearance: none;
+  display: flex;
+  align-items: center;
+  text-align: left;
+}
+/* Safari: текст дати за замовчуванням притискається догори — вирівнюємо по центру висоти поля */
+input[type='date']::-webkit-datetime-edit-fields-wrapper,
+input[type='datetime-local']::-webkit-datetime-edit-fields-wrapper { display: flex; align-items: center; }
+input[type='date']::-webkit-date-and-time-value,
+input[type='datetime-local']::-webkit-date-and-time-value { min-height: 1.2em; text-align: left; }
+input[type='date']::-webkit-datetime-edit,
+input[type='date']::-webkit-datetime-edit-fields-wrapper,
+input[type='date']::-webkit-datetime-edit-day-field,
+input[type='date']::-webkit-datetime-edit-month-field,
+input[type='date']::-webkit-datetime-edit-year-field,
+input[type='date']::-webkit-datetime-edit-text,
+input[type='datetime-local']::-webkit-datetime-edit,
+input[type='datetime-local']::-webkit-datetime-edit-fields-wrapper,
+input[type='datetime-local']::-webkit-datetime-edit-day-field,
+input[type='datetime-local']::-webkit-datetime-edit-month-field,
+input[type='datetime-local']::-webkit-datetime-edit-year-field,
+input[type='datetime-local']::-webkit-datetime-edit-hour-field,
+input[type='datetime-local']::-webkit-datetime-edit-minute-field,
+input[type='datetime-local']::-webkit-datetime-edit-text {
+  color: var(--text);
+  padding: 0;
+}
+/* порожнє поле — приглушеним кольором, як підказки */
+input[type='date'][value=''],
+input[type='datetime-local'][value=''],
+input[type='date'][value='']::-webkit-datetime-edit,
+input[type='date'][value='']::-webkit-datetime-edit-fields-wrapper,
+input[type='date'][value='']::-webkit-datetime-edit-day-field,
+input[type='date'][value='']::-webkit-datetime-edit-month-field,
+input[type='date'][value='']::-webkit-datetime-edit-year-field,
+input[type='date'][value='']::-webkit-datetime-edit-text,
+input[type='datetime-local'][value='']::-webkit-datetime-edit,
+input[type='datetime-local'][value='']::-webkit-datetime-edit-fields-wrapper,
+input[type='datetime-local'][value='']::-webkit-datetime-edit-day-field,
+input[type='datetime-local'][value='']::-webkit-datetime-edit-month-field,
+input[type='datetime-local'][value='']::-webkit-datetime-edit-year-field,
+input[type='datetime-local'][value='']::-webkit-datetime-edit-hour-field,
+input[type='datetime-local'][value='']::-webkit-datetime-edit-minute-field,
+input[type='datetime-local'][value='']::-webkit-datetime-edit-text {
+  color: var(--text-muted);
+}
+
+/* у рядках фільтрів поля нижчі: 44px, ширина за змістом */
+:is(.filters, .a-filters) :is(input:not([type='checkbox'], [type='radio']), select) { height: 44px; width: auto; }
+.a-filters :is(input, select) { min-width: 0; }

@@ -71,7 +71,6 @@ export default function PatientsPage() {
           />
         </label>
         <select
-          className="status-filter"
           aria-label="Статус пацієнта"
           value={status ?? ''}
           onChange={(e) => (setStatus((e.target.value || null) as api.PatientStatus | null), setPage(0))}
