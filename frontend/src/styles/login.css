@@ -35,7 +35,6 @@
 .login-card { position: relative; align-self: flex-start; flex-shrink: 0; width: 400px; max-width: 100%; margin-top: clamp(16px, 13vh, 137px); display: flex; flex-direction: column; gap: 18px; padding: 32px; border-radius: 30px; background: var(--surface); }
 .login-card h2 { font-size: 52px; line-height: 0.9; }
 .field { display: grid; gap: 6px; font-size: 13px; font-weight: 700; }
-.field input { height: 48px; padding: 0 16px; border: 1.5px solid var(--border); border-radius: 14px; font-size: 16px; font-weight: 400; color: var(--text); }
 .login-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
 .remember { display: flex; align-items: center; gap: 8px; cursor: pointer; }
 .remember input { appearance: none; width: 20px; height: 20px; margin: 0; border: 1.5px solid var(--border); border-radius: 6px; cursor: pointer; }

@@ -43,8 +43,6 @@
 .pet-form h2 { font-size: 26px; font-weight: 900; overflow-wrap: break-word; }
 .drawer-close { flex-shrink: 0; width: 36px; height: 36px; border: 0; border-radius: 999px; background: var(--bg); color: var(--primary-dark); font-weight: 900; }
 .pet-form .field { display: grid; align-content: start; gap: 6px; font-size: 13px; font-weight: 700; }
-.pet-form input:not([type='file']), .pet-form textarea { width: 100%; min-width: 0; height: 48px; padding: 0 16px; border: 1.5px solid var(--border); border-radius: 14px; background: var(--surface); font: inherit; font-size: 16px; font-weight: 400; color: var(--text); }
-.pet-form textarea { height: auto; padding: 12px 16px; resize: vertical; }
 .health-title { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 18px; font-weight: 900; }
 .tags { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 6px 10px; border: 1.5px solid var(--border); border-radius: 14px; }
 .tags > span { display: flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; background: var(--accent); color: var(--surface); font-weight: 900; overflow-wrap: break-word; }
@@ -184,7 +182,7 @@
 .reason-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; color: var(--accent); }
 .reason-head label { color: var(--text); }
 .reason-box { display: flex; flex-direction: column; align-items: flex-end; padding: 12px 16px; border: 2px solid var(--primary); border-radius: 16px; }
-.reason-box textarea { width: 100%; border: 0; outline: 0; resize: vertical; font: inherit; color: var(--text); }
+.reason-box textarea { height: auto; padding: 0; border: 0; border-radius: 0; outline: 0; background: none; resize: vertical; }
 .reason-box:focus-within { outline: 2px solid var(--primary); outline-offset: 2px; }
 .summary-line strong { overflow-wrap: break-word; }
 
@@ -234,7 +232,7 @@
 .card-head { display: flex; flex-wrap: wrap; align-items: center; gap: 24px; padding: 24px; border-radius: 28px; border: 1px solid var(--border); background: var(--surface); }
 .card-head address { display: flex; flex-direction: column; font-style: normal; overflow-wrap: break-word; }
 .card-head address strong { font-size: 18px; font-weight: 900; }
-.search { max-width: 420px; height: 48px; padding: 0 16px; border: 1.5px solid var(--border); border-radius: 14px; font: inherit; }
+.search { max-width: 420px; }
 .record-link { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; }
 .record-link > span:nth-of-type(1) > * , .record-link strong + span { display: block; }
 
@@ -347,3 +345,7 @@
 @media (max-width: 719.98px) {
   .fact-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+/* fieldset як звичайне поле форми (Safari малює рамку й відступи за замовчуванням) */
+fieldset.field { min-width: 0; margin: 0; padding: 0; border: 0; }
+fieldset.field > legend { padding: 0; margin-bottom: 6px; }

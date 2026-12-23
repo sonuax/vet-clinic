@@ -31,7 +31,7 @@
 .filter { padding: 7px 14px; border: 0; border-radius: 999px; background: var(--bg); color: var(--primary-dark); font-size: 13px; font-weight: 900; }
 .filter[aria-pressed='true'] { background: var(--primary); color: var(--surface); }
 .search-box { display: flex; flex: 0 1 460px; align-items: center; gap: 10px; min-width: 0; height: 44px; padding: 0 18px; border-radius: 999px; background: var(--bg); }
-.search-box input { flex: 1; min-width: 0; border: 0; outline: 0; background: none; font: inherit; }
+.search-box input { flex: 1; width: auto; min-width: 0; height: auto; padding: 0; border: 0; border-radius: 0; outline: 0; background: none; font-size: inherit; }
 .search-box:focus-within { outline: 2px solid var(--primary); }
 .pager { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 
@@ -59,7 +59,6 @@
 .plan-grid { display: grid; grid-template-columns: minmax(0, 420px) minmax(0, 1fr); align-items: start; gap: 40px; }
 .plan-preview { padding-left: 40px; border-left: 1.5px solid var(--border); }
 .plan-grid .field, .page .field { display: grid; align-content: start; gap: 6px; font-size: 13px; font-weight: 700; }
-.plan-grid input, .plan-grid select { width: 100%; min-width: 0; height: 48px; padding: 0 16px; border: 1.5px solid var(--border); border-radius: 14px; background: var(--surface); color: var(--text); font: inherit; font-size: 16px; font-weight: 400; }
 .pet-chip { display: flex; align-items: center; gap: 10px; padding: 4px 16px 4px 4px; border-radius: 999px; background: var(--soft); font-size: 13px; font-weight: 900; }
 .dose-card { display: flex; flex-direction: column; gap: 6px; padding: 20px; border-radius: 22px; background: var(--primary); color: var(--surface); font-size: 20px; font-weight: 700; }
 .dose-card strong { display: flex; align-items: center; gap: 8px; color: var(--primary-light); }
@@ -138,8 +137,4 @@
 .state-TREATMENT svg { color: var(--success); }
 .state-DONE svg { color: var(--text-muted); }
 .patient-done .patient-pet, .patient-done > span:not(.patient-status), .patient-done > strong { opacity: 0.6; }
-.status-filter { height: 40px; padding: 0 12px; border: 1.5px solid var(--primary-light); border-radius: 999px; background: var(--surface); color: var(--text); font: inherit; font-weight: 700; }
 
-/* порожня дата — приглушеним кольором, як підказки */
-.field input.empty-date::-webkit-datetime-edit { color: var(--text-muted); }
-.field input.empty-date { color: var(--text-muted); }
