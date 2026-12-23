@@ -6,6 +6,7 @@ import alertIcon from '../../assets/plan-alert.svg'
 import moon from '../../assets/plan-moon.svg'
 import save from '../../assets/plan-save.svg'
 import scale from '../../assets/plan-scale.svg'
+import { notifyAttentionChanged } from '../../components/useAttention'
 import '../../styles/owner.css'
 import '../../styles/pages.css'
 import '../../styles/vet.css'
@@ -188,6 +189,7 @@ export default function NewPlanPage() {
         start_date: items.map((item) => dayKey(new Date(item.first_dose_at))).sort()[0],
         prescriptions: items,
       })
+      notifyAttentionChanged()
       navigate(`/vet/plans/${plan.id}`)
     } catch (err) {
       setError(message(err))
@@ -223,7 +225,7 @@ export default function NewPlanPage() {
           <img src={save} alt="" />
           Зберегти план
         </button>
-        {!preview && <span className="save-hint small muted" role="note">Спочатку натисніть «Попередній перегляд»</span>}
+        {!preview && <span className="save-hint small muted" role="note">Щоб зберегти план, спочатку перегляньте графік: натисніть «Попередній перегляд»</span>}
       </div>
       {error && <p className="error" role="alert">{error}</p>}
 
@@ -386,7 +388,7 @@ export default function NewPlanPage() {
                   return (
                     <li key={index} className={`tone-${index % 3}`}>
                       <strong>{item.name}</strong>
-                      <span className="muted">{[every(item), formula].filter(Boolean).join(' · ')}</span>
+                      <span className="muted">{[PLACES[item.place], every(item), formula].filter(Boolean).join(' · ')}</span>
                     </li>
                   )
                 })}

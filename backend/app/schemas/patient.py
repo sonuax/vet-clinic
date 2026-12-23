@@ -17,6 +17,8 @@ class Patient(BaseModel):
     last_visit: LastVisit | None
     on_treatment: bool
     vaccination_soon: bool
+    # останній минулий прийом — неявка
+    last_no_show: bool
     # обчислюється при кожному запиті, не зберігається
     status: PatientStatus
 
@@ -25,6 +27,38 @@ class PatientPage(Page[Patient]):
     # у всій клініці, без урахування пошуку й фільтра
     pets_total: int
     owners_total: int
+
+
+class UnclosedItem(BaseModel):
+    appointment_id: int
+    pet_id: int
+    pet_name: str
+    service: str | None
+    starts_at: datetime
+
+
+class NeedPlanItem(BaseModel):
+    pet_id: int
+    pet_name: str
+    record_id: int
+    # «Призначити лікування» доступне лише автору запису
+    can_plan: bool
+
+
+class MissedItem(BaseModel):
+    plan_id: int
+    plan_title: str
+    pet_id: int
+    pet_name: str
+    count: int
+
+
+class AttentionItems(BaseModel):
+    """Конкретні справи лікаря: те, що лічать лічильники в Attention."""
+
+    unclosed: list[UnclosedItem]
+    need_plan: list[NeedPlanItem]
+    missed: list[MissedItem]
 
 
 class Attention(BaseModel):

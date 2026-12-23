@@ -130,6 +130,15 @@ def set_photo(db: Session, actor: User, pet_id: int, content: bytes) -> tuple[Pe
     return pet, previous
 
 
+def remove_photo(db: Session, actor: User, pet_id: int) -> tuple[Pet, str | None]:
+    """Повертає тварину та ім'я прибраного файлу: його видаляють після commit."""
+    pet = get_pet(db, actor, pet_id)
+    previous = pet.photo
+    pet.photo = None
+    db.flush()
+    return pet, previous
+
+
 def delete_pet(db: Session, actor: User, pet_id: int) -> str | None:
     """Повертає ім'я файлу фото: його видаляють після commit."""
     pet = get_pet(db, actor, pet_id)

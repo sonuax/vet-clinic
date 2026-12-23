@@ -11,6 +11,26 @@ import '../../styles/vet.css'
 import { PetPhoto } from '../owner/PetPhoto'
 import { fullDate, joinFilled, number, plural } from '../owner/schedule'
 
+/** Календар із хрестиком: остання неявка (окрема від трикутника алергії) */
+function NoShowIcon() {
+  return (
+    <svg className="mark-icon no-show" width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <rect x="2.5" y="4" width="15" height="13.5" rx="3" />
+      <path d="M2.5 8.5h15M6.5 2.5v3M13.5 2.5v3M7.8 11.6l4.4 4.4M12.2 11.6l-4.4 4.4" />
+    </svg>
+  )
+}
+
+/** Позначка-іконка: підказка (title) і текст для екранних читачів */
+function Mark({ icon, label }: { icon: string | 'no-show'; label: string }) {
+  return (
+    <span className="mark" title={label}>
+      {icon === 'no-show' ? <NoShowIcon /> : <img src={icon} alt="" />}
+      <span className="sr-only">{label}</span>
+    </span>
+  )
+}
+
 const PAGE = 10
 const FILTERS: [api.PatientFilter | null, string][] = [
   [null, 'Усі'],
@@ -96,7 +116,7 @@ export default function PatientsPage() {
           <span>Статус</span>
         </div>
         <ul className="lined">
-          {data.items.map(({ pet, last_visit: visit, vaccination_soon: due, status: state }) => (
+          {data.items.map(({ pet, last_visit: visit, vaccination_soon: due, last_no_show: noShow, status: state }) => (
             <li key={pet.id}>
               <Link className={`patient tap${state === 'DONE' ? ' patient-done' : ''}`} to={`/vet/records/${pet.id}`}>
                 <span className="patient-pet">
@@ -104,7 +124,8 @@ export default function PatientsPage() {
                   <span>
                     <strong>
                       {pet.name}
-                      {pet.allergies.length > 0 && <img src={alert} alt="має алергію" title={`Алергія: ${pet.allergies.join(', ')}`} />}
+                      {pet.allergies.length > 0 && <Mark icon={alert} label={`Є алергії: ${pet.allergies.join(', ')}`} />}
+                      {noShow && <Mark icon="no-show" label="Остання неявка" />}
                     </strong>
                     <span className="small muted">{joinFilled([pet.species, pet.breed])}</span>
                   </span>
@@ -119,7 +140,7 @@ export default function PatientsPage() {
                 <strong className="small">{pet.weight_kg ? `${number(pet.weight_kg)} кг` : '—'}</strong>
                 <span className="patient-status">
                   <PatientStatusLabel status={state} />
-                  {due && <span className="status-tag due">Щеплення скоро</span>}
+                  {due && <span className="status-tag due" title="Щеплення скоро">Щеплення скоро</span>}
                 </span>
                 <img className="patient-chevron chev" src={chevron} alt="" />
               </Link>
@@ -128,6 +149,14 @@ export default function PatientsPage() {
         </ul>
       </div>
       {data.items.length === 0 && <p className="muted">Нікого не знайдено.</p>}
+      <dl className="mark-legend small muted" aria-label="Легенда позначок">
+        <div><img src={alert} alt="" /><dt>Є алергії</dt></div>
+        <div><NoShowIcon /><dt>Остання неявка</dt></div>
+        <div><span className="status-tag due">Щеплення скоро</span><dt>протягом 30 днів</dt></div>
+        {(Object.keys(api.PATIENT_STATUSES) as api.PatientStatus[]).map((value) => (
+          <div key={value}><PatientStatusLabel status={value} /></div>
+        ))}
+      </dl>
       <div className="pager small muted">
         <span>Показано {data.items.length} із {data.total}</span>
         {pages > 1 && (

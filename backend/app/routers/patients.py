@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends, Query
 
 from app.core.deps import CurrentUser, DbSession, PageParams, Search, require_roles
 from app.models import UserRole
-from app.schemas.patient import Attention, PatientPage
+from app.schemas.patient import Attention, AttentionItems, PatientPage
 from app.services import patients
 
 router = APIRouter(
@@ -32,3 +32,9 @@ def list_patients(
 def attention(db: DbSession, actor: CurrentUser):
     """Лічильники для лікаря; адміністратор бачить нулі (власних прийомів і пацієнтів у нього немає)."""
     return patients.attention(db, actor)
+
+
+@router.get("/attention/items", response_model=AttentionItems)
+def attention_items(db: DbSession, actor: CurrentUser):
+    """Список справ, що стоять за лічильниками: куди йти й що робити."""
+    return patients.attention_items(db, actor)

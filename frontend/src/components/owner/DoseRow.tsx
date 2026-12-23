@@ -29,9 +29,14 @@ export function DoseRow({ dose, isNext, petName, saving, onDone }: Props) {
       </span>
       {dose.status === 'PLANNED' && dose.place === 'CLINIC' && <span className="status-tag">у клініці</span>}
       {onDone && dose.status === 'PLANNED' && dose.place === 'HOME' && (
-        <button className="dose-done" disabled={saving} onClick={() => onDone(dose.id)}>
-          Виконано
-        </button>
+        <span className="dose-actions">
+          <button className="dose-done" disabled={saving} onClick={() => onDone(dose.id, 'DONE')}>
+            Виконано
+          </button>
+          <button className="dose-done dose-skip" disabled={saving} onClick={() => onDone(dose.id, 'SKIPPED')}>
+            Пропущено
+          </button>
+        </span>
       )}
       {dose.status === 'SKIPPED' && <span className="small muted">пропущено</span>}
       {onDone && <MarkChange dose={dose} saving={saving} onDone={onDone} />}

@@ -42,6 +42,11 @@ export async function request<T>(path: string, init: RequestInit = {}): Promise<
   return (await send(path, init)).json() as Promise<T>
 }
 
+/** Запит без тіла у відповіді (204) */
+export async function requestVoid(path: string, init: RequestInit = {}): Promise<void> {
+  await send(path, init)
+}
+
 /** Завантажує файл (потрібен токен, тому не просте посилання) і віддає браузеру як збереження */
 export async function download(path: string, filename: string): Promise<void> {
   const blob = await (await send(path, {})).blob()

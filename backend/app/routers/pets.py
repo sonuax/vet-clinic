@@ -61,6 +61,14 @@ def upload_photo(pet_id: PathId, file: UploadFile, db: DbSession, actor: Current
     return pet
 
 
+@router.delete("/{pet_id}/photo", response_model=PetRead)
+def remove_photo(pet_id: PathId, db: DbSession, actor: CurrentUser):
+    pet, previous = pets.remove_photo(db, actor, pet_id)
+    db.commit()
+    photos.delete(previous)
+    return pet
+
+
 @router.delete("/{pet_id}", status_code=204)
 def delete_pet(pet_id: PathId, db: DbSession, actor: PetRemover) -> None:
     photo = pets.delete_pet(db, actor, pet_id)

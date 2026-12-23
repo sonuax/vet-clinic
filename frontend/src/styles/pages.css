@@ -31,6 +31,9 @@
 .pet-state.urgent { color: var(--accent); }
 .text-button { display: inline-flex; flex-shrink: 0; align-items: center; gap: 4px; padding: 0; border: 0; background: none; color: var(--primary); font-size: 13px; font-weight: 900; }
 .text-button.danger { color: var(--accent); }
+.photo-remove { align-self: flex-start; margin-top: -8px; }
+.delete-zone { display: grid; gap: 10px; padding-top: 6px; border-top: 1px solid var(--border); }
+.delete-zone .text-button { justify-self: start; }
 .add-tile { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; width: 100%; height: 260px; border: 2px dashed var(--primary-light); border-radius: 24px; background: none; color: var(--primary-dark); font-size: 13px; font-weight: 900; }
 .add-tile span { display: grid; place-items: center; width: 48px; height: 48px; border-radius: 999px; background: var(--primary-light); }
 
@@ -96,9 +99,21 @@
 .cell strong { font-weight: 900; }
 .cell-name { overflow-wrap: break-word; color: var(--text-muted); }
 .cell.skipped .cell-name { text-decoration: line-through; }
-.cell.next { background: var(--accent); color: var(--surface); }
-.cell.next .cell-name { color: var(--surface); }
-.cell .dose-done { margin-top: 4px; padding: 2px 4px; }
+.cell-name {
+  /* без переносу по складах; довга назва обрізається трьома крапками */
+  overflow-wrap: normal; hyphens: manual; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; overflow: hidden;
+}
+.cell > span { overflow-wrap: normal; hyphens: manual; }
+/* акцентна картка: увесь текст білий, «у клініці» — з прозорістю 85% */
+.cell.next { background: var(--accent); }
+.cell.next, .cell.next * { color: var(--surface); }
+.cell.next .cell-place { color: color-mix(in srgb, var(--surface) 85%, transparent); }
+.cell.next .dose-done { color: var(--primary); }
+.cell.next .dose-done:hover:not(:disabled) { background: var(--surface); }
+.cell .dose-actions { display: flex; flex-direction: column; align-items: stretch; gap: 4px; margin-top: 4px; }
+.cell .dose-done { padding: 2px 4px; }
+.dose-actions { display: inline-flex; flex-wrap: wrap; gap: 6px; flex-shrink: 0; margin-left: auto; }
+.dose-done.dose-skip { border-color: var(--border); color: var(--text-muted); }
 .legend { display: flex; flex-wrap: wrap; gap: 16px; }
 .legend span { display: flex; align-items: center; gap: 6px; }
 .vaccines { display: flex; flex-direction: column; gap: 14px; margin: 0; padding: 0; list-style: none; }

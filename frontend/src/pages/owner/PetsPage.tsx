@@ -144,7 +144,12 @@ export default function PetsPage() {
 
       {editing !== null && (editing === 'new' || edited) && (
         <dialog className="drawer" ref={openModal} onClose={close} aria-label="Форма тварини">
-          <PetForm key={version} pet={edited} onSaved={saved} onPhotoFailed={(pet) => setEditing(pet.id)} onClose={close} />
+          <PetForm key={version} pet={edited} onSaved={saved} onPhotoFailed={(pet) => setEditing(pet.id)}
+            onDeleted={(pet) => {
+              setData((current) => current && { ...current, pets: current.pets.filter((item) => item.id !== pet.id) })
+              close()
+            }}
+            onClose={close} />
         </dialog>
       )}
     </div>

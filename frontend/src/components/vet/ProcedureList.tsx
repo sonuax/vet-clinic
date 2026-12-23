@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import * as api from '../../api/clinic'
+import { notifyAttentionChanged } from '../useAttention'
 import { dayKey, markedBy, shortDate, timeLabel } from '../../pages/owner/schedule'
 
 interface Props {
@@ -25,6 +26,7 @@ export function ProcedureList({ procedures, onChange, caption }: Props) {
     setError('')
     try {
       onChange(await api.markProcedure(id, status))
+      notifyAttentionChanged()
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Не вдалося відмітити')
     } finally {
