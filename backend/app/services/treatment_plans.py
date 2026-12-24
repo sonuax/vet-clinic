@@ -173,6 +173,8 @@ def update_prescription(
         treatment_schedule.regenerate(db, plan, prescription)
     if moves:
         treatment_schedule.move_unmarked(db, prescription)
+        # «вдома» має ще нагадування в момент процедури, «у клініці» — ні
+        reminders.sync_plan(db, plan)
     return prescription
 
 

@@ -14,9 +14,12 @@ const KIND_ICON: Record<ReminderKind, string> = {
   APPOINTMENT_24H: calendarIcon,
   APPOINTMENT_2H: calendarIcon,
   PROCEDURE: pillIcon,
+  PROCEDURE_DUE: pillIcon,
   VACCINATION: syringe,
   NEXT_VACCINATION: syringe,
   FOLLOW_UP: calendarIcon,
+  VISIT_CANCELLED: calendarIcon,
+  VISIT_MOVED: calendarIcon,
 }
 const CHANNEL: Record<ReminderChannel, { icon: string; label: string }> = {
   TELEGRAM: { icon: send, label: 'Telegram' },
@@ -71,7 +74,7 @@ export function ReminderGroups({
               const withDate = direction === 'upcoming' && dayKey(event.at) > tomorrow
               return (
                 <li key={event.key} className={`row reminder${unread ? ' unread' : ''}`}>
-                  <PetPhoto pet={{ name: event.petName, species: event.petSpecies, photo_url: event.petPhoto }} size={44} />
+                  <PetPhoto pet={{ name: event.petName, species: event.petSpecies, species_group: event.petGroup, photo_url: event.petPhoto }} size={44} />
                   <span className="row-body">
                     <strong>
                       <img src={KIND_ICON[event.kind]} alt="" />
@@ -96,7 +99,7 @@ export function ReminderGroups({
                         )
                       })}
                     </span>
-                    <span className="reminder-lead small" title="За скільки до події надійде нагадування">{LEAD[event.kind]}</span>
+                    <span className="reminder-lead small" title="Коли або чому надходить нагадування">{LEAD[event.kind]}</span>
                     <span className="send-time small muted">
                       <img src={clock} alt="" />
                       {withDate && `${shortDate(event.at)} · `}

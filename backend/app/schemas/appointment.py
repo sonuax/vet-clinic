@@ -5,7 +5,7 @@ from typing import Annotated, ClassVar
 from pydantic import AfterValidator, AwareDatetime, BaseModel
 
 from app.models import AppointmentStatus
-from app.schemas.common import Id, InputModel, ORMModel, PatchModel, Str500
+from app.schemas.common import Id, InputModel, ORMModel, PatchModel, Str255, Str500
 
 
 def reasonable_year(value: datetime) -> datetime:
@@ -37,6 +37,8 @@ class AppointmentUpdate(PatchModel):
     ends_at: Moment | None = None
     status: AppointmentStatus | None = None
     reason: Str500 | None = None
+    # обов'язкова разом зі статусом CANCELLED_BY_CLINIC
+    cancel_reason: Str255 | None = None
 
 
 class AppointmentRead(ORMModel):
@@ -48,6 +50,7 @@ class AppointmentRead(ORMModel):
     ends_at: datetime
     status: AppointmentStatus
     reason: str | None
+    cancel_reason: str | None
 
 
 class Slot(BaseModel):
@@ -61,3 +64,5 @@ class AvailableSlots(BaseModel):
     date: dt.date
     duration_minutes: int
     slots: list[Slot]
+    # чому слотів немає: клініка зачинена або лікар відсутній
+    note: str | None = None

@@ -4,6 +4,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.models import (
+    CANCELLED_STATUSES,
     Appointment,
     AppointmentStatus,
     MedicalRecord,
@@ -111,7 +112,7 @@ def create_record(db: Session, actor: User, data: MedicalRecordCreate) -> Medica
     used = select(MedicalRecord.id).where(MedicalRecord.appointment_id == appointment.id)
     if db.scalar(used) is not None:
         raise ConflictError("Для цього прийому вже є медичний запис")
-    if appointment.status in (AppointmentStatus.CANCELLED, AppointmentStatus.NO_SHOW):
+    if appointment.status in (*CANCELLED_STATUSES, AppointmentStatus.NO_SHOW):
         raise ConflictError("Прийом скасовано або тварина не з’явилася")
     if appointment.starts_at > scheduling.now():
         raise InvalidDataError("Прийом ще не почався")

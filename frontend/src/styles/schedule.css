@@ -1,0 +1,23 @@
+/* розклад клініки: закриті дати, відсутність лікарів, зачеплені прийоми */
+.schedule-form { display: grid; gap: 12px; max-width: 520px; }
+.schedule-form .btn { justify-self: start; }
+.schedule-row { display: flex; align-items: center; gap: 12px; }
+.schedule-row .row-body { flex: 1 1 auto; min-width: 0; }
+.schedule-row .row-body > * { display: block; overflow-wrap: break-word; }
+
+.affected-panel { display: flex; flex-direction: column; gap: 8px; padding: 16px; border-radius: 20px; background: color-mix(in srgb, var(--accent) 6%, var(--surface)); }
+.affected-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 20px; }
+.affected-main { flex: 1 1 260px; min-width: 0; }
+.affected-main > * { display: block; overflow-wrap: break-word; }
+.affected-cause { color: var(--accent); }
+.affected-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.affected-actions select { width: 240px; height: 44px; }
+.affected-row > .error { flex: 1 1 100%; }
+
+.clinic-cancel { display: grid; flex: 1 1 280px; gap: 8px; min-width: 0; }
+.clinic-cancel .confirm { display: flex; flex-wrap: wrap; gap: 8px; }
+
+@media (max-width: 599.98px) {
+  .affected-actions { flex: 1 1 100%; }
+  .affected-actions select { flex: 1 1 100%; width: 100%; }
+}

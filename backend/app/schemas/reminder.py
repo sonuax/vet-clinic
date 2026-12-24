@@ -21,6 +21,7 @@ class ReminderRead(BaseModel):
     pet_id: int
     pet_name: str
     pet_species: str
+    pet_species_group: str
     pet_photo_url: str | None
     owner_name: str
     appointment_id: int | None
@@ -28,7 +29,9 @@ class ReminderRead(BaseModel):
     medical_record_id: int | None = None
     # лікар прийому чи запису: для «Записатися» на повторний огляд до того самого лікаря
     vet_id: int | None = None
-    # для нагадувань про процедуру: де виконується й чи вже відмічена (кнопки «Дав» / «Пропустив»)
+    # послуга прийому: для «Обрати інший час» після скасування клінікою
+    service_id: int | None = None
+    # для нагадувань про процедуру: де виконується й чи вже відмічена (кнопки «Виконано» / «Пропущено»)
     procedure_place: TreatmentPlace | None = None
     procedure_status: ProcedureStatus | None = None
 

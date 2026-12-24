@@ -1,5 +1,5 @@
 /* Дати в часовому поясі клініки. Графік лікування рахує бекенд. */
-import type { MedicalRecord, Prescription, Procedure } from '../../api/clinic'
+import type { Appointment, MedicalRecord, Prescription, Procedure } from '../../api/clinic'
 
 const TIME_ZONE = 'Europe/Kyiv'
 const HOUR = 3_600_000
@@ -68,7 +68,16 @@ export const VISIT_STATUS = {
   COMPLETED: 'Лікар ще не додав висновок',
   CANCELLED: 'Скасовано',
   NO_SHOW: 'Не з’явилися',
+  CANCELLED_BY_CLINIC: 'Скасовано клінікою',
 }
+
+/** Стан візиту власника; для скасованого клінікою — з причиною */
+export const visitStatus = (item: Pick<Appointment, 'status' | 'cancel_reason'>) =>
+  item.status === 'CANCELLED_BY_CLINIC' && item.cancel_reason ? `Скасовано клінікою: ${item.cancel_reason}` : VISIT_STATUS[item.status]
+
+/** Форма запису з тією самою твариною й послугою (після скасування клінікою) */
+export const bookAgainUrl = (petId: number, serviceId: number | null) =>
+  `/owner/appointments/new?pet=${petId}${serviceId ? `&service=${serviceId}` : ''}`
 
 /** Форма запису на повторний огляд: тварина, «Профілактичний огляд» і той самий лікар */
 export const followUpUrl = (petId: number, vetId: number | null) =>
@@ -135,4 +144,28 @@ export function markedBy(item: Pick<Procedure, 'status' | 'completed_at' | 'comp
   const at = new Date(item.completed_at)
   const when = dayKey(at) === dayKey(new Date()) ? timeLabel(at) : `${shortDate(at)} ${timeLabel(at)}`
   return `відмітка: ${item.completed_by_name}, ${when}`
+}
+
+export type TimeUnit = 'hour' | 'day' | 'week'
+export const UNIT_HOURS: Record<TimeUnit, number> = { hour: 1, day: 24, week: 168 }
+export const UNIT_LABEL: Record<TimeUnit, string> = { hour: 'години', day: 'дні', week: 'тижні' }
+
+/** Найбільша одиниця, у якій значення ціле: 168 год → 1 тиждень, 36 год → 36 годин */
+export function splitHours(hours: number): { value: number; unit: TimeUnit } {
+  const unit = (['week', 'day'] as const).find((item) => hours % UNIT_HOURS[item] === 0) ?? 'hour'
+  return { value: hours / UNIT_HOURS[unit], unit }
+}
+
+/** «кожні 12 год», «щодня», «щотижня», «кожні 2 тижні» */
+export function intervalLabel(hours: number) {
+  const { value, unit } = splitHours(hours)
+  if (unit === 'hour') return value === 1 ? 'щогодини' : `кожні ${value} год`
+  if (value === 1) return unit === 'day' ? 'щодня' : 'щотижня'
+  return `кожні ${value} ${unit === 'day' ? plural(value, 'день', 'дні', 'днів') : plural(value, 'тиждень', 'тижні', 'тижнів')}`
+}
+
+/** «10 днів», «4 тижні» */
+export function durationLabel(days: number) {
+  const { value, unit } = splitHours(days * 24)
+  return `${value} ${unit === 'week' ? plural(value, 'тиждень', 'тижні', 'тижнів') : plural(value, 'день', 'дні', 'днів')}`
 }

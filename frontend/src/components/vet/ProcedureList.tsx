@@ -42,6 +42,8 @@ export function ProcedureList({ procedures, onChange, readOnly, caption }: Props
       <ul className="lined">
         {procedures.map((item) => {
           const at = new Date(item.scheduled_at)
+          // «вдома» без відмітки до кінця дня: власник не відмітив
+          const unmarked = item.place === 'HOME' && item.status === 'PLANNED' && dayKey(at) < today
           return (
             <li key={item.id} className="procedure">
               <span className="procedure-time">
@@ -65,7 +67,7 @@ export function ProcedureList({ procedures, onChange, readOnly, caption }: Props
                 </span>
               ) : (
                 <span className="procedure-actions">
-                  <span className={item.status === 'SKIPPED' ? 'status-tag missed' : 'status-tag'}>{DONE[item.status]}</span>
+                  <span className={item.status === 'SKIPPED' || unmarked ? 'status-tag missed' : 'status-tag'}>{unmarked ? 'не відмічено' : DONE[item.status]}</span>
                   {/* лікар виправляє або скасовує лише свої відмітки «у клініці» */}
                   {!readOnly && item.place === 'CLINIC' && item.status !== 'PLANNED' && (
                     <>

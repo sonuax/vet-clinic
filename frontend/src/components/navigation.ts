@@ -1,6 +1,7 @@
 import type { Role } from '../api/auth'
 import bell from '../assets/tab-bell.svg'
 import calendar from '../assets/tab-calendar.svg'
+import clock from '../assets/clock.svg'
 import chart from '../assets/tab-chart.svg'
 import clipboard from '../assets/tab-clipboard.svg'
 import home from '../assets/tab-home.svg'
@@ -37,6 +38,7 @@ export const TABS: Record<Role, Tab[]> = {
     { path: 'users', label: 'Користувачі', short: 'Люди', icon: users },
     { path: 'services', label: 'Послуги', icon: tag },
     { path: 'appointments', label: 'Прийоми', icon: calendar },
+    { path: 'schedule', label: 'Розклад клініки', short: 'Розклад', icon: clock },
     { path: 'reports', label: 'Звіти', icon: clipboard },
   ],
 }

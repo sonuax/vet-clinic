@@ -200,8 +200,8 @@ def bot(monkeypatch, db, world):
     return log
 
 
-def deliver_telegram(db, monkeypatch):
-    now = datetime(2027, 1, 10, 7, 35, tzinfo=timezone.utc)  # за 25 хв до процедур о 08:00
+def deliver_telegram(db, monkeypatch, hour=7, minute=35):
+    now = datetime(2027, 1, 10, hour, minute, tzinfo=timezone.utc)  # типово за 25 хв до процедур о 08:00
     monkeypatch.setattr(scheduling, "now", lambda: now)
     reminders.process_due(db)
 
@@ -210,12 +210,17 @@ def test_home_reminder_has_buttons_and_clinic_has_none(client, world, plan, bot,
     # план створено до підключення в `bot`; приводимо нагадування у відповідність
     reminders.sync_owner(db, world.owner)
     db.commit()
+    # за 30 хв — усі без кнопок
     deliver_telegram(db, monkeypatch)
-    sent = {text.split("\n")[0]: buttons for _, text, buttons in bot["messages"]}
-    pasta = next(v for k, v in sent.items() if "Паста" in k)
-    assert [label for label, _ in pasta] == ["✓ Дав", "Пропустив"]
-    assert all(data.startswith("p:") for _, data in pasta)
-    assert all(b is None for k, b in sent.items() if "Паста" not in k)
+    assert sum("за 30 хв" in text for _, text, _ in bot["messages"]) == 3
+    assert all(buttons is None for _, _, buttons in bot["messages"])
+    # у момент процедури — друге, лише для «вдома», з кнопками
+    bot["messages"].clear()
+    deliver_telegram(db, monkeypatch, 8, 1)
+    [(_, text, buttons)] = bot["messages"]
+    assert "Паста" in text and "час процедури о 10:00" in text and "за 30 хв" not in text
+    assert [label for label, _ in buttons] == ["✓ Виконано", "Пропущено"]
+    assert all(data.startswith("p:") for _, data in buttons)
 
 
 def press(db, chat_id, data, message_id=5):

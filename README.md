@@ -52,6 +52,9 @@ npm run dev
 Для справжньої пошти вкажіть свій SMTP: `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`,
 `SMTP_FROM`, `SMTP_STARTTLS=true`.
 
+**Посилання в повідомленнях.** `SITE_URL` — адреса сайту для «Обрати інший час» (типово
+`http://localhost:5173`). У Telegram посилання стає кнопкою лише для публічної `https`-адреси.
+
 **Telegram-бот.**
 1. У Telegram відкрийте @BotFather → `/newbot` → задайте назву й ім'я (на `bot`). Отримаєте токен.
 2. Запишіть у `backend/.env`: `TELEGRAM_BOT_TOKEN=<токен>` (за потреби `TELEGRAM_BOT_USERNAME=<ім'я без @>`;

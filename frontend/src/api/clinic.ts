@@ -8,6 +8,9 @@ export interface Page<T> {
 export interface Pet {
   id: number
   name: string
+  /** за групою підбирають лікаря */
+  species_group: SpeciesGroup
+  /** для показу: уточнення («хом'як») або назва групи */
   species: string
   breed: string | null
   sex: 'MALE' | 'FEMALE' | 'UNKNOWN'
@@ -21,7 +24,7 @@ export interface Pet {
   owner: { full_name: string; email: string; phone: string | null }
 }
 
-export type PetInput = Pick<Pet, 'name' | 'species' | 'breed' | 'sex' | 'microchip' | 'birth_date' | 'allergies' | 'chronic_conditions' | 'notes'> & {
+export type PetInput = Pick<Pet, 'name' | 'species_group' | 'species' | 'breed' | 'sex' | 'microchip' | 'birth_date' | 'allergies' | 'chronic_conditions' | 'notes'> & {
   weight_kg: number | null
 }
 
@@ -32,8 +35,11 @@ export interface Appointment {
   service_id: number | null
   starts_at: string
   ends_at: string
-  status: 'SCHEDULED' | 'COMPLETED' | 'CANCELLED' | 'NO_SHOW'
+  /** CANCELLED — скасував власник, CANCELLED_BY_CLINIC — клініка (з cancel_reason) */
+  status: 'SCHEDULED' | 'COMPLETED' | 'CANCELLED' | 'NO_SHOW' | 'CANCELLED_BY_CLINIC'
+  /** «Що турбує?» або «Коментар для лікаря» */
   reason: string | null
+  cancel_reason: string | null
 }
 
 export interface Named {
@@ -59,6 +65,7 @@ export interface Service extends Named {
 
 /** Групи видів, які приймає лікар; порожній список — усі види */
 export const SPECIES_GROUPS = ['кіт', 'собака', 'птах', 'гризун', 'інше'] as const
+export type SpeciesGroup = (typeof SPECIES_GROUPS)[number]
 
 export interface Vet {
   id: number
@@ -282,7 +289,7 @@ export const fetchAttention = () => request<Attention>('/patients/attention')
 export interface AttentionItems {
   unclosed: { appointment_id: number; pet_id: number; pet_name: string; service: string | null; starts_at: string }[]
   need_plan: { pet_id: number; pet_name: string; record_id: number; can_plan: boolean }[]
-  missed: { plan_id: number; plan_title: string; pet_id: number; pet_name: string; count: number }[]
+  missed: { plan_id: number; plan_title: string; pet_id: number; pet_name: string; count: number; unmarked: number }[]
 }
 export const fetchAttentionItems = () => request<AttentionItems>('/patients/attention/items')
 
@@ -310,9 +317,9 @@ export const uploadPetPhoto = (id: number, file: File) => {
 }
 
 export const fetchSlots = (vetId: number, date: string, serviceId: number) =>
-  request<{ slots: { starts_at: string }[] }>(
+  request<{ slots: { starts_at: string }[]; note: string | null }>(
     `/appointments/available-slots?vet_id=${vetId}&date=${date}&service_id=${serviceId}`,
-  ).then((data) => data.slots)
+  )
 export const createAppointment = (data: { pet_id: number; vet_id: number; service_id: number; starts_at: string; reason?: string }) =>
   request<Appointment>('/appointments', json('POST', data))
 export const cancelAppointment = (id: number) =>

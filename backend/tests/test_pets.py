@@ -23,7 +23,7 @@ def test_foreign_pet_is_hidden_from_owner(client, world, method):
 
 
 def test_owner_creates_only_own_pet(client, world):
-    data = {"name": "Мурка", "species": "Кіт"}
+    data = {"name": "Мурка", "species_group": "кіт"}
     response = client.post("/api/pets", json=data, headers=world.auth["owner"])
     assert response.status_code == 201
     assert response.json()["owner_id"] == world.owner.id
@@ -34,7 +34,7 @@ def test_owner_creates_only_own_pet(client, world):
 
 @pytest.mark.parametrize("role", ["vet", "admin"])
 def test_staff_must_name_an_owner(client, world, role):
-    data = {"name": "Мурка", "species": "Кіт"}
+    data = {"name": "Мурка", "species_group": "кіт"}
     headers = world.auth[role]
     assert client.post("/api/pets", json=data, headers=headers).status_code == 422
     wrong = data | {"owner_id": world.vet.id}

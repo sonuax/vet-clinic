@@ -6,6 +6,7 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base, TZDateTime, str_enum
 from app.models.enums import UserRole
+from app.models.pet import SPECIES_GROUPS
 
 
 # які послуги надає лікар (лікар ↔ послуга)
@@ -16,9 +17,6 @@ vet_services = Table(
     Column("service_id", ForeignKey("services.id", ondelete="CASCADE"), primary_key=True),
     Index("ix_vet_services_service_id", "service_id"),
 )
-
-# групи видів, які приймає лікар; порожній список — усі види
-SPECIES_GROUPS = ("кіт", "собака", "птах", "гризун", "інше")
 
 
 class User(Base):

@@ -45,20 +45,20 @@ export default function BookingPage() {
 
 function Booking({ data }: { data: Data }) {
   const navigate = useNavigate()
-  // ?pet=id; з нагадування про повторний огляд ще &visit=follow-up&vet=id
+  // ?pet=id&service=id — «Обрати інший час» після скасування клінікою; з нагадування про повторний огляд ще &visit=follow-up&vet=id
   const [params] = useSearchParams()
   const requested = Number(params.get('pet'))
   const followUp = params.get('visit') === 'follow-up'
   const wantedVet = Number(params.get('vet')) || undefined
   const [petId, setPetId] = useState((data.pets.find((item) => item.id === requested) ?? data.pets[0])?.id)
-  const [serviceId, setServiceId] = useState(((followUp && data.services.find((item) => item.name === FOLLOW_UP_SERVICE)) || data.services[0])?.id)
+  const [serviceId, setServiceId] = useState(((followUp && data.services.find((item) => item.name === FOLLOW_UP_SERVICE)) || data.services.find((item) => item.id === Number(params.get('service'))) || data.services[0])?.id)
   const [vetId, setVetId] = useState<number | undefined>(wantedVet)
   // лікарі, які надають обрану послугу й приймають вид тварини; null — ще завантажуються
   const [eligible, setEligible] = useState<{ key: string; vets: api.Vet[] } | null>(null)
   const today = dayKey(new Date())
   const [week, setWeek] = useState(0)
   const [day, setDay] = useState(isSunday(today) ? addDays(today, 1) : today)
-  const [loaded, setLoaded] = useState<{ key: string; slots: string[] } | null>(null)
+  const [loaded, setLoaded] = useState<{ key: string; slots: string[]; note: string | null } | null>(null)
   const [time, setTime] = useState('')
   const [version, setVersion] = useState(0)
   const [error, setError] = useState('')
@@ -96,7 +96,7 @@ function Booking({ data }: { data: Data }) {
     let cancelled = false
     api
       .fetchSlots(vetId, day, serviceId)
-      .then((items) => !cancelled && setLoaded({ key, slots: items.map((slot) => slot.starts_at) }))
+      .then(({ slots: items, note }) => !cancelled && setLoaded({ key, slots: items.map((slot) => slot.starts_at), note }))
       .catch((err) => !cancelled && setError(message(err)))
     return () => {
       cancelled = true
@@ -108,7 +108,7 @@ function Booking({ data }: { data: Data }) {
   const vet = data.vets.find((item) => item.id === vetId)
   const selected = slots?.includes(time) ? time : ''
   const needsReason = service?.requires_reason ?? false
-  const complaint = needsReason ? reason.trim() : ''
+  const complaint = reason.trim()
   const described = !needsReason || complaint !== ''
 
   if (!pet) {
@@ -169,18 +169,16 @@ function Booking({ data }: { data: Data }) {
           ))}
         </div>
 
-        {needsReason && (
-          <div className="reason">
-            <div className="reason-head">
-              <label className="block-title" htmlFor="reason">Що турбує?</label>
-              <span className="small">обов’язково для прийому при захворюванні</span>
-            </div>
-            <div className="reason-box">
-              <textarea id="reason" required rows={2} maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} />
-              <span className="small muted">{reason.length} / 500</span>
-            </div>
+        <div className={needsReason ? 'reason' : 'reason optional'}>
+          <div className="reason-head">
+            <label className="block-title" htmlFor="reason">{needsReason ? 'Що турбує?' : 'Коментар для лікаря'}</label>
+            <span className="small">{needsReason ? 'обов’язково для цієї послуги' : 'необов’язково'}</span>
           </div>
-        )}
+          <div className="reason-box">
+            <textarea id="reason" required={needsReason} rows={2} maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} />
+            <span className="small muted">{reason.length} / 500</span>
+          </div>
+        </div>
 
         <h2 className="block-title">Лікар, дата і час</h2>
         <div className="chips">
@@ -230,7 +228,7 @@ function Booking({ data }: { data: Data }) {
           ))}
         </div>
         {!slots && <p className="muted">Шукаємо вільний час…</p>}
-        {slots?.length === 0 && <p className="muted">На цей день вільного часу немає. Оберіть інший.</p>}
+        {slots?.length === 0 && <p className="muted">{loaded?.note ? `${loaded.note}. Оберіть інший день.` : 'На цей день вільного часу немає. Оберіть інший.'}</p>}
         {slots && slots.length > 0 && (
           <div className="slots">
             {slots.map((slot) => (
@@ -287,7 +285,7 @@ function Booking({ data }: { data: Data }) {
         <SummaryLine icon={summaryService} label="Послуга">
           {service ? `${service.name} · ${service.duration_minutes} хв` : '—'}
         </SummaryLine>
-        {complaint && <SummaryLine icon={summaryComplaint} label="Скарга">{complaint}</SummaryLine>}
+        {complaint && <SummaryLine icon={summaryComplaint} label={needsReason ? 'Скарга' : 'Коментар'}>{complaint}</SummaryLine>}
         <SummaryLine icon={summaryVet} label="Лікар">
           {vet ? joinFilled([vet.full_name, vet.specialization], ', ') : '—'}
         </SummaryLine>

@@ -136,7 +136,7 @@ def names(page):
 
 def test_patient_search_and_species_filters(client, world, db):
     client.post(
-        "/api/pets", json={"name": "Бобік", "species": "Пес"}, headers=world.auth["owner"]
+        "/api/pets", json={"name": "Бобік", "species_group": "собака", "species": "Пес"}, headers=world.auth["owner"]
     )
     adopt_all(db, world)
     page = patients(client, world)
@@ -158,7 +158,7 @@ def test_patient_search_by_phone(client, world, db):
 
 
 def test_vet_sees_only_own_patients(client, world, appointment):
-    client.post("/api/pets", json={"name": "Бобік", "species": "Пес"}, headers=world.auth["owner"])
+    client.post("/api/pets", json={"name": "Бобік", "species_group": "собака", "species": "Пес"}, headers=world.auth["owner"])
     page = patients(client, world, "vet")
     # прийом є лише в Барсика; пошук і лічильники теж рахуються лише по пацієнтах лікаря
     assert names(page) == {"Барсик"} and page["total"] == page["pets_total"] == 1

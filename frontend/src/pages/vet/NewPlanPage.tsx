@@ -11,7 +11,7 @@ import '../../styles/owner.css'
 import '../../styles/pages.css'
 import '../../styles/vet.css'
 import { PetPhoto } from '../owner/PetPhoto'
-import { addDays, dayKey, dayLabel, fromClinicInput, fromKey, fullDate, number, plural, shortDate, timeLabel, toClinicInput, weekdayLabel } from '../owner/schedule'
+import { addDays, dayKey, dayLabel, fromClinicInput, fromKey, fullDate, number, plural, shortDate, timeLabel, toClinicInput, weekdayLabel, durationLabel, intervalLabel, splitHours, UNIT_HOURS, UNIT_LABEL, type TimeUnit } from '../owner/schedule'
 
 const KINDS = { MEDICATION: 'Препарат', PROCEDURE: 'Процедура', VACCINATION: 'Вакцинація' }
 const NAME_LABEL = { MEDICATION: 'Назва препарату', PROCEDURE: 'Назва процедури', VACCINATION: 'Назва вакцини' }
@@ -31,7 +31,9 @@ const empty = () => ({
   unit: UNITS[0],
   rate: '',
   interval: '',
+  intervalUnit: 'hour' as TimeUnit,
   duration: '',
+  durationUnit: 'day' as Exclude<TimeUnit, 'hour'>,
   missed: 'NONE' as api.MissedPolicy,
   first: `${addDays(dayKey(new Date()), 1)}T09:00`,
 })
@@ -40,7 +42,7 @@ type Draft = ReturnType<typeof empty>
 const message = (err: unknown) => (err instanceof Error ? err.message : 'Сталася помилка')
 const every = (item: api.PrescriptionInput) =>
   item.interval_hours && item.duration_days
-    ? `кожні ${item.interval_hours} год · ${item.duration_days} ${plural(item.duration_days, 'день', 'дні', 'днів')}`
+    ? `${intervalLabel(item.interval_hours)} · ${durationLabel(item.duration_days)}`
     : `одноразово ${shortDate(new Date(item.first_dose_at))}`
 
 /** Призначення → поля форми; режим дози визначає dose_mg_per_kg */
@@ -48,6 +50,9 @@ function toDraft(item: api.PrescriptionInput): Draft {
   const text = item.dosage ?? ''
   const unit = UNITS.find((value) => text.endsWith(` ${value}`))
   const qty = unit ? text.slice(0, -unit.length - 1) : ''
+  // у найбільшій цілій одиниці: 168 год → 1 тиждень
+  const interval = item.interval_hours ? splitHours(item.interval_hours) : null
+  const duration = item.duration_days ? splitHours(item.duration_days * 24) : null
   const fixed = item.kind === 'MEDICATION' && item.dose_mg_per_kg === null && Boolean(unit) && Number(qty.replace(',', '.')) > 0
   return {
     name: item.name,
@@ -57,8 +62,10 @@ function toDraft(item: api.PrescriptionInput): Draft {
     qty: fixed ? qty : '',
     unit: fixed ? unit! : UNITS[0],
     rate: item.dose_mg_per_kg !== null ? String(item.dose_mg_per_kg) : '',
-    interval: item.interval_hours ? String(item.interval_hours) : '',
-    duration: item.duration_days ? String(item.duration_days) : '',
+    interval: interval ? String(interval.value) : '',
+    intervalUnit: interval?.unit ?? 'hour',
+    duration: duration ? String(duration.value) : '',
+    durationUnit: duration?.unit === 'week' ? 'week' : 'day',
     missed: item.on_missed,
     first: toClinicInput(item.first_dose_at),
   }
@@ -126,8 +133,8 @@ export default function NewPlanPage() {
     place: draft.place,
     // без інтервалу «кінця курсу» немає
     on_missed: Number(draft.interval) ? draft.missed : 'NONE',
-    interval_hours: Number(draft.interval) || null,
-    duration_days: Number(draft.duration) || null,
+    interval_hours: Number(draft.interval) * UNIT_HOURS[draft.intervalUnit] || null,
+    duration_days: (Number(draft.duration) * UNIT_HOURS[draft.durationUnit]) / 24 || null,
     first_dose_at: fromClinicInput(draft.first),
   })
 
@@ -307,14 +314,24 @@ export default function NewPlanPage() {
                   <input maxLength={100} value={draft.dosage} onChange={set('dosage')} />
                 </label>
               )}
-              <label className="field">
-                Інтервал, год
-                <input type="number" min="1" max="8760" step="1" value={draft.interval} onChange={set('interval')} />
-              </label>
-              <label className="field">
-                Тривалість, днів
-                <input type="number" min="1" max="3650" step="1" value={draft.duration} onChange={set('duration')} />
-              </label>
+              <div className="field">
+                <label htmlFor="interval">Інтервал</label>
+                <div className="unit-field">
+                  <input id="interval" type="number" min="1" max={Math.floor(8760 / UNIT_HOURS[draft.intervalUnit])} step="1" value={draft.interval} onChange={set('interval')} />
+                  <select aria-label="Одиниця інтервалу" value={draft.intervalUnit} onChange={set('intervalUnit')}>
+                    {(['hour', 'day', 'week'] as const).map((unit) => <option key={unit} value={unit}>{UNIT_LABEL[unit]}</option>)}
+                  </select>
+                </div>
+              </div>
+              <div className="field">
+                <label htmlFor="duration">Тривалість</label>
+                <div className="unit-field">
+                  <input id="duration" type="number" min="1" max={Math.floor((3650 * 24) / UNIT_HOURS[draft.durationUnit])} step="1" value={draft.duration} onChange={set('duration')} />
+                  <select aria-label="Одиниця тривалості" value={draft.durationUnit} onChange={set('durationUnit')}>
+                    {(['day', 'week'] as const).map((unit) => <option key={unit} value={unit}>{UNIT_LABEL[unit]}</option>)}
+                  </select>
+                </div>
+              </div>
               <label className="field">
                 Перший раз
                 <input type="datetime-local" required min={toClinicInput(new Date().toISOString())} value={draft.first} onChange={set('first')} />

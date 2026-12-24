@@ -65,6 +65,12 @@ def test_series_count(client, world):
     assert len(preview(client, world, rx(interval_hours=None))["procedures"]) == 1
 
 
+def test_weekly_for_four_weeks(client, world):
+    # форма: «1 тиждень» × «4 тижні» → 168 год і 28 днів
+    result = preview(client, world, rx(interval_hours=168, duration_days=28))
+    assert times(result) == [utc("2027-01-10T08:00") + timedelta(weeks=week) for week in range(4)]
+
+
 @pytest.mark.parametrize("interval,days,count", [(10, 1, 2), (7, 2, 6), (48, 1, 1)])
 def test_duration_not_divisible_by_interval(interval, days, count):
     assert len(treatment_schedule.series(utc("2027-01-10T08:00"), interval, days)) == count

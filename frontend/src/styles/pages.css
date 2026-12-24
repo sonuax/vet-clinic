@@ -202,6 +202,8 @@
 .reason-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; color: var(--accent); }
 .reason-head label { color: var(--text); }
 .reason-box { display: flex; flex-direction: column; align-items: flex-end; padding: 12px 16px; border: 2px solid var(--primary); border-radius: 16px; }
+.reason.optional .reason-head { color: var(--text-muted); }
+.reason.optional .reason-box { border-width: 1.5px; border-color: var(--border); }
 .reason-box textarea { height: auto; padding: 0; border: 0; border-radius: 0; outline: 0; background: none; resize: vertical; }
 .reason-box:focus-within { outline: 2px solid var(--primary); outline-offset: 2px; }
 .summary-line strong { overflow-wrap: break-word; }
@@ -291,9 +293,9 @@
   .visit-side > :last-child { margin-left: auto; }
   .visit .date-chip { width: 56px; height: 64px; }
   .past-list .row { display: grid; grid-template-columns: auto auto minmax(0, 1fr); gap: 10px; }
-  .past-list .row > button { grid-column: 1 / -1; justify-self: end; }
+  .past-list .row > :is(button, .text-button) { grid-column: 1 / -1; justify-self: end; }
   .row.reminder { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px 12px; }
-  .reminder-side { justify-content: space-between; }
+  .reminder-side { justify-content: flex-start; }
   .vaccines li { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2px 12px; }
   .vaccines li > span { grid-column: 2; }
   .page-head > .btn, .pet-profile-actions { width: 100%; }

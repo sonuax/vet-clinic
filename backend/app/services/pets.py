@@ -2,8 +2,8 @@ from sqlalchemy import Select, or_, select
 from sqlalchemy.orm import Session
 
 from app.models import (
+    CANCELLED_STATUSES,
     Appointment,
-    AppointmentStatus,
     MedicalRecord,
     Pet,
     TreatmentPlan,
@@ -17,9 +17,9 @@ from app.services.errors import ConflictError, ForbiddenError, InvalidDataError,
 
 
 def patient_ids(vet: User) -> Select:
-    """Пацієнти лікаря: тварини, у яких із ним є хоча б один прийом не в статусі CANCELLED."""
+    """Пацієнти лікаря: тварини, у яких із ним є хоча б один не скасований прийом."""
     return select(Appointment.pet_id).where(
-        Appointment.vet_id == vet.id, Appointment.status != AppointmentStatus.CANCELLED
+        Appointment.vet_id == vet.id, Appointment.status.not_in(CANCELLED_STATUSES)
     )
 
 
@@ -104,7 +104,9 @@ def create_pet(db: Session, actor: User, data: PetCreate) -> Pet:
         if owner is None or owner.role != UserRole.OWNER or not owner.is_active:
             raise InvalidDataError("owner_id має вказувати на активного власника")
     _check_microchip(db, data.microchip)
-    pet = Pet(**data.model_dump(exclude={"owner_id"}), owner_id=owner_id)
+    fields = data.model_dump(exclude={"owner_id"})
+    fields["species"] = data.species or data.species_group.capitalize()
+    pet = Pet(**fields, owner_id=owner_id)
     db.add(pet)
     db.flush()
     return pet
@@ -113,8 +115,11 @@ def create_pet(db: Session, actor: User, data: PetCreate) -> Pet:
 def update_pet(db: Session, actor: User, pet_id: int, data: PetUpdate) -> Pet:
     pet = get_pet(db, actor, pet_id)
     _check_microchip(db, data.microchip, pet.id)
-    previous_weight = pet.weight_kg
+    previous_weight, previous_group = pet.weight_kg, pet.species_group
     apply_changes(pet, data)
+    # інша група без уточнення: старе уточнення («хом'як») їй не підходить
+    if pet.species_group != previous_group and data.species is None:
+        pet.species = pet.species_group.capitalize()
     db.flush()
     if pet.weight_kg != previous_weight:
         treatment_schedule.recalculate_doses(db, pet)

@@ -45,6 +45,12 @@ class AppointmentStatus(StrEnum):
     COMPLETED = "COMPLETED"
     CANCELLED = "CANCELLED"
     NO_SHOW = "NO_SHOW"
+    # скасувала клініка (адміністратор або лікар) з причиною; CANCELLED — власник
+    CANCELLED_BY_CLINIC = "CANCELLED_BY_CLINIC"
+
+
+# прийом не відбудеться: час вільний, тварина через нього не пацієнт
+CANCELLED_STATUSES = (AppointmentStatus.CANCELLED, AppointmentStatus.CANCELLED_BY_CLINIC)
 
 
 class TreatmentPlanStatus(StrEnum):
@@ -78,9 +84,15 @@ class ReminderStatus(StrEnum):
 class ReminderKind(StrEnum):
     APPOINTMENT_24H = "APPOINTMENT_24H"
     APPOINTMENT_2H = "APPOINTMENT_2H"
+    # за 30 хв до процедури
     PROCEDURE = "PROCEDURE"
+    # у момент процедури «вдома»: з кнопками «Виконано» / «Пропущено»
+    PROCEDURE_DUE = "PROCEDURE_DUE"
     VACCINATION = "VACCINATION"
     # дата наступного щеплення з медичного запису
     NEXT_VACCINATION = "NEXT_VACCINATION"
     # рекомендована дата повторного огляду з медичного запису
     FOLLOW_UP = "FOLLOW_UP"
+    # повідомлення одразу: клініка скасувала прийом або передала іншому лікарю
+    VISIT_CANCELLED = "VISIT_CANCELLED"
+    VISIT_MOVED = "VISIT_MOVED"

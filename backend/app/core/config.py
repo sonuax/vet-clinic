@@ -47,6 +47,9 @@ class Settings(BaseSettings):
     telegram_bot_username: str = ""
     telegram_link_minutes: int = Field(default=15, ge=1, le=1440)
 
+    # адреса сайту для посилань у листах і Telegram
+    site_url: str = "http://localhost:5173"
+
     media_dir: Path = BACKEND_DIR / "media"
 
     @field_validator("clinic_timezone")

@@ -4,6 +4,7 @@ export const STATUS_LABEL: Record<Status, string> = {
   SCHEDULED: 'Заплановано',
   COMPLETED: 'Завершено',
   CANCELLED: 'Скасовано',
+  CANCELLED_BY_CLINIC: 'Скасовано клінікою',
   NO_SHOW: 'Неявка',
 }
 

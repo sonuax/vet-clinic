@@ -22,6 +22,7 @@ os.environ["MEDIA_DIR"] = tempfile.mkdtemp(prefix="vet-media-")
 os.environ["SCHEDULER_ENABLED"] = "false"
 os.environ["SMTP_HOST"] = ""
 os.environ["TELEGRAM_BOT_TOKEN"] = ""
+os.environ["SITE_URL"] = "http://localhost:5173"
 
 from app.core.security import create_access_token
 from app.db.seed import seed
@@ -138,7 +139,7 @@ def world(db):
         specialization.assign_all(db, people[name])
 
     pet = db.scalar(select(Pet).where(Pet.owner_id == people["owner"].id).order_by(Pet.id))
-    other_pet = Pet(owner_id=people["other_owner"].id, name="Чужий", species="Кіт")
+    other_pet = Pet(owner_id=people["other_owner"].id, name="Чужий", species_group="кіт", species="Кіт")
     db.add(other_pet)
     service = db.scalar(select(Service).where(Service.name == "Профілактичний огляд"))
     db.commit()
