@@ -1,13 +1,15 @@
 """Кабінет лікаря: запис із прийому, неявка, пацієнти, preview."""
 
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 import pytest
+from sqlalchemy import select
 
+from app.models import Appointment, Pet
 from app.services import scheduling
 
 START = "2027-03-01T10:00:00+02:00"
-DURING = datetime(2027, 3, 1, 8, 10, tzinfo=timezone.utc)
+DURING = datetime(2027, 3, 1, 8, 20, tzinfo=timezone.utc)
 
 
 @pytest.fixture
@@ -107,13 +109,22 @@ def test_no_show_is_impossible_with_record(client, world, appointment, clock):
     assert status(client, world, appointment, "NO_SHOW").status_code == 409
 
 
-def test_patients_are_for_staff(client, world):
-    assert client.get("/api/patients", headers=world.auth["owner"]).status_code == 403
-    for role in ("vet", "admin"):
-        assert client.get("/api/patients", headers=world.auth[role]).status_code == 200
+def test_patients_are_only_for_vets(client, world):
+    for role in ("owner", "admin"):
+        assert client.get("/api/patients", headers=world.auth[role]).status_code == 403
+    assert client.get("/api/patients", headers=world.auth["vet"]).status_code == 200
 
 
-def patients(client, world, role="admin", **params):
+def adopt_all(db, world):
+    """Усі тварини стають пацієнтами `vet`."""
+    at = datetime(2027, 3, 3, 8, 0, tzinfo=timezone.utc)
+    for index, pet in enumerate(db.scalars(select(Pet))):
+        start = at + timedelta(hours=index)
+        db.add(Appointment(pet_id=pet.id, vet_id=world.vet.id, starts_at=start, ends_at=start + timedelta(minutes=30)))
+    db.commit()
+
+
+def patients(client, world, role="vet", **params):
     response = client.get("/api/patients", params=params, headers=world.auth[role])
     assert response.status_code == 200, response.text
     return response.json()
@@ -123,10 +134,11 @@ def names(page):
     return {item["pet"]["name"] for item in page["items"]}
 
 
-def test_patient_search_and_species_filters(client, world):
+def test_patient_search_and_species_filters(client, world, db):
     client.post(
         "/api/pets", json={"name": "Бобік", "species": "Пес"}, headers=world.auth["owner"]
     )
+    adopt_all(db, world)
     page = patients(client, world)
     assert page["total"] == page["pets_total"] == 5
     assert page["owners_total"] == 2
@@ -140,7 +152,7 @@ def test_patient_search_and_species_filters(client, world):
 
 def test_patient_search_by_phone(client, world, db):
     world.owner.phone = "+380 (67) 123-45-67"
-    db.commit()
+    adopt_all(db, world)
     assert patients(client, world, search="067 123 45")["total"] == 3
     assert patients(client, world, search="999999")["total"] == 0
 
@@ -154,7 +166,6 @@ def test_vet_sees_only_own_patients(client, world, appointment):
     assert names(patients(client, world, "vet", search="Бобік")) == set()
     assert names(patients(client, world, "vet", filter="dogs")) == set()
     assert patients(client, world, "other_vet")["total"] == 0
-    assert patients(client, world, "admin")["total"] == 5
 
 
 def test_patient_state(client, world, clinical, appointment, clock):

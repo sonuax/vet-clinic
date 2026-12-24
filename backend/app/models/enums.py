@@ -57,6 +57,15 @@ class ProcedureStatus(StrEnum):
     PLANNED = "PLANNED"
     DONE = "DONE"
     SKIPPED = "SKIPPED"
+    # план скасовано до того, як процедуру відмітили
+    CANCELLED = "CANCELLED"
+
+
+class MissedPolicy(StrEnum):
+    """Що робити, якщо дозу пропущено: нічого або додати одну в кінець курсу."""
+
+    NONE = "NONE"
+    APPEND = "APPEND"
 
 
 class ReminderStatus(StrEnum):
@@ -73,3 +82,5 @@ class ReminderKind(StrEnum):
     VACCINATION = "VACCINATION"
     # дата наступного щеплення з медичного запису
     NEXT_VACCINATION = "NEXT_VACCINATION"
+    # рекомендована дата повторного огляду з медичного запису
+    FOLLOW_UP = "FOLLOW_UP"

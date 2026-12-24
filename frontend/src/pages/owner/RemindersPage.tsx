@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import * as auth from '../../api/auth'
 import * as clinic from '../../api/clinic'
 import * as api from '../../api/reminders'
@@ -10,10 +10,11 @@ import summaryBell from '../../assets/summary-bell.svg'
 import { ReminderGroups } from '../../components/reminders/ReminderList'
 import { useAuth } from '../../context/AuthContext'
 import { notifyRemindersChanged } from '../../components/useUnread'
+import { followUpUrl } from './schedule'
 import '../../styles/owner.css'
 import '../../styles/pages.css'
 
-const WHEN = ['Прийом: за 24 год', 'Прийом: за 2 год', 'Процедури: за 30 хв', 'Щеплення: за 3 дні']
+const WHEN = ['Прийом: за 24 год', 'Прийом: за 2 год', 'Процедури: за 30 хв', 'Щеплення: за 3 дні', 'Повторний огляд: за 3 дні']
 const POLL_MS = 3000
 const CHANNEL_NAME = { TELEGRAM: 'Telegram', EMAIL: 'Email', IN_APP: 'На сайті' }
 
@@ -169,6 +170,9 @@ export default function RemindersPage() {
               const mine = event.channels.find((item) => item.channel === 'IN_APP' && item.status === 'SENT' && !item.read_at)
               return (
                 <>
+                  {event.kind === 'FOLLOW_UP' && (
+                    <Link className="btn btn-primary a-small" to={followUpUrl(event.petId, event.vetId)}>Записатися</Link>
+                  )}
                   {mine && <button className="text-button small" disabled={busy} onClick={() => read(mine.id)}>Прочитано</button>}
                   {tab === 'sent' && event.canMark && event.kind === 'PROCEDURE' && event.procedureId !== null && (
                     <span className="mark-buttons">

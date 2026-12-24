@@ -59,4 +59,6 @@ QueryId = Annotated[int | None, Query(ge=1, le=MAX_ID)]
 Search = Annotated[str | None, Query(max_length=100, pattern=r"^[^\x00]*$")]
 
 AdminUser = Annotated[User, Depends(require_roles(UserRole.ADMIN))]
+# медкартки, записи, плани лікування: адміністратор доступу не має
+ClinicalUser = Annotated[User, Depends(require_roles(UserRole.VET, UserRole.OWNER))]
 VetUser = Annotated[User, Depends(require_roles(UserRole.VET))]

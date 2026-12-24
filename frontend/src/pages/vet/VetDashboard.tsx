@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import * as api from '../../api/clinic'
+import planIcon from '../../assets/course-pill.svg'
+import clockIcon from '../../assets/meta-clock.svg'
 import check from '../../assets/confirm-check.svg'
 import missed from '../../assets/dose-alert.svg'
 import alert from '../../assets/health-alert.svg'
@@ -45,6 +47,16 @@ function reminderState(item: remindersApi.Reminder) {
   if (item.status === 'FAILED') return `не доставлено (${channel})${item.error ? `: ${item.error}` : ''}`
   if (item.status === 'CANCELLED') return `скасовано (${channel})`
   return `заплановано в ${channel} на ${when(item.remind_at)}`
+}
+
+/** «Не з'явився» доступно через 15 хв після початку: тварина може запізнитися (так само перевіряє бекенд) */
+const NO_SHOW_AFTER = 15 * 60_000
+
+/** Підказка в кнопці, що ще недоступна: «доступно з 13:15», для іншого дня з датою */
+function waitHint(from: Date, now: Date) {
+  if (from <= now) return null
+  const time = timeLabel(from)
+  return dayKey(from) === dayKey(now) ? `доступно з ${time}` : `доступно з ${shortDate(from)} ${time}`
 }
 
 /** Нагадування власнику про прийом: канал, статус, час. */
@@ -128,7 +140,9 @@ export default function VetDashboard() {
   const procedures = data.procedures.filter((item) => item.status === 'PLANNED').length
   // прийом, що закінчився, але лишився SCHEDULED: статус автоматично не змінюється
   const unclosed = mine.filter((item) => item.status === 'SCHEDULED' && new Date(item.ends_at) < now).sort((a, b) => a.starts_at.localeCompare(b.starts_at))
-  const started = active && new Date(active.starts_at) <= now
+  const finishHint = active && waitHint(new Date(active.starts_at), now)
+  const noShowFrom = (item: api.Appointment) => new Date(Date.parse(item.starts_at) + NO_SHOW_AFTER)
+  const noShowHint = active && waitHint(noShowFrom(active), now)
 
   function choose(next_: string) {
     setDay(next_)
@@ -174,29 +188,35 @@ export default function VetDashboard() {
           </div>
         </div>
         {(unclosed.length > 0 || needPlan.length > 0) && (
-          <section className="notice needs-action" aria-label="Потребують дій">
-            <h2 className="block-title">Потребують дій · {unclosed.length + needPlan.length}</h2>
-            {unclosed.length > 0 && (
-              <p className="small muted">Ці прийоми вже закінчились, але не закриті: завершіть їх із записом або позначте неявку.</p>
-            )}
-            <ul className="lined">
+          <section className="needs-action" aria-label="Потребують дій">
+            <h2>Потребують дій <span className="needs-count">{unclosed.length + needPlan.length}</span></h2>
+            <ul>
               {unclosed.map((item) => (
                 <li key={item.id} className="needs-row">
-                  <span className="small">
-                    <strong>{shortDate(new Date(item.starts_at))} {timeLabel(new Date(item.starts_at))}</strong> · {petOf(item)?.name} · {serviceOf(item)}
-                    <span className="muted"> · {petOf(item)?.owner.full_name}</span>
+                  <img src={clockIcon} alt="" />
+                  <span className="needs-text small">
+                    <strong>{petOf(item)?.name}</strong>
+                    <span className="muted">прийом не закрито · {shortDate(new Date(item.starts_at))} {timeLabel(new Date(item.starts_at))} · {serviceOf(item)}</span>
                   </span>
                   <span className="needs-actions">
+                    <button
+                      className="text-button small"
+                      disabled={saving || noShowFrom(item) > now}
+                      title={waitHint(noShowFrom(item), now) ?? undefined}
+                      onClick={() => noShow(item.id)}
+                    >
+                      Не з’явився
+                    </button>
                     <button className="btn btn-primary a-small" disabled={!petOf(item)} onClick={() => setFinishing(item)}>Завершити</button>
-                    <button className="btn btn-secondary a-small" disabled={saving} onClick={() => noShow(item.id)}>Не з’явився</button>
                   </span>
                 </li>
               ))}
               {needPlan.map((item) => (
                 <li key={`plan-${item.pet_id}`} className="needs-row">
-                  <span className="small">
-                    <strong>{item.pet_name}</strong> · потрібен план лікування
-                    {!item.can_plan && <span className="muted"> · запис іншого лікаря</span>}
+                  <img src={planIcon} alt="" />
+                  <span className="needs-text small">
+                    <strong>{item.pet_name}</strong>
+                    <span className="muted">потрібен план лікування{!item.can_plan && ' · запис іншого лікаря'}</span>
                   </span>
                   <span className="needs-actions">
                     {item.can_plan ? (
@@ -279,18 +299,24 @@ export default function VetDashboard() {
               {active.status !== 'CANCELLED' && <AppointmentReminders appointmentId={active.id} />}
               <div className="form-actions">
                 <Link className="btn btn-secondary" to={`/vet/records/${pet.id}`}>Медкартка</Link>
-                {active.status === 'SCHEDULED' && started && (
-                  <button className="btn btn-primary" onClick={() => setFinishing(active)}>
+                {active.status === 'SCHEDULED' && (
+                  <button className="btn btn-primary" disabled={Boolean(finishHint)} title={finishHint ?? undefined} onClick={() => setFinishing(active)}>
                     <img src={check} alt="" />
-                    Завершити
+                    <span>
+                      Завершити
+                      {finishHint && <small className="wait-hint">{finishHint}</small>}
+                    </span>
+                  </button>
+                )}
+                {active.status === 'SCHEDULED' && (
+                  <button className="btn btn-secondary no-show-button" disabled={saving || Boolean(noShowHint)} title={noShowHint ?? undefined} onClick={() => noShow(active.id)}>
+                    <span>
+                      Не з’явився
+                      {noShowHint && <small className="wait-hint">{noShowHint}</small>}
+                    </span>
                   </button>
                 )}
               </div>
-              {active.status === 'SCHEDULED' && started && (
-                <button className="text-button danger" disabled={saving} onClick={() => noShow(active.id)}>
-                  Не з’явилися (неявка)
-                </button>
-              )}
               {active.status === 'NO_SHOW' && (
                 <p className="small">
                   <strong>Відмічено неявку.</strong>{' '}

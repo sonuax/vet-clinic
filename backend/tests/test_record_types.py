@@ -284,8 +284,8 @@ def test_attention_counters(client, world, db, monkeypatch):
     monkeypatch.setattr(scheduling, "now", lambda: AFTER)
     assert attention(client, world)["unclosed_appointments"] == 1
     assert attention(client, world, "other_vet")["total"] == 0  # чужі прийоми не рахуються
-    assert attention(client, world, "admin")["total"] == 0
-    assert client.get("/api/patients/attention", headers=world.auth["owner"]).status_code == 403
+    for role in ("owner", "admin"):
+        assert client.get("/api/patients/attention", headers=world.auth[role]).status_code == 403
     assert finish(client, world, appointment).status_code == 201
     assert attention(client, world)["unclosed_appointments"] == 0
 
@@ -346,10 +346,10 @@ def test_attention_items_list_what_counters_count(client, world, db, monkeypatch
         {"pet_id": world.pet.id, "pet_name": world.pet.name, "record_id": record.json()["id"], "can_plan": True}
     ]
     assert attention(client, world)["patients_need_plan"] == len(found["need_plan"])
-    # власник не бачить; чужий лікар не бачить чужих справ; адмін — порожньо
-    assert client.get("/api/patients/attention/items", headers=world.auth["owner"]).status_code == 403
+    # власник і адмін не бачать; чужий лікар не бачить чужих справ
+    for role in ("owner", "admin"):
+        assert client.get("/api/patients/attention/items", headers=world.auth[role]).status_code == 403
     assert items("other_vet") == {"unclosed": [], "need_plan": [], "missed": []}
-    assert items("admin") == {"unclosed": [], "need_plan": [], "missed": []}
 
 
 def test_last_no_show_flag(client, world, monkeypatch):

@@ -6,17 +6,19 @@ import { dayKey, markedBy, shortDate, timeLabel } from '../../pages/owner/schedu
 interface Props {
   procedures: api.Procedure[]
   onChange: (procedure: api.Procedure) => void
+  /** скасований план: лише перегляд */
+  readOnly?: boolean
   /** підпис біля назви, наприклад кличка */
   caption?: (procedure: api.Procedure) => string | undefined
 }
 
-const DONE = { DONE: 'виконано', SKIPPED: 'пропущено', PLANNED: 'заплановано' }
+const DONE = { DONE: 'виконано', SKIPPED: 'пропущено', PLANNED: 'заплановано', CANCELLED: 'скасовано' }
 
 /**
  * Процедури з відмітками. Лікар відмічає й виправляє лише «у клініці»; «вдома» відмічає власник,
  * тому для них лише статус і «відмітка: Ім'я, час» без кнопок. Майбутні дні відмічати не можна.
  */
-export function ProcedureList({ procedures, onChange, caption }: Props) {
+export function ProcedureList({ procedures, onChange, readOnly, caption }: Props) {
   const [saving, setSaving] = useState<number | null>(null)
   const [error, setError] = useState('')
   const today = dayKey(new Date())
@@ -49,14 +51,14 @@ export function ProcedureList({ procedures, onChange, caption }: Props) {
               <span className="row-body">
                 <strong>{item.name}</strong>
                 <span className="small muted">
-                  {[caption?.(item), item.dose_formula ?? item.dosage, item.rescheduled && 'перенесено з ночі'].filter(Boolean).join(' · ')}
+                  {[caption?.(item), item.dose_formula ?? item.dosage, item.rescheduled && 'перенесено з ночі', item.replaces_id && 'додано замість пропущеної'].filter(Boolean).join(' · ')}
                 </span>
                 <span className="small muted">
                   {item.place === 'HOME' ? 'вдома' : 'у клініці'}
                   {markedBy(item) && ` · ${markedBy(item)}`}
                 </span>
               </span>
-              {item.place === 'CLINIC' && item.status === 'PLANNED' && dayKey(at) <= today ? (
+              {!readOnly && item.place === 'CLINIC' && item.status === 'PLANNED' && dayKey(at) <= today ? (
                 <span className="procedure-actions">
                   <button className="dose-done" disabled={saving === item.id} onClick={() => mark(item.id, 'DONE')}>Виконано</button>
                   <button className="text-button danger" disabled={saving === item.id} onClick={() => mark(item.id, 'SKIPPED')}>Пропущено</button>
@@ -65,7 +67,7 @@ export function ProcedureList({ procedures, onChange, caption }: Props) {
                 <span className="procedure-actions">
                   <span className={item.status === 'SKIPPED' ? 'status-tag missed' : 'status-tag'}>{DONE[item.status]}</span>
                   {/* лікар виправляє або скасовує лише свої відмітки «у клініці» */}
-                  {item.place === 'CLINIC' && item.status !== 'PLANNED' && (
+                  {!readOnly && item.place === 'CLINIC' && item.status !== 'PLANNED' && (
                     <>
                       <button className="text-button small" disabled={saving === item.id} onClick={() => mark(item.id, item.status === 'DONE' ? 'SKIPPED' : 'DONE')}>
                         {item.status === 'DONE' ? 'Позначити пропущеною' : 'Позначити виконаною'}

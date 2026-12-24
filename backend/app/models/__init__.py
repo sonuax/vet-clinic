@@ -1,6 +1,7 @@
 from app.models.appointment import Appointment
 from app.models.enums import (
     AppointmentStatus,
+    MissedPolicy,
     PrescriptionKind,
     ProcedureStatus,
     RecordType,
@@ -24,6 +25,7 @@ __all__ = [
     "Appointment",
     "AppointmentStatus",
     "MedicalRecord",
+    "MissedPolicy",
     "Pet",
     "Prescription",
     "PrescriptionKind",

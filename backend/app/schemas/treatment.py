@@ -4,7 +4,7 @@ from typing import Annotated, ClassVar
 
 from pydantic import AwareDatetime, Field, model_validator
 
-from app.models import PrescriptionKind, TreatmentPlace, TreatmentPlanStatus
+from app.models import MissedPolicy, PrescriptionKind, TreatmentPlace, TreatmentPlanStatus
 from app.schemas.common import Id, InputModel, ORMModel, PatchModel, Str100, Str255, Text
 
 IntervalHours = Annotated[int, Field(gt=0, le=8760)]
@@ -19,6 +19,7 @@ class PrescriptionCreate(InputModel):
     dosage: Str100 | None = None
     dose_mg_per_kg: DoseRate | None = None
     place: TreatmentPlace | None = None
+    on_missed: MissedPolicy = MissedPolicy.NONE
     interval_hours: IntervalHours | None = None
     duration_days: DurationDays | None = None
     first_dose_at: AwareDatetime
@@ -47,6 +48,7 @@ class PrescriptionUpdate(PatchModel):
     interval_hours: IntervalHours | None = None
     duration_days: DurationDays | None = None
     first_dose_at: AwareDatetime | None = None
+    on_missed: MissedPolicy | None = None
     notes: Text | None = None
 
 
@@ -58,6 +60,7 @@ class PrescriptionRead(ORMModel):
     dosage: str | None
     dose_mg_per_kg: Decimal | None
     place: TreatmentPlace
+    on_missed: MissedPolicy
     interval_hours: int | None
     duration_days: int | None
     first_dose_at: datetime

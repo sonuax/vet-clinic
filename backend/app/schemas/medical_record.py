@@ -22,6 +22,7 @@ class MedicalRecordCreate(InputModel):
     vaccine_name: Str255 | None = None
     vaccine_batch: Str100 | None = None
     next_vaccination_date: date | None = None
+    follow_up_date: date | None = None
     needs_treatment_plan: bool = False
 
 
@@ -36,6 +37,8 @@ class MedicalRecordUpdate(PatchModel):
             "vaccine_name",
             "vaccine_batch",
             "next_vaccination_date",
+            "follow_up_date",
+            "weight_kg",
         }
     )
 
@@ -47,7 +50,9 @@ class MedicalRecordUpdate(PatchModel):
     vaccine_name: Str255 | None = None
     vaccine_batch: Str100 | None = None
     next_vaccination_date: date | None = None
+    follow_up_date: date | None = None
     needs_treatment_plan: bool | None = None
+    weight_kg: Weight | None = None
 
 
 class MedicalRecordRead(ORMModel):
@@ -65,5 +70,6 @@ class MedicalRecordRead(ORMModel):
     vaccine_name: str | None
     vaccine_batch: str | None
     next_vaccination_date: date | None
+    follow_up_date: date | None
     needs_treatment_plan: bool
     created_at: datetime

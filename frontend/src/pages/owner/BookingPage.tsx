@@ -22,6 +22,7 @@ interface Data {
 
 /** Порядок із макета; нові послуги адміністратора — в кінці */
 const ORDER = ['Профілактичний огляд', 'Прийом при захворюванні', 'Вакцинація', 'Аналізи', 'УЗД', 'Чистка зубів', 'Обробка від паразитів']
+const FOLLOW_UP_SERVICE = 'Профілактичний огляд'
 const position = (service: api.Service) => (ORDER.indexOf(service.name) + 1 || ORDER.length + 1)
 
 const message = (err: unknown) => (err instanceof Error ? err.message : 'Сталася помилка')
@@ -44,10 +45,14 @@ export default function BookingPage() {
 
 function Booking({ data }: { data: Data }) {
   const navigate = useNavigate()
-  const requested = Number(useSearchParams()[0].get('pet'))
+  // ?pet=id; з нагадування про повторний огляд ще &visit=follow-up&vet=id
+  const [params] = useSearchParams()
+  const requested = Number(params.get('pet'))
+  const followUp = params.get('visit') === 'follow-up'
+  const wantedVet = Number(params.get('vet')) || undefined
   const [petId, setPetId] = useState((data.pets.find((item) => item.id === requested) ?? data.pets[0])?.id)
-  const [serviceId, setServiceId] = useState(data.services[0]?.id)
-  const [vetId, setVetId] = useState<number | undefined>()
+  const [serviceId, setServiceId] = useState(((followUp && data.services.find((item) => item.name === FOLLOW_UP_SERVICE)) || data.services[0])?.id)
+  const [vetId, setVetId] = useState<number | undefined>(wantedVet)
   // лікарі, які надають обрану послугу й приймають вид тварини; null — ще завантажуються
   const [eligible, setEligible] = useState<{ key: string; vets: api.Vet[] } | null>(null)
   const today = dayKey(new Date())
@@ -189,6 +194,11 @@ function Booking({ data }: { data: Data }) {
             </button>
           ))}
         </div>
+        {followUp && vets && vets.length > 0 && wantedVet && !vets.some((item) => item.id === wantedVet) && (
+          <p className="notice small" role="status">
+            {data.vets.find((item) => item.id === wantedVet)?.full_name ?? 'Ваш лікар'} не проводить цей прийом. Оберіть іншого лікаря або послугу.
+          </p>
+        )}
         {vets === null && <p className="muted">Підбираємо лікарів…</p>}
         {vets?.length === 0 && <p className="notice" role="status">Ця послуга для вашої тварини зараз недоступна.</p>}
         {vets && vets.length > 0 && (

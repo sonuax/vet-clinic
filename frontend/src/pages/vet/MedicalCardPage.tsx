@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import * as api from '../../api/clinic'
 import crumb from '../../assets/crumb.svg'
@@ -7,12 +7,13 @@ import pill from '../../assets/timeline-pill.svg'
 import syringe from '../../assets/timeline-syringe.svg'
 import { PetFacts } from '../../components/PetFacts'
 import { Vaccinations } from '../../components/Vaccinations'
+import { RecordForm } from '../../components/vet/RecordForm'
 import { useAuth } from '../../context/AuthContext'
 import '../../styles/owner.css'
 import '../../styles/pages.css'
 import '../../styles/vet.css'
 import { PetPhoto } from '../owner/PetPhoto'
-import { courseProgress, fullDate, number } from '../owner/schedule'
+import { canEditRecord, courseProgress, fromKey, fullDate, number } from '../owner/schedule'
 
 interface Data {
   pet: api.Pet
@@ -33,9 +34,9 @@ export default function MedicalCardPage() {
   const [filter, setFilter] = useState<'all' | 'exam' | 'vaccine'>('all')
   const { user } = useAuth()
 
-  useEffect(() => {
-    let cancelled = false
-    async function load() {
+  const [editing, setEditing] = useState<api.MedicalRecord | null>(null)
+
+  const load = useCallback(async () => {
       const [pets, plans, records, vets, appointments, services] = await Promise.all([
         api.fetchPets(), api.fetchPlans(), api.fetchRecords(), api.fetchVets(), api.fetchAppointments(), api.fetchServices(),
       ])
@@ -43,13 +44,18 @@ export default function MedicalCardPage() {
       if (!pet) throw new Error('Тварину не знайдено')
       const procedures = await api.fetchPetProcedures(pet.id)
       const own = <T extends { pet_id: number }>(items: T[]) => items.filter((item) => item.pet_id === pet.id)
-      if (!cancelled) setData({ pet, plans: own(plans), records: own(records), vets, procedures, appointments: own(appointments), services })
-    }
-    load().catch((err) => !cancelled && setError(err.message))
+      return { pet, plans: own(plans), records: own(records), vets, procedures, appointments: own(appointments), services }
+  }, [petId])
+
+  useEffect(() => {
+    let cancelled = false
+    load()
+      .then((fresh) => !cancelled && setData(fresh))
+      .catch((err) => !cancelled && setError(err.message))
     return () => {
       cancelled = true
     }
-  }, [petId])
+  }, [load])
 
   if (error) return <p className="error" role="alert">{error}</p>
   if (!data || data.pet.id !== petId) return <p className="muted">Завантаження…</p>
@@ -57,8 +63,9 @@ export default function MedicalCardPage() {
   const { pet, plans, records, vets, procedures, appointments, services } = data
   const active = plans.filter((plan) => plan.status === 'ACTIVE' && plan.prescriptions.some((item) => item.kind !== 'VACCINATION'))
   const isVaccination = (record: api.MedicalRecord) => record.record_type === 'VACCINATION'
+  const visitOf = (record: api.MedicalRecord) => appointments.find((item) => item.id === record.appointment_id)
   const serviceName = (record: api.MedicalRecord) => {
-    const visit = appointments.find((item) => item.id === record.appointment_id)
+    const visit = visitOf(record)
     return services.find((item) => item.id === visit?.service_id)?.name
   }
   const history = records
@@ -80,6 +87,7 @@ export default function MedicalCardPage() {
           ? [
               ['Вага', weight],
               ['Рекомендації', record.recommendations],
+              ['Повторний огляд', record.follow_up_date && fullDate(fromKey(record.follow_up_date))],
               ['Примітки', record.notes],
             ]
           : [
@@ -87,6 +95,7 @@ export default function MedicalCardPage() {
               ['Огляд', record.examination],
               ['Вага', weight],
               ['Рекомендації', record.recommendations],
+              ['Повторний огляд', record.follow_up_date && fullDate(fromKey(record.follow_up_date))],
               ['Примітки', record.notes],
             ]
     return rows.filter(([, value]) => value) as [string, string][]
@@ -166,7 +175,12 @@ export default function MedicalCardPage() {
                       </p>
                     )}
                     {record.vet_id === user?.id && (
-                      <Link className="btn btn-secondary" to={`/vet/plans/new?record=${record.id}`}>Призначити лікування</Link>
+                      <span className="record-actions">
+                        <Link className="btn btn-secondary a-small" to={`/vet/plans/new?record=${record.id}`}>Призначити лікування</Link>
+                        {canEditRecord(record) && visitOf(record) && (
+                          <button className="btn btn-secondary a-small" title="Можна до 23:59 наступного дня після створення" onClick={() => setEditing(record)}>Редагувати</button>
+                        )}
+                      </span>
                     )}
                   </div>
                 </li>
@@ -202,6 +216,17 @@ export default function MedicalCardPage() {
           <Vaccinations plans={plans} procedures={procedures} records={records} />
         </aside>
       </div>
+      {editing && (
+        <RecordForm
+          key={editing.id}
+          pet={pet}
+          appointment={visitOf(editing)!}
+          services={services}
+          record={editing}
+          onClose={() => setEditing(null)}
+          onSaved={() => load().then(setData).catch((err) => setError(err.message))}
+        />
+      )}
     </div>
   )
 }

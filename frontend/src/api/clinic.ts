@@ -71,6 +71,11 @@ export interface Vet {
 /** Де виконується призначення: вдома відмічає власник чи лікар, у клініці — лише лікар */
 export type Place = 'HOME' | 'CLINIC'
 
+/** Якщо дозу пропущено: нічого не робити або додати одну в кінець курсу */
+export type MissedPolicy = 'NONE' | 'APPEND'
+
+export const MISSED: Record<MissedPolicy, string> = { NONE: 'не переносити', APPEND: 'додати в кінець курсу' }
+
 export interface Prescription {
   id: number
   kind: 'MEDICATION' | 'PROCEDURE' | 'VACCINATION'
@@ -78,6 +83,7 @@ export interface Prescription {
   dosage: string | null
   dose_mg_per_kg: string | null
   place: Place
+  on_missed: MissedPolicy
   interval_hours: number | null
   duration_days: number | null
   first_dose_at: string
@@ -106,6 +112,7 @@ export interface MedicalRecord {
   vaccine_name: string | null
   vaccine_batch: string | null
   next_vaccination_date: string | null
+  follow_up_date: string | null
   needs_treatment_plan: boolean
   notes: string | null
   complaints: string | null
@@ -127,8 +134,12 @@ export type RecordInput = {
   vaccine_name?: string
   vaccine_batch?: string
   next_vaccination_date?: string
+  follow_up_date?: string
   needs_treatment_plan?: boolean
 }
+
+/** Зміна запису автором: null очищає поле */
+export type RecordChange = { [K in keyof Omit<RecordInput, 'appointment_id'>]: RecordInput[K] | null }
 
 /** Обчислюється на бекенді: від найтермінового до «Завершено» */
 export type PatientStatus = 'ATTENTION' | 'AWAITING' | 'TREATMENT' | 'DONE'
@@ -158,6 +169,7 @@ export type PrescriptionInput = {
   dosage: string | null
   dose_mg_per_kg: number | null
   place: Place
+  on_missed: MissedPolicy
   interval_hours: number | null
   duration_days: number | null
   first_dose_at: string
@@ -195,7 +207,10 @@ export interface Procedure {
   dosage: string | null
   dose_formula: string | null
   scheduled_at: string
-  status: 'PLANNED' | 'DONE' | 'SKIPPED'
+  /** CANCELLED — план скасовано раніше, ніж процедуру відмітили */
+  status: 'PLANNED' | 'DONE' | 'SKIPPED' | 'CANCELLED'
+  /** додана в кінець курсу замість цієї пропущеної процедури */
+  replaces_id: number | null
   rescheduled: boolean
   place: Place
   completed_at: string | null
@@ -250,6 +265,10 @@ export const previewPlan = (petId: number, prescriptions: PrescriptionInput[]) =
 /** План створюється лише з медичного запису: тварина береться із запису */
 export const createPlan = (data: { medical_record_id: number; title: string; start_date: string; prescriptions: PrescriptionInput[] }) =>
   request<TreatmentPlan>('/treatment-plans', json('POST', data))
+/** План без відміток видаляється, з відмітками — лише скасовується */
+export const deletePlan = (id: number) => requestVoid(`/treatment-plans/${id}`, { method: 'DELETE' })
+export const cancelPlan = (id: number) => request<TreatmentPlan>(`/treatment-plans/${id}`, json('PATCH', { status: 'CANCELLED' }))
+export const updateRecord = (id: number, data: RecordChange) => request<MedicalRecord>(`/medical-records/${id}`, json('PATCH', data))
 export const createRecord = (data: RecordInput) => request<MedicalRecord>('/medical-records', json('POST', data))
 export interface Attention {
   unclosed_appointments: number

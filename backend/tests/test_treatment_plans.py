@@ -46,8 +46,9 @@ def test_visibility_and_filters(client, world, plan):
     url = f"/api/treatment-plans/{plan['id']}"
     # чужий для лікаря пацієнт: 404, а не 403
     assert client.get(url, headers=world.auth["other_vet"]).status_code == 404
-    for role in ("owner", "vet", "admin"):
+    for role in ("owner", "vet"):
         assert client.get(url, headers=world.auth[role]).status_code == 200
+    assert client.get(url, headers=world.auth["admin"]).status_code == 403
     assert client.get(url, headers=world.auth["other_owner"]).status_code == 404
     make_patient(client, world)
     assert client.get(url, headers=world.auth["other_vet"]).status_code == 200
@@ -84,14 +85,14 @@ def test_only_record_author_creates_plan(client, clinical):
     assert client.post("/api/treatment-plans", json=data, headers=world.auth["vet"]).status_code == 201
 
 
-def test_patients_vets_edit_admin_only_views(client, world, plan):
+def test_patients_vets_edit_admin_has_no_access(client, world, plan):
     url = f"/api/treatment-plans/{plan['id']}"
     other, admin = world.auth["other_vet"], world.auth["admin"]
     # чужий пацієнт: 404 на будь-яку зміну
     assert client.patch(url, json={"title": "X"}, headers=other).status_code == 404
     assert client.delete(url, headers=other).status_code == 404
     assert client.post(f"{url}/prescriptions", json=PRESCRIPTION, headers=other).status_code == 404
-    # адміністратор лише переглядає
+    # адміністратор доступу не має
     assert client.patch(url, json={"title": "X"}, headers=admin).status_code == 403
     assert client.post(f"{url}/prescriptions", json=PRESCRIPTION, headers=admin).status_code == 403
     assert client.delete(url, headers=admin).status_code == 403

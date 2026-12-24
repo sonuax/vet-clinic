@@ -1,8 +1,11 @@
 import { useState } from 'react'
 import { markProcedure, type Procedure } from '../../api/clinic'
 
-/** Список процедур і відмітка «виконано». */
-export function useMarkDone(initial: Procedure[]) {
+/**
+ * Список процедур і відмітка «виконано». `reload` перечитує весь список: пропуск може додати процедуру
+ * в кінець курсу, а скасування пропуску — прибрати її.
+ */
+export function useMarkDone(initial: Procedure[], reload?: () => Promise<Procedure[]>) {
   const [procedures, setProcedures] = useState(initial)
   const [saving, setSaving] = useState<number[]>([])
   const [markError, setMarkError] = useState('')
@@ -14,6 +17,7 @@ export function useMarkDone(initial: Procedure[]) {
     try {
       const updated = await markProcedure(id, status)
       setProcedures((items) => items.map((item) => (item.id === id ? updated : item)))
+      if (reload) setProcedures(await reload())
     } catch (err) {
       setMarkError(err instanceof Error ? err.message : 'Не вдалося зберегти')
     } finally {

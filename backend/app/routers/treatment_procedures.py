@@ -3,7 +3,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Query
 
-from app.core.deps import CurrentUser, DbSession, PageParams, PathId, QueryId
+from app.core.deps import ClinicalUser, DbSession, PageParams, PathId, QueryId
 from app.models import TreatmentPlanStatus
 from app.schemas.common import Page
 from app.schemas.procedure import ProcedureMark, ProcedureRead
@@ -18,7 +18,7 @@ Day = Annotated[date | None, Query(alias="date", ge=date(2000, 1, 1), le=date(21
 @router.get("", response_model=Page[ProcedureRead])
 def list_procedures(
     db: DbSession,
-    actor: CurrentUser,
+    actor: ClinicalUser,
     page: PageParams,
     day: Day = None,
     pet_id: QueryId = None,
@@ -39,7 +39,7 @@ def list_procedures(
 
 @router.patch("/{procedure_id}", response_model=ProcedureRead)
 def mark_procedure(
-    procedure_id: PathId, data: ProcedureMark, db: DbSession, actor: CurrentUser
+    procedure_id: PathId, data: ProcedureMark, db: DbSession, actor: ClinicalUser
 ):
     procedure = treatment_schedule.mark(db, actor, procedure_id, data.status, data.completed_at)
     db.commit()

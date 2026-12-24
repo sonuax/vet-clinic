@@ -11,7 +11,7 @@ import logging
 import math
 import threading
 from dataclasses import dataclass
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session, selectinload
@@ -47,6 +47,7 @@ LEAD = {
     ReminderKind.PROCEDURE: timedelta(minutes=30),
     ReminderKind.VACCINATION: timedelta(days=3),
     ReminderKind.NEXT_VACCINATION: timedelta(days=3),
+    ReminderKind.FOLLOW_UP: timedelta(days=3),
 }
 BATCH = 500
 
@@ -174,28 +175,36 @@ def sync_appointment(db: Session, appointment: Appointment) -> None:
     _reconcile(db, existing, wanted)
 
 
+def _opening(day: date) -> datetime:
+    """Дата без часу: нагадуємо відносно початку робочого дня клініки."""
+    return datetime.combine(day, get_settings().clinic_open, tzinfo=scheduling.clinic_tz()).astimezone(timezone.utc)
+
+
 def sync_record(db: Session, record: MedicalRecord) -> None:
-    """Нагадування про наступне щеплення (за 3 дні) з дати в медичному записі."""
+    """Нагадування за 3 дні до дат із медичного запису: наступне щеплення й повторний огляд."""
     existing = list(db.scalars(select(Reminder).where(Reminder.medical_record_id == record.id)))
     wanted: list[Wanted] = []
     now = scheduling.now()
-    if record.next_vaccination_date is not None:
+    if record.next_vaccination_date is not None or record.follow_up_date is not None:
         pet = db.get(Pet, record.pet_id)
         owner = db.get(User, pet.owner_id)
         if owner.is_active and owner.role == UserRole.OWNER:
-            tz = scheduling.clinic_tz()
-            # дата без часу: нагадуємо відносно початку робочого дня клініки
-            event_at = datetime.combine(
-                record.next_vaccination_date, get_settings().clinic_open, tzinfo=tz
-            ).astimezone(timezone.utc)
             vaccine = f" «{record.vaccine_name}»" if record.vaccine_name else ""
-            message = (
-                f"{pet.name}: наступне щеплення{vaccine}\n"
-                f"щеплення {record.next_vaccination_date.strftime('%d.%m')} · запишіться на прийом"
-            )
-            wanted = _wanted(
-                owner, now, [(ReminderKind.NEXT_VACCINATION, event_at)], message, record_id=record.id
-            )
+            if record.next_vaccination_date is not None:
+                message = (
+                    f"{pet.name}: наступне щеплення{vaccine}\n"
+                    f"щеплення {record.next_vaccination_date.strftime('%d.%m')} · запишіться на прийом"
+                )
+                event = (ReminderKind.NEXT_VACCINATION, _opening(record.next_vaccination_date))
+                wanted += _wanted(owner, now, [event], message, record_id=record.id)
+            if record.follow_up_date is not None:
+                vet = db.get(User, record.vet_id)
+                message = (
+                    f"{pet.name}: час записатися на повторний огляд\n"
+                    f"рекомендована дата {record.follow_up_date.strftime('%d.%m')} · {vet.full_name}"
+                )
+                event = (ReminderKind.FOLLOW_UP, _opening(record.follow_up_date))
+                wanted += _wanted(owner, now, [event], message, record_id=record.id)
     _reconcile(db, existing, wanted)
 
 
@@ -282,7 +291,10 @@ def sync_owner(db: Session, owner: User) -> None:
     records = db.scalars(
         select(MedicalRecord)
         .join(Pet, MedicalRecord.pet_id == Pet.id)
-        .where(Pet.owner_id == owner.id, MedicalRecord.next_vaccination_date.is_not(None))
+        .where(
+            Pet.owner_id == owner.id,
+            or_(MedicalRecord.next_vaccination_date.is_not(None), MedicalRecord.follow_up_date.is_not(None)),
+        )
     )
     for record in records:
         sync_record(db, record)
@@ -450,6 +462,11 @@ def _pet_id(row: Reminder) -> int:
     return row.procedure.plan.pet_id
 
 
+def _vet_id(row: Reminder) -> int | None:
+    source = row.appointment or row.medical_record
+    return source.vet_id if source else None
+
+
 def list_reminders(
     db: Session,
     actor: User,
@@ -536,6 +553,7 @@ def list_reminders(
                 "appointment_id": row.appointment_id,
                 "procedure_id": row.procedure_id,
                 "medical_record_id": row.medical_record_id,
+                "vet_id": _vet_id(row),
                 "procedure_place": row.procedure.place if row.procedure else None,
                 "procedure_status": row.procedure.status if row.procedure else None,
             }

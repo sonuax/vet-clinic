@@ -47,3 +47,4 @@ button:disabled { cursor: default; opacity: 0.6; }
 .appear { animation: appear 0.35s ease-out both; }
 @keyframes appear { from { opacity: 0; transform: translateY(8px); } }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

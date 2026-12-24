@@ -259,7 +259,8 @@ def test_visibility_by_role(client, world, db):
     assert count("other_owner") == 0
     assert count("vet") == 2  # лікар свого прийому бачить, статуси лише для перегляду
     assert count("other_vet") == 0
-    assert count("admin") == 2
+    # тексти нагадувань містять лікування: адміністратор бачить лише лічильник на дашборді
+    assert client.get("/api/reminders", headers=world.auth["admin"]).status_code == 403
     assert client.get("/api/reminders/unread-count", headers=world.auth["vet"]).json() == {"count": 0}
     assert client.get("/api/reminders", headers=None).status_code == 401
 

@@ -20,6 +20,10 @@ from app.services.common import apply_changes, paginate
 from app.services.errors import ConflictError, ForbiddenError, InvalidDataError, NotFoundError
 
 
+# «Не з'явився» доступно не одразу: тварина може запізнитися
+NO_SHOW_AFTER = timedelta(minutes=15)
+
+
 def get_appointment(db: Session, actor: User, appointment_id: int) -> Appointment:
     query = select(Appointment).where(Appointment.id == appointment_id)
     appointment = db.scalar(pets.limit_to_owner(query, Appointment, actor, own_vet=Appointment.vet_id))
@@ -165,6 +169,9 @@ def update_appointment(
         if starts_at > scheduling.now():
             raise InvalidDataError("Прийом ще не почався")
         if status == AppointmentStatus.NO_SHOW:
+            if starts_at + NO_SHOW_AFTER > scheduling.now():
+                allowed = (starts_at + NO_SHOW_AFTER).astimezone(scheduling.clinic_tz())
+                raise InvalidDataError(f"Неявку можна відмітити з {allowed:%H:%M}")
             used = select(MedicalRecord.id).where(MedicalRecord.appointment_id == appointment.id)
             if db.scalar(used) is not None:
                 raise ConflictError("Для прийому є медичний запис: тварина з’являлася")

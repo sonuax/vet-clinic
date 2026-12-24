@@ -8,11 +8,12 @@ import re
 from datetime import date, datetime, time, timedelta, timezone
 from decimal import ROUND_HALF_UP, Decimal
 
-from sqlalchemy import select, update
+from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
 from app.models import (
+    MissedPolicy,
     Pet,
     Prescription,
     ProcedureStatus,
@@ -25,9 +26,23 @@ from app.models import (
 )
 from app.services import pets, reminders, scheduling
 from app.services.common import paginate
-from app.services.errors import ForbiddenError, InvalidDataError, NotFoundError
+from app.services.errors import ConflictError, ForbiddenError, InvalidDataError, NotFoundError
 
 MAX_PROCEDURES = 1000  # на одне призначення
+MARKED = (ProcedureStatus.DONE, ProcedureStatus.SKIPPED)
+# запас на розбіжність годинників і час від перегляду графіка до збереження
+CLOCK_SLACK = timedelta(minutes=5)
+
+
+def check_prescription(prescription) -> None:
+    """Правила призначення, що залежать від часу й поєднання полів (модель або вхідна схема)."""
+    if prescription.on_missed == MissedPolicy.APPEND and not prescription.interval_hours:
+        raise InvalidDataError(f"«{prescription.name}»: щоб додавати пропущене в кінець курсу, вкажіть інтервал")
+
+
+def check_first_dose(first_dose_at: datetime) -> None:
+    if first_dose_at < scheduling.now() - CLOCK_SLACK:
+        raise InvalidDataError("Дата першої процедури не може бути в минулому")
 
 
 @dataclass
@@ -238,6 +253,8 @@ def preview(db: Session, actor: User, pet_id: int, prescriptions: list) -> dict:
     items: list[Item] = []
     warnings: list[str] = []
     for index, prescription in enumerate(prescriptions):
+        check_first_dose(prescription.first_dose_at)
+        check_prescription(prescription)
         warnings += allergy_warnings(pet, prescription.name)
         built, notes = build(pet, prescription, ("new", index))
         items += built
@@ -275,7 +292,8 @@ def generate(db: Session, plan: TreatmentPlan, prescription: Prescription) -> No
 def regenerate(db: Session, plan: TreatmentPlan, prescription: Prescription) -> None:
     """Після зміни призначення замінює лише майбутні PLANNED процедури.
 
-    DONE, SKIPPED і прострочені PLANNED лишаються як були.
+    DONE, SKIPPED і прострочені PLANNED лишаються як були. Процедури, додані замість пропущених,
+    додаються знову — після нового кінця курсу.
     """
     current = scheduling.now()
     saved = db.scalars(
@@ -284,11 +302,14 @@ def regenerate(db: Session, plan: TreatmentPlan, prescription: Prescription) -> 
         .with_for_update()
     ).all()
     kept_times = set()
+    replaced = {row.replaces_id for row in saved if row.replaces_id is not None}
     for row in saved:
         if row.status == ProcedureStatus.PLANNED and row.scheduled_at > current:
             db.delete(row)
         else:
             kept_times.add(row.scheduled_at)
+            replaced.discard(row.replaces_id)
+    db.flush()
     items, _ = build(db.get(Pet, plan.pet_id), prescription, prescription.id)
     db.add_all(
         _procedure(plan, prescription, item)
@@ -296,7 +317,75 @@ def regenerate(db: Session, plan: TreatmentPlan, prescription: Prescription) -> 
         if item.scheduled_at > current and item.scheduled_at not in kept_times
     )
     db.flush()
+    if prescription.on_missed == MissedPolicy.APPEND:
+        for row in sorted(saved, key=lambda item: item.scheduled_at):
+            if row.id in replaced:
+                append_missed(db, row)
     reminders.sync_plan(db, plan)
+
+
+def append_missed(db: Session, missed: TreatmentProcedure) -> TreatmentProcedure:
+    """Одна процедура після останньої в призначенні, з тим самим інтервалом (і нічним переносом)."""
+    prescription = missed.prescription
+    step = timedelta(hours=prescription.interval_hours)
+    last = db.scalar(
+        select(func.max(TreatmentProcedure.scheduled_at)).where(
+            TreatmentProcedure.prescription_id == prescription.id
+        )
+    )
+    planned = last + step
+    # пропуск останньої дози могли відмітити пізно: у минуле нічого не додаємо
+    while (night_end_for(planned) or planned) <= scheduling.now():
+        planned += step
+    moved_to = night_end_for(planned)
+    pet = db.get(Pet, missed.plan.pet_id)
+    dose = dose_for(pet.weight_kg, prescription.dose_mg_per_kg)
+    extra = TreatmentProcedure(
+        plan=missed.plan,
+        prescription=prescription,
+        name=prescription.name,
+        scheduled_at=moved_to or planned,
+        rescheduled=moved_to is not None,
+        dose_mg=dose,
+        dose_weight_kg=pet.weight_kg if dose is not None else None,
+        dose_mg_per_kg=prescription.dose_mg_per_kg if dose is not None else None,
+        place=prescription.place,
+        replaces_id=missed.id,
+    )
+    db.add(extra)
+    db.flush()
+    return extra
+
+
+def remove_appended(db: Session, extra: TreatmentProcedure) -> None:
+    """Прибирає додану процедуру. Щоб у курсі не лишилося проміжку, зникає найпізніша з доданих."""
+    latest = db.scalar(
+        select(TreatmentProcedure)
+        .where(
+            TreatmentProcedure.prescription_id == extra.prescription_id,
+            TreatmentProcedure.replaces_id.is_not(None),
+            TreatmentProcedure.status == ProcedureStatus.PLANNED,
+        )
+        .order_by(TreatmentProcedure.scheduled_at.desc())
+        .limit(1)
+    )
+    inherited = latest.replaces_id
+    db.delete(latest)
+    db.flush()
+    if latest is not extra:
+        extra.replaces_id = inherited
+        db.flush()
+
+
+def cancel_unmarked(db: Session, plan: TreatmentPlan) -> None:
+    """Скасований план: невідмічені процедури теж скасовано, відмічені лишаються в історії."""
+    db.execute(
+        update(TreatmentProcedure)
+        .where(TreatmentProcedure.plan_id == plan.id, TreatmentProcedure.status == ProcedureStatus.PLANNED)
+        .values(status=ProcedureStatus.CANCELLED)
+        .execution_options(synchronize_session="fetch")
+    )
+    db.flush()
 
 
 def has_unmarked_future(db: Session, prescription: Prescription) -> bool:
@@ -359,7 +448,7 @@ def recalculate_doses(db: Session, pet: Pet) -> None:
 def has_history(db: Session, *criteria) -> bool:
     """Чи є виконані або пропущені процедури за умовою."""
     query = select(TreatmentProcedure.id).where(
-        TreatmentProcedure.status != ProcedureStatus.PLANNED, *criteria
+        TreatmentProcedure.status.in_(MARKED), *criteria
     )
     return db.scalar(query.limit(1)) is not None
 
@@ -406,6 +495,29 @@ def _owner_can_change(procedure: TreatmentProcedure, actor: User) -> None:
         raise InvalidDataError("Відмітку вже не можна змінити")
 
 
+def _replacement(db: Session, procedure: TreatmentProcedure) -> TreatmentProcedure | None:
+    """Процедура, додана в кінець курсу замість цієї пропущеної."""
+    return db.scalar(select(TreatmentProcedure).where(TreatmentProcedure.replaces_id == procedure.id))
+
+
+def _sync_missed(db: Session, procedure: TreatmentProcedure) -> None:
+    """«Якщо пропущено: додати в кінець курсу»: пропуск додає одну процедуру, зняття пропуску її прибирає."""
+    extra = _replacement(db, procedure)
+    if procedure.status != ProcedureStatus.SKIPPED:
+        if extra is not None:
+            remove_appended(db, extra)
+        return
+    prescription = procedure.prescription
+    if (
+        extra is None
+        and prescription is not None
+        and prescription.on_missed == MissedPolicy.APPEND
+        and prescription.interval_hours
+        and procedure.plan.status == TreatmentPlanStatus.ACTIVE
+    ):
+        append_missed(db, procedure)
+
+
 def mark(
     db: Session,
     actor: User,
@@ -418,7 +530,10 @@ def mark(
     «Вдома» відмічає й виправляє лише власник тварини (до 23:59 наступного дня після `scheduled_at`),
     «у клініці» — лише лікар, у якого тварина пацієнт. Адміністратор лише переглядає.
     """
-    procedure = db.scalar(_visible(actor).where(TreatmentProcedure.id == procedure_id))
+    procedure = db.scalar(
+        # подвійне натискання не має додати дві процедури замість однієї пропущеної
+        _visible(actor).where(TreatmentProcedure.id == procedure_id).with_for_update(of=TreatmentProcedure)
+    )
     if procedure is None:
         raise NotFoundError("Процедуру не знайдено")
     if actor.role == UserRole.ADMIN:
@@ -428,7 +543,13 @@ def mark(
             raise ForbiddenError("Процедуру, що виконується вдома, відмічає лише власник")
     elif actor.role != UserRole.VET:
         raise ForbiddenError("Процедуру, що виконується в клініці, відмічає лише лікар")
+    if procedure.plan.status == TreatmentPlanStatus.CANCELLED:
+        raise ConflictError("План лікування скасовано")
     marked = procedure.status != ProcedureStatus.PLANNED
+    if status != ProcedureStatus.SKIPPED:
+        extra = _replacement(db, procedure)
+        if extra is not None and extra.status in MARKED:
+            raise ConflictError("Додану замість цієї процедуру вже відмічено: спершу скасуйте ту відмітку")
     if marked and actor.role == UserRole.OWNER:
         _owner_can_change(procedure, actor)
     if status == ProcedureStatus.PLANNED:
@@ -440,7 +561,8 @@ def mark(
         procedure.completed_at = None
         procedure.completed_by_id = None
         db.flush()
-        reminders.sync_plan(db, procedure.plan, [procedure])
+        _sync_missed(db, procedure)
+        reminders.sync_plan(db, procedure.plan)
         return procedure
     current = scheduling.now()
     # невеликий запас на розбіжність годинників клієнта й сервера
@@ -450,5 +572,6 @@ def mark(
     procedure.completed_at = completed_at or current
     procedure.completed_by_id = actor.id
     db.flush()
-    reminders.sync_plan(db, procedure.plan, [procedure])
+    _sync_missed(db, procedure)
+    reminders.sync_plan(db, procedure.plan)
     return procedure

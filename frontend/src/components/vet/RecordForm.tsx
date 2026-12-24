@@ -9,6 +9,8 @@ interface Props {
   /** прийом, який запис завершує: запис створюється лише так */
   appointment: api.Appointment
   services: api.Service[]
+  /** редагування власного запису замість створення */
+  record?: api.MedicalRecord
   onClose: () => void
   onSaved: () => void
 }
@@ -21,9 +23,14 @@ const earliestNext = (iso: string) => {
   const afterVisit = clinicDay(new Date(new Date(iso).getTime() + 24 * 3_600_000))
   return tomorrow > afterVisit ? tomorrow : afterVisit
 }
+/** Збережена раніше дата лишається дозволеною, навіть якщо вона вже сьогодні */
+const minDate = (iso: string, saved?: string | null) => (saved && saved < earliestNext(iso) ? saved : earliestNext(iso))
 
-/** Бічна панель «Завершити прийом»: медичний запис. Після збереження можна одразу призначити лікування. */
-export function RecordForm({ pet, appointment, services, onClose, onSaved }: Props) {
+/**
+ * Бічна панель «Завершити прийом»: медичний запис. Якщо вибрано «Потрібен план лікування», після збереження
+ * пропонує призначити лікування. З `record` — редагування власного запису (до 23:59 наступного дня).
+ */
+export function RecordForm({ pet, appointment, services, record, onClose, onSaved }: Props) {
   const dialog = useRef<HTMLDialogElement>(null)
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
@@ -38,21 +45,20 @@ export function RecordForm({ pet, appointment, services, onClose, onSaved }: Pro
 
   const service = services.find((item) => item.id === appointment.service_id)
   // тип визначає послуга; прийом без послуги — звичайний огляд
-  const type: api.RecordType = service?.record_type ?? 'EXAM'
+  const type: api.RecordType = record?.record_type ?? service?.record_type ?? 'EXAM'
   // діагноз обов'язковий лише для послуг, де власник описує скаргу («Прийом при захворюванні»)
   const diagnosisRequired = type === 'EXAM' && (!service || service.requires_reason)
-  const [needsPlan, setNeedsPlan] = useState(false)
-  const [nextDate, setNextDate] = useState('')
+  const [needsPlan, setNeedsPlan] = useState(record?.needs_treatment_plan ?? false)
+  const [nextDate, setNextDate] = useState(record?.next_vaccination_date ?? '')
+  const [followUp, setFollowUp] = useState(record?.follow_up_date ?? '')
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const form = new FormData(event.currentTarget)
-    const text = (name: string) => String(form.get(name) ?? '').trim() || undefined
+    // під час редагування порожнє поле очищає збережене значення
+    const text = (name: string) => String(form.get(name) ?? '').trim() || (record ? null : undefined)
     const weight = text('weight')
-    const data: api.RecordInput = {
-      appointment_id: appointment.id,
-      weight_kg: weight ? Number(weight) : undefined,
-    }
+    const data: api.RecordChange = { weight_kg: weight ? Number(weight) : weight === null ? null : undefined }
     if (type === 'EXAM') {
       Object.assign(data, { complaints: text('complaints'), examination: text('examination'), diagnosis: text('diagnosis'), recommendations: text('recommendations') })
     } else if (type === 'VACCINATION') {
@@ -60,15 +66,19 @@ export function RecordForm({ pet, appointment, services, onClose, onSaved }: Pro
     } else {
       Object.assign(data, { diagnosis: text('diagnosis'), recommendations: text('recommendations') })
     }
-    if (type !== 'VACCINATION') data.needs_treatment_plan = needsPlan
+    if (type !== 'VACCINATION') Object.assign(data, { needs_treatment_plan: needsPlan, follow_up_date: text('follow_up_date') })
     setSaving(true)
     setError('')
     try {
-      const record = await api.createRecord(data)
+      const result = record
+        ? await api.updateRecord(record.id, data)
+        : await api.createRecord({ ...data, appointment_id: appointment.id } as api.RecordInput)
       notifyAttentionChanged()
       onSaved()
-      setSaved(record)
       setSaving(false)
+      // «Призначити лікування» пропонуємо лише тоді, коли лікар вибрав «Потрібен план лікування»
+      if (!record && result.needs_treatment_plan) setSaved(result)
+      else close()
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Не вдалося зберегти запис')
       setSaving(false)
@@ -94,7 +104,7 @@ export function RecordForm({ pet, appointment, services, onClose, onSaved }: Pro
       ) : (
       <form className="pet-form" onSubmit={submit}>
         <div className="drawer-head">
-          <h2>Завершити прийом: {pet.name}</h2>
+          <h2>{record ? 'Редагувати запис' : 'Завершити прийом'}: {pet.name}</h2>
           <button type="button" className="drawer-close" aria-label="Закрити" onClick={close}>✕</button>
         </div>
         {pet.allergies.length > 0 && <p className="allergy-pill">Алергія: {pet.allergies.join(', ')}</p>}
@@ -103,15 +113,15 @@ export function RecordForm({ pet, appointment, services, onClose, onSaved }: Pro
           <>
             <label className="field">
               Скарги
-              <textarea name="complaints" rows={2} maxLength={5000} defaultValue={appointment.reason ?? ''} />
+              <textarea name="complaints" rows={2} maxLength={5000} defaultValue={(record ? record.complaints : appointment.reason) ?? ''} />
             </label>
             <label className="field">
               Огляд
-              <textarea name="examination" rows={3} maxLength={5000} />
+              <textarea name="examination" rows={3} maxLength={5000} defaultValue={record?.examination ?? ''} />
             </label>
             <label className="field">
               Діагноз{diagnosisRequired ? '' : ' (необов’язково)'}
-              <input name="diagnosis" required={diagnosisRequired} maxLength={500} pattern={diagnosisRequired ? '.*\\S.*' : undefined} />
+              <input name="diagnosis" defaultValue={record?.diagnosis ?? ''} required={diagnosisRequired} maxLength={500} pattern={diagnosisRequired ? '.*\\S.*' : undefined} />
             </label>
           </>
         )}
@@ -119,36 +129,36 @@ export function RecordForm({ pet, appointment, services, onClose, onSaved }: Pro
           <>
             <label className="field">
               Вакцина
-              <input name="vaccine_name" required maxLength={255} pattern=".*\S.*" />
+              <input name="vaccine_name" defaultValue={record?.vaccine_name ?? ''} required maxLength={255} pattern=".*\S.*" />
             </label>
             <label className="field">
               Серія (необов’язково)
-              <input name="vaccine_batch" maxLength={100} />
+              <input name="vaccine_batch" defaultValue={record?.vaccine_batch ?? ''} maxLength={100} />
             </label>
           </>
         )}
         {type === 'PROCEDURE' && (
           <label className="field">
             Результат або висновок
-            <textarea name="diagnosis" required rows={3} maxLength={500} />
+            <textarea name="diagnosis" defaultValue={record?.diagnosis ?? ''} required rows={3} maxLength={500} />
           </label>
         )}
         <label className="field">
           Вага, кг
-          <input name="weight" type="number" min="0.01" max="999.99" step="0.01" defaultValue={pet.weight_kg ?? ''} />
+          <input name="weight" type="number" min="0.01" max="999.99" step="0.01" defaultValue={(record ? record.weight_kg : pet.weight_kg) ?? ''} />
         </label>
         {type === 'VACCINATION' ? (
           <>
             <label className="field">
               Реакція (необов’язково)
-              <textarea name="notes" rows={2} maxLength={5000} />
+              <textarea name="notes" rows={2} maxLength={5000} defaultValue={record?.notes ?? ''} />
             </label>
             <label className="field">
               Дата наступного щеплення (необов’язково)
               <input
                 name="next_vaccination_date"
                 type="date"
-                min={earliestNext(appointment.starts_at)}
+                min={minDate(appointment.starts_at, record?.next_vaccination_date)}
                 value={nextDate}
                 onChange={(e) => setNextDate(e.target.value)}
               />
@@ -159,7 +169,18 @@ export function RecordForm({ pet, appointment, services, onClose, onSaved }: Pro
           <>
             <label className="field">
               Рекомендації
-              <textarea name="recommendations" rows={3} maxLength={5000} />
+              <textarea name="recommendations" rows={3} maxLength={5000} defaultValue={record?.recommendations ?? ''} />
+            </label>
+            <label className="field">
+              Повторний огляд: рекомендована дата (необов’язково)
+              <input
+                name="follow_up_date"
+                type="date"
+                min={minDate(appointment.starts_at, record?.follow_up_date)}
+                value={followUp}
+                onChange={(e) => setFollowUp(e.target.value)}
+              />
+              <span className="small muted">За 3 дні до цієї дати власник отримає нагадування записатися.</span>
             </label>
             <fieldset className="field">
               <legend>Подальші дії</legend>
@@ -173,7 +194,7 @@ export function RecordForm({ pet, appointment, services, onClose, onSaved }: Pro
         {error && <p className="small error" role="alert">{error}</p>}
         <div className="form-actions">
           <button type="button" className="btn btn-secondary" onClick={close}>Скасувати</button>
-          <button className="btn btn-primary" disabled={saving}>Зберегти й завершити</button>
+          <button className="btn btn-primary" disabled={saving}>{record ? 'Зберегти зміни' : 'Зберегти й завершити'}</button>
         </div>
       </form>
       )}

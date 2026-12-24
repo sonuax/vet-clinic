@@ -6,6 +6,7 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base, TZDateTime, str_enum
 from app.models.enums import (
+    MissedPolicy,
     PrescriptionKind,
     ProcedureStatus,
     TreatmentPlace,
@@ -71,6 +72,9 @@ class Prescription(Base):
     place: Mapped[TreatmentPlace] = mapped_column(
         str_enum(TreatmentPlace), server_default=TreatmentPlace.CLINIC.value
     )
+    on_missed: Mapped[MissedPolicy] = mapped_column(
+        str_enum(MissedPolicy), server_default=MissedPolicy.NONE.value
+    )
     interval_hours: Mapped[int | None]
     duration_days: Mapped[int | None]
     first_dose_at: Mapped[datetime] = mapped_column(TZDateTime)
@@ -101,6 +105,10 @@ class TreatmentProcedure(Base):
     completed_at: Mapped[datetime | None] = mapped_column(TZDateTime)
     # хто відмітив (власник чи лікар)
     completed_by_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    # додана в кінець курсу замість цієї пропущеної процедури
+    replaces_id: Mapped[int | None] = mapped_column(
+        ForeignKey("treatment_procedures.id", ondelete="CASCADE"), unique=True
+    )
     # перенесено з нічних годин
     rescheduled: Mapped[bool] = mapped_column(server_default=false())
     # доза та з чого її розраховано (вага й норма на момент генерації)
