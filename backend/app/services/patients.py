@@ -1,12 +1,13 @@
 """Список пацієнтів клініки для лікаря: пошук, фільтри та стан кожної тварини."""
 
-from datetime import timedelta
+from datetime import datetime, time, timedelta
 from enum import StrEnum
 
 from sqlalchemy import case, exists, func, or_, select
 from sqlalchemy.orm import Session, joinedload
 
 from app.models import (
+    CANCELLED_STATUSES,
     Appointment,
     AppointmentStatus,
     MedicalRecord,
@@ -15,6 +16,7 @@ from app.models import (
     PrescriptionKind,
     ProcedureStatus,
     Service,
+    TreatmentPlace,
     TreatmentPlan,
     TreatmentPlanStatus,
     TreatmentProcedure,
@@ -53,12 +55,22 @@ def _needs_plan():
 MISSED_AFTER = timedelta(hours=24)
 
 
+def _unmarked():
+    """Процедура без відмітки: «вдома» — після кінця її дня, «у клініці» — понад добу."""
+    now = scheduling.now()
+    today = datetime.combine(scheduling.local_day(now), time(), tzinfo=scheduling.clinic_tz())
+    return (TreatmentProcedure.status == ProcedureStatus.PLANNED) & case(
+        (TreatmentProcedure.place == TreatmentPlace.HOME, TreatmentProcedure.scheduled_at < today),
+        else_=TreatmentProcedure.scheduled_at < now - MISSED_AFTER,
+    )
+
+
 def attention(db: Session, actor: User) -> dict:
     """Що потребує уваги лікаря: лічильники для вкладки «Розклад» і дзвіночка.
 
     - незакриті прийоми: його SCHEDULED, що вже закінчились (статус автоматично не змінюється);
     - пацієнти, яким потрібен план: його пацієнти із записом «потрібен план» без плану;
-    - пропущені процедури: у активних планах його пацієнтів — SKIPPED або PLANNED, прострочені понад добу.
+    - пропущені процедури: у активних планах його пацієнтів — SKIPPED або не відмічені вчасно (`_unmarked`).
     """
     now = scheduling.now()
     unclosed = db.scalar(
@@ -78,8 +90,7 @@ def attention(db: Session, actor: User) -> dict:
             TreatmentPlan.status == TreatmentPlanStatus.ACTIVE,
             or_(
                 TreatmentProcedure.status == ProcedureStatus.SKIPPED,
-                (TreatmentProcedure.status == ProcedureStatus.PLANNED)
-                & (TreatmentProcedure.scheduled_at < now - MISSED_AFTER),
+                _unmarked(),
             ),
         )
     )
@@ -121,7 +132,7 @@ def attention_items(db: Session, actor: User) -> dict:
             {"pet_id": pet_id, "pet_name": pet_name, "record_id": record_id, "can_plan": vet_id == actor.id},
         )
     missed = db.execute(
-        select(TreatmentPlan.id, TreatmentPlan.title, Pet.id, Pet.name, func.count(TreatmentProcedure.id))
+        select(TreatmentPlan.id, TreatmentPlan.title, Pet.id, Pet.name, func.count(TreatmentProcedure.id), func.count(TreatmentProcedure.id).filter(_unmarked()))
         .join(TreatmentPlan, TreatmentProcedure.plan_id == TreatmentPlan.id)
         .join(Pet, TreatmentPlan.pet_id == Pet.id)
         .where(
@@ -129,8 +140,7 @@ def attention_items(db: Session, actor: User) -> dict:
             TreatmentPlan.status == TreatmentPlanStatus.ACTIVE,
             or_(
                 TreatmentProcedure.status == ProcedureStatus.SKIPPED,
-                (TreatmentProcedure.status == ProcedureStatus.PLANNED)
-                & (TreatmentProcedure.scheduled_at < now - MISSED_AFTER),
+                _unmarked(),
             ),
         )
         .group_by(TreatmentPlan.id, TreatmentPlan.title, Pet.id, Pet.name)
@@ -143,8 +153,8 @@ def attention_items(db: Session, actor: User) -> dict:
         ],
         "need_plan": list(need_plan.values()),
         "missed": [
-            {"plan_id": i, "plan_title": t, "pet_id": p, "pet_name": n, "count": c}
-            for i, t, p, n, c in missed
+            {"plan_id": i, "plan_title": t, "pet_id": p, "pet_name": n, "count": c, "unmarked": u}
+            for i, t, p, n, c, u in missed
         ],
     }
 
@@ -176,11 +186,10 @@ class PatientFilter(StrEnum):
     BIRDS = "birds"
 
 
-# вид тварини — вільний текст, тому шукаємо за коренем слова
 SPECIES = {
-    PatientFilter.CATS: "к[іи]т|к[іи]шк|кот",
-    PatientFilter.DOGS: "соб|пес",
-    PatientFilter.BIRDS: "папуг|птах",
+    PatientFilter.CATS: "кіт",
+    PatientFilter.DOGS: "собака",
+    PatientFilter.BIRDS: "птах",
 }
 
 
@@ -243,7 +252,7 @@ def list_patients(
     elif only == PatientFilter.VACCINATION:
         query = query.where(_vaccination_soon())
     elif only is not None:
-        query = query.where(Pet.species.op("~*")(SPECIES[only]))
+        query = query.where(Pet.species_group == SPECIES[only])
     rank = status_rank(actor)
     if status is not None:
         query = query.where(rank == STATUS_ORDER.index(status))
@@ -258,7 +267,7 @@ def list_patients(
         .where(
             Appointment.pet_id.in_(ids),
             Appointment.starts_at <= scheduling.now(),
-            Appointment.status.not_in((AppointmentStatus.CANCELLED, AppointmentStatus.NO_SHOW)),
+            Appointment.status.not_in((*CANCELLED_STATUSES, AppointmentStatus.NO_SHOW)),
         )
         # DISTINCT ON: по одному (останньому) візиту на тварину
         .distinct(Appointment.pet_id)
@@ -271,7 +280,7 @@ def list_patients(
         .where(
             Appointment.pet_id.in_(ids),
             Appointment.starts_at <= scheduling.now(),
-            Appointment.status != AppointmentStatus.CANCELLED,
+            Appointment.status.not_in(CANCELLED_STATUSES),
         )
         .distinct(Appointment.pet_id)
         .order_by(Appointment.pet_id, Appointment.starts_at.desc())

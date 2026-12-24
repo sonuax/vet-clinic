@@ -1,10 +1,10 @@
 from datetime import date
 from decimal import Decimal
-from typing import Annotated, ClassVar
+from typing import Annotated, ClassVar, Literal
 
 from pydantic import AfterValidator, Field
 
-from app.models import Sex
+from app.models import SPECIES_GROUPS, Sex
 from app.schemas.common import (
     Id,
     InputModel,
@@ -39,10 +39,15 @@ def unique_names(values: list[str]) -> list[str]:
 Allergies = Annotated[list[Str100], Field(max_length=30), AfterValidator(unique_names)]
 
 
+SpeciesGroup = Literal[SPECIES_GROUPS]  # type: ignore[valid-type]
+
+
 class PetCreate(InputModel):
     owner_id: Id | None = None
     name: Str100
-    species: Str50
+    species_group: SpeciesGroup
+    # уточнення («хом'як»); без нього — назва групи
+    species: Str50 | None = None
     breed: Str100 | None = None
     sex: Sex = Sex.UNKNOWN
     microchip: Str32 | None = None
@@ -59,6 +64,7 @@ class PetUpdate(PatchModel):
     )
 
     name: Str100 | None = None
+    species_group: SpeciesGroup | None = None
     species: Str50 | None = None
     breed: Str100 | None = None
     sex: Sex | None = None
@@ -80,6 +86,7 @@ class PetRead(ORMModel):
     id: int
     owner_id: int
     name: str
+    species_group: str
     species: str
     breed: str | None
     sex: Sex

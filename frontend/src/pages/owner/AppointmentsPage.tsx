@@ -10,7 +10,7 @@ import summaryVet from '../../assets/summary-service.svg'
 import '../../styles/owner.css'
 import '../../styles/pages.css'
 import { PetPhoto } from './PetPhoto'
-import { dayLabel, inDays, joinFilled, longDate, monthLabel, price, timeLabel, VISIT_STATUS, visitSummary, weekdayLabel } from './schedule'
+import { dayLabel, inDays, joinFilled, longDate, monthLabel, price, timeLabel, visitStatus, visitSummary, bookAgainUrl, weekdayLabel } from './schedule'
 
 interface Data {
   pets: api.Pet[]
@@ -122,8 +122,11 @@ export default function AppointmentsPage() {
             <span className="small muted">
               {serviceOf(item)?.name ?? 'Прийом'} · {pet.name} · {vetName(item.vet_id)}
             </span>
-            <span className="visit-result">{record ? visitSummary(record) : VISIT_STATUS[item.status]}</span>
+            <span className="visit-result">{record ? visitSummary(record) : visitStatus(item)}</span>
           </span>
+          {item.status === 'CANCELLED_BY_CLINIC' && (
+            <Link className="text-button" to={bookAgainUrl(item.pet_id, item.service_id)}>Обрати інший час</Link>
+          )}
           {record && (
             <button className="text-button link" aria-expanded={opened === item.id} onClick={() => setOpened(opened === item.id ? null : item.id)}>
               {record.record_type === 'EXAM' ? 'Висновок' : 'Деталі'}

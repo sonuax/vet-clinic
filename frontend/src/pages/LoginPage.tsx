@@ -1,5 +1,5 @@
 import { useState, type SubmitEvent } from 'react'
-import { Navigate } from 'react-router-dom'
+import { Navigate, useLocation } from 'react-router-dom'
 import * as authApi from '../api/auth'
 import chipBell from '../assets/chip-bell.svg'
 import chipCalendar from '../assets/chip-calendar.svg'
@@ -17,6 +17,7 @@ export default function LoginPage() {
   const [registering, setRegistering] = useState(false)
   const [fullName, setFullName] = useState('')
   const [email, setEmail] = useState('')
+  const from = (useLocation().state as { from?: string } | null)?.from
   const [password, setPassword] = useState('')
   const [remember, setRemember] = useState(true)
   const [error, setError] = useState('')
@@ -24,7 +25,11 @@ export default function LoginPage() {
   const [submitting, setSubmitting] = useState(false)
 
   if (loading) return <p className="center">Завантаження…</p>
-  if (user) return <Navigate to={HOME_BY_ROLE[user.role]} replace />
+  if (user) {
+    // посилання з листа («Обрати інший час») відкривається після входу, якщо воно з кабінету цієї ролі
+    const home = HOME_BY_ROLE[user.role]
+    return <Navigate to={from && (from === home || from.startsWith(`${home}/`)) ? from : home} replace />
+  }
 
   async function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault()

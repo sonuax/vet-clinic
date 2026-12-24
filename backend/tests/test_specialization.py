@@ -21,18 +21,12 @@ def vets(client, world, service, pet, role="owner"):
 
 @pytest.fixture
 def parrot(db, world):
-    pet = Pet(owner_id=world.owner.id, name="Жако", species="Папуга хвилястий")
-    dog = Pet(owner_id=world.owner.id, name="Рекс", species="Німецька вівчарка собака")
+    pet = Pet(owner_id=world.owner.id, name="Жако", species_group="птах", species="Папуга хвилястий")
+    dog = Pet(owner_id=world.owner.id, name="Рекс", species_group="собака", species="Німецька вівчарка")
     db.add_all([pet, dog])
     db.commit()
     world.parrot, world.dog = pet, dog
     return world
-
-
-def test_species_groups():
-    assert [specialization.species_group(value) for value in ("Кіт", "кішка", "Собака", "Папуга", "Хом'як", "Морська свинка", "Змія", "Кролик")] == [
-        "кіт", "кіт", "собака", "птах", "гризун", "гризун", "інше", "гризун",
-    ]
 
 
 def test_seed_specializations(db, client, world):

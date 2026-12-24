@@ -9,6 +9,7 @@ from app.core.config import get_settings
 from app.routers import (
     appointments,
     auth,
+    clinic_schedule,
     medical_records,
     patients,
     pets,
@@ -72,6 +73,7 @@ for module in (
     pets,
     services,
     appointments,
+    clinic_schedule,
     medical_records,
     patients,
     treatment_plans,

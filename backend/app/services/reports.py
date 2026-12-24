@@ -10,7 +10,7 @@ from typing import Any
 from sqlalchemy import Date, cast, func, select
 from sqlalchemy.orm import Session, aliased
 
-from app.models import Appointment, AppointmentStatus, Pet, Reminder, ReminderStatus, Service, User, UserRole
+from app.models import CANCELLED_STATUSES, Appointment, AppointmentStatus, Pet, Reminder, ReminderStatus, Service, User, UserRole
 from app.services import scheduling
 from app.services.errors import InvalidDataError
 
@@ -19,6 +19,7 @@ STATUS_LABEL = {
     AppointmentStatus.SCHEDULED: "Заплановано",
     AppointmentStatus.COMPLETED: "Завершено",
     AppointmentStatus.CANCELLED: "Скасовано",
+    AppointmentStatus.CANCELLED_BY_CLINIC: "Скасовано клінікою",
     AppointmentStatus.NO_SHOW: "Неявка",
 }
 
@@ -61,11 +62,11 @@ def _totals(db: Session, start: datetime, end: datetime) -> dict[str, Any]:
             revenue = Decimal(money)
     done = count[AppointmentStatus.COMPLETED] + count[AppointmentStatus.NO_SHOW]
     return {
-        "appointments": sum(count.values()) - count[AppointmentStatus.CANCELLED],
+        "appointments": sum(count.values()) - sum(count[status] for status in CANCELLED_STATUSES),
         "scheduled": count[AppointmentStatus.SCHEDULED],
         "completed": count[AppointmentStatus.COMPLETED],
         "no_show": count[AppointmentStatus.NO_SHOW],
-        "cancelled": count[AppointmentStatus.CANCELLED],
+        "cancelled": sum(count[status] for status in CANCELLED_STATUSES),
         "revenue": revenue,
         "no_show_rate": percent(count[AppointmentStatus.NO_SHOW], done),
     }
@@ -81,7 +82,7 @@ def _vets(db: Session, start: datetime, end: datetime) -> list[dict[str, Any]]:
         .select_from(Appointment)
         .join(User, User.id == Appointment.vet_id)
         .outerjoin(Service, Service.id == Appointment.service_id)
-        .where(_in_period(start, end), Appointment.status != AppointmentStatus.CANCELLED)
+        .where(_in_period(start, end), Appointment.status.not_in(CANCELLED_STATUSES))
         .group_by(Appointment.vet_id, User.full_name, Appointment.status)
     )
     for vet_id, name, status, number, money in db.execute(query):
@@ -104,7 +105,7 @@ def _services(db: Session, start: datetime, end: datetime) -> list[dict[str, Any
         select(Service.id, Service.name, Appointment.status, func.count(), func.coalesce(func.sum(Service.price), 0))
         .select_from(Appointment)
         .outerjoin(Service, Service.id == Appointment.service_id)
-        .where(_in_period(start, end), Appointment.status != AppointmentStatus.CANCELLED)
+        .where(_in_period(start, end), Appointment.status.not_in(CANCELLED_STATUSES))
         .group_by(Service.id, Service.name, Appointment.status)
     )
     rows: dict[int | None, dict[str, Any]] = {}
@@ -215,7 +216,7 @@ def _series(db: Session, start_day: date, end_day: date, start: datetime, end: d
     local = cast(func.timezone(scheduling.clinic_tz().key, Appointment.starts_at), Date)
     query = (
         select(local, func.count())
-        .where(_in_period(start, end), Appointment.status != AppointmentStatus.CANCELLED)
+        .where(_in_period(start, end), Appointment.status.not_in(CANCELLED_STATUSES))
         .group_by(local)
     )
     per_day = {day: number for day, number in db.execute(query)}
@@ -256,7 +257,7 @@ def dashboard(db: Session, period: str) -> dict[str, Any]:
         select(func.count()).select_from(Pet).where(Pet.created_at >= start, Pet.created_at < end)
     )
     today_count = db.scalar(
-        select(func.count()).where(_in_period(today_start, today_end), Appointment.status != AppointmentStatus.CANCELLED)
+        select(func.count()).where(_in_period(today_start, today_end), Appointment.status.not_in(CANCELLED_STATUSES))
     )
     sent, failed = _reminder_counts(db, start, end)
     sent_before, _ = _reminder_counts(db, *bounds(previous_from, previous_to))

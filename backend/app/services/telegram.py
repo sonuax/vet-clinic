@@ -10,6 +10,7 @@ import secrets
 import threading
 from datetime import timedelta
 from typing import Any
+from urllib.parse import urlsplit
 
 import httpx
 from sqlalchemy import select
@@ -61,20 +62,28 @@ def api(method: str, *, http_timeout: float = 10, **params: Any) -> Any:
     return body["result"]
 
 
-Buttons = list[tuple[str, str]]  # (текст, callback_data)
+Buttons = list[tuple[str, str]]  # (текст, callback_data або https-адреса)
 
 DONE, SKIP = "d", "s"
 
 
 def procedure_buttons(procedure_id: int) -> Buttons:
-    return [("✓ Дав", f"p:{procedure_id}:{DONE}"), ("Пропустив", f"p:{procedure_id}:{SKIP}")]
+    return [("✓ Виконано", f"p:{procedure_id}:{DONE}"), ("Пропущено", f"p:{procedure_id}:{SKIP}")]
+
+
+def is_public_url(url: str) -> bool:
+    """Адреса, яку Telegram прийме в кнопці: https і не цей комп'ютер."""
+    parts = urlsplit(url)
+    return parts.scheme == "https" and "." in (parts.hostname or "") and parts.hostname != "127.0.0.1"
 
 
 def send_message(chat_id: str, text: str, buttons: Buttons | None = None) -> None:
     params: dict[str, Any] = {"chat_id": chat_id, "text": text}
     if buttons:
         params["reply_markup"] = {
-            "inline_keyboard": [[{"text": label, "callback_data": data} for label, data in buttons]]
+            "inline_keyboard": [
+                [{"text": label, "url" if data.startswith("https://") else "callback_data": data} for label, data in buttons]
+            ]
         }
     api("sendMessage", **params)
 
@@ -170,7 +179,7 @@ def handle_update(db: Session, update: dict[str, Any]) -> str | None:
 
 
 def handle_callback(db: Session, callback: dict[str, Any]) -> str:
-    """Кнопки «✓ Дав» / «Пропустив»: ставить статус процедури від імені власника чату.
+    """Кнопки «✓ Виконано» / «Пропущено»: ставить статус процедури від імені власника чату.
 
     Права ті самі, що й на сайті: лише процедури «вдома» власних тварин.
     """
@@ -192,7 +201,7 @@ def handle_callback(db: Session, callback: dict[str, Any]) -> str:
         db.rollback()
         return str(error)
     db.commit()
-    return "Записано: дали ✓" if status == ProcedureStatus.DONE else "Записано: пропущено"
+    return "Записано: виконано ✓" if status == ProcedureStatus.DONE else "Записано: пропущено"
 
 
 def process_updates(updates: list[dict[str, Any]]) -> None:

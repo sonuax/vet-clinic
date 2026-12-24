@@ -74,6 +74,10 @@
 .legend li.tone-2 { border-left-color: var(--primary); }
 .plan-actions { display: grid; grid-template-columns: 1.3fr 1fr; gap: 8px 10px; }
 .plan-actions .btn { min-width: 0; padding-inline: 8px; white-space: nowrap; }
+/* число й одиниця: «1 тиждень» */
+.unit-field { display: grid; grid-template-columns: minmax(56px, 1fr) minmax(0, 112px); gap: 6px; }
+.unit-field input { padding-inline: 12px 6px; }
+.unit-field select { padding-inline: 12px 32px; background-position: right 10px center; }
 .field-pair > .wide { grid-column: 1 / -1; }
 .planned { display: block; min-width: 0; padding: 6px; border: 2px solid transparent; border-radius: 12px; background: var(--primary-light); font-size: 13px; line-height: 1.4; }
 .planned .cell-name { color: inherit; }

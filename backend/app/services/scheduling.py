@@ -10,7 +10,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
-from app.models import Appointment, AppointmentStatus, Pet, Service, User, UserRole
+from app.models import CANCELLED_STATUSES, Appointment, ClinicClosure, Pet, Service, User, UserRole, VetAbsence
 from app.services.errors import ConflictError, InvalidDataError
 
 
@@ -21,6 +21,11 @@ def now() -> datetime:
 
 def clinic_tz() -> ZoneInfo:
     return ZoneInfo(get_settings().clinic_timezone)
+
+
+def local_day(moment: datetime) -> date:
+    """Календарна дата за часом клініки."""
+    return moment.astimezone(clinic_tz()).date()
 
 
 def working_day(day: date) -> tuple[datetime, datetime]:
@@ -44,6 +49,27 @@ def get_active_vet(db: Session, vet_id: int, *, lock: bool = False) -> User:
 
 def is_day_off(day: date) -> bool:
     return day.isoweekday() in get_settings().clinic_days_off
+
+
+def closure_on(db: Session, day: date) -> ClinicClosure | None:
+    return db.scalar(select(ClinicClosure).where(ClinicClosure.date == day))
+
+
+def is_absent(db: Session, vet_id: int, day: date) -> bool:
+    query = select(VetAbsence.id).where(
+        VetAbsence.vet_id == vet_id, VetAbsence.date_from <= day, VetAbsence.date_to >= day
+    )
+    return db.scalar(query.limit(1)) is not None
+
+
+def check_available_day(db: Session, vet_id: int, starts_at: datetime) -> None:
+    """Клініка працює, і лікар у цей день не відсутній. Викликати після блокування лікаря."""
+    day = local_day(starts_at)
+    closure = closure_on(db, day)
+    if closure is not None:
+        raise InvalidDataError(f"У цей день клініка не працює: {closure.reason}")
+    if is_absent(db, vet_id, day):
+        raise InvalidDataError("Лікар відсутній у цей день")
 
 
 def lock_pet(db: Session, pet_id: int) -> None:
@@ -106,7 +132,7 @@ def busy_intervals(
         select(Appointment.starts_at, Appointment.ends_at)
         .where(
             owner_column == owner_id,
-            Appointment.status != AppointmentStatus.CANCELLED,
+            Appointment.status.not_in(CANCELLED_STATUSES),
             Appointment.starts_at < ends_at,
             Appointment.ends_at > starts_at,
         )
@@ -165,9 +191,17 @@ def available_slots(db: Session, vet_id: int, day: date, service_id: int) -> dic
     busy = busy_intervals(db, Appointment.vet_id, vet_id, opens, closes)
     current = now()
 
+    closure = closure_on(db, day)
+    note = None
+    if closure is not None:
+        note = f"Клініка не працює: {closure.reason}"
+    elif is_absent(db, vet_id, day):
+        # причину відсутності власнику не показуємо
+        note = "Лікар відсутній у цей день"
+
     slots = []
     start = opens
-    while not is_day_off(day) and start + duration <= closes:
+    while note is None and not is_day_off(day) and start + duration <= closes:
         end = start + duration
         if start > current and not any(s < end and e > start for s, e in busy):
             slots.append({"starts_at": start, "ends_at": end})
@@ -178,4 +212,5 @@ def available_slots(db: Session, vet_id: int, day: date, service_id: int) -> dic
         "date": day,
         "duration_minutes": service.duration_minutes,
         "slots": slots,
+        "note": note,
     }

@@ -5,7 +5,7 @@ import heart from '../../assets/health-heart.svg'
 import photoPlus from '../../assets/photo-plus.svg'
 
 const MAX_PHOTO = 5 * 1024 * 1024
-const SPECIES = ['Кіт', 'Собака', 'Птах']
+const SPECIES: Record<api.SpeciesGroup, string> = { кіт: 'Кіт', собака: 'Собака', птах: 'Птах', гризун: 'Гризун', інше: 'Інше' }
 
 interface Props {
   pet: api.Pet | null
@@ -20,7 +20,9 @@ interface Props {
 export function PetForm({ pet, onSaved, onPhotoFailed, onDeleted, onClose }: Props) {
   const [form, setForm] = useState({
     name: pet?.name ?? '',
-    species: pet?.species ?? 'Кіт',
+    species_group: pet?.species_group ?? ('кіт' as api.SpeciesGroup),
+    // уточнення: порожнє, якщо збігається з назвою групи
+    species: pet && pet.species !== SPECIES[pet.species_group] ? pet.species : '',
     breed: pet?.breed ?? '',
     sex: pet?.sex ?? ('UNKNOWN' as api.Pet['sex']),
     birth_date: pet?.birth_date ?? '',
@@ -31,7 +33,6 @@ export function PetForm({ pet, onSaved, onPhotoFailed, onDeleted, onClose }: Pro
   })
   const [allergies, setAllergies] = useState(pet?.allergies ?? [])
   const [allergy, setAllergy] = useState('')
-  const [other, setOther] = useState(!SPECIES.includes(form.species))
   const [photo, setPhoto] = useState<File | null>(null)
   const [preview, setPreview] = useState('')
   const [error, setError] = useState('')
@@ -83,7 +84,8 @@ export function PetForm({ pet, onSaved, onPhotoFailed, onDeleted, onClose }: Pro
     setSaving(true)
     const data: api.PetInput = {
       name: form.name,
-      species: form.species,
+      species_group: form.species_group,
+      species: form.species.trim() || SPECIES[form.species_group],
       breed: form.breed.trim() || null,
       sex: form.sex,
       birth_date: form.birth_date || null,
@@ -184,33 +186,18 @@ export function PetForm({ pet, onSaved, onPhotoFailed, onDeleted, onClose }: Pro
           <input maxLength={100} {...field('breed')} />
         </label>
       </div>
-      <div className="field">
-        Вид
-        <div className="segmented">
-          {[...SPECIES, 'Інше'].map((item) => {
-            const active = item === 'Інше' ? other : !other && form.species === item
-            return (
-              <button
-                key={item}
-                type="button"
-                aria-pressed={active}
-                onClick={() => {
-                  setOther(item === 'Інше')
-                  setForm({ ...form, species: item === 'Інше' ? '' : item })
-                }}
-              >
-                {item}
-              </button>
-            )
-          })}
-        </div>
-      </div>
-      {other && (
+      <div className="field-pair">
         <label className="field">
-          Який саме вид
-          <input required maxLength={50} {...field('species')} />
+          Вид
+          <select value={form.species_group} onChange={(e) => setForm({ ...form, species_group: e.target.value as api.SpeciesGroup, species: '' })}>
+            {api.SPECIES_GROUPS.map((group) => <option key={group} value={group}>{SPECIES[group]}</option>)}
+          </select>
         </label>
-      )}
+        <label className="field">
+          Уточнення (необов’язково)
+          <input maxLength={50} placeholder="Наприклад, хом’як" {...field('species')} />
+        </label>
+      </div>
       <div className="field-pair">
         <div className="field">
           Стать

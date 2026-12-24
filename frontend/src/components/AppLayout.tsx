@@ -7,6 +7,7 @@ import '../styles/layout.css'
 import { AttentionBell } from './AttentionBell'
 import { Logo } from './Logo'
 import { useAttention } from './useAttention'
+import { useAffectedCount } from './useAffectedCount'
 import { useUnread } from './useUnread'
 import { TABS, tabUrl } from './navigation'
 
@@ -21,6 +22,8 @@ export function AppLayout() {
   const unread = useUnread(user?.role === 'OWNER')
   // дзвіночок лікаря: незакриті прийоми, пацієнти без плану й пропущені процедури
   const attention = useAttention(user?.role === 'VET')
+  // адміністратор: прийоми на закриті дати й відсутність лікарів, які треба передати чи скасувати
+  const affected = useAffectedCount(user?.role === 'ADMIN')
   if (!user) return null
 
   const tabs = TABS[user.role]
@@ -76,6 +79,9 @@ export function AppLayout() {
               <span className="bell-badge tab-badge" aria-label={`Незакритих прийомів: ${attention.unclosed_appointments}`}>
                 {attention.unclosed_appointments}
               </span>
+            )}
+            {tab.path === 'schedule' && affected > 0 && (
+              <span className="bell-badge tab-badge" aria-label={`Прийомів, що потребують рішення: ${affected}`}>{affected}</span>
             )}
           </NavLink>
         ))}

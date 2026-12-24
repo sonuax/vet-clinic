@@ -1,29 +1,10 @@
 """Спеціалізація лікарів: які послуги він надає й тварин яких видів приймає."""
 
-import re
-
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from app.models import SPECIES_GROUPS, Pet, Service, User, UserRole
 from app.services.errors import InvalidDataError
-
-# вид тварини — вільний текст, тому групу визначаємо за коренем слова
-_PATTERNS = (
-    ("кіт", r"к[іи]т|к[іи]шк|кот"),
-    ("собака", r"соб|пес"),
-    ("птах", r"птах|папуг|канарк|курк|курч|голуб|качк|гуск|півн|індик|сов[аи]"),
-    ("гризун", r"гризун|хом|щур|миш|кролик|шиншил|морськ|свинк|дегу|тушкан|білк|єнот"),
-)
-
-
-def species_group(species: str) -> str:
-    """Група виду для фільтра лікарів: кіт, собака, птах, гризун або інше."""
-    text = species.strip().lower()
-    for group, pattern in _PATTERNS:
-        if re.search(pattern, text):
-            return group
-    return "інше"
 
 
 def normalize_species(values: list[str]) -> list[str]:
@@ -59,11 +40,15 @@ def assign_all(db: Session, vet: User) -> None:
 
 
 def accepts_species(vet: User, pet: Pet) -> bool:
-    return not vet.vet_species or species_group(pet.species) in vet.vet_species
+    return not vet.vet_species or pet.species_group in vet.vet_species
 
 
 def provides(vet: User, service: Service) -> bool:
     return any(item.id == service.id for item in vet.provided_services)
+
+
+def fits(vet: User, pet: Pet, service: Service | None) -> bool:
+    return (service is None or provides(vet, service)) and accepts_species(vet, pet)
 
 
 def check_vet_fits(vet: User, pet: Pet, service: Service | None) -> None:
@@ -79,5 +64,5 @@ def vets_filter(query, *, service_id: int | None, pet: Pet | None):
     if service_id is not None:
         query = query.where(User.provided_services.any(Service.id == service_id))
     if pet is not None:
-        query = query.where(or_(User.vet_species == [], User.vet_species.contains([species_group(pet.species)])))
+        query = query.where(or_(User.vet_species == [], User.vet_species.contains([pet.species_group])))
     return query

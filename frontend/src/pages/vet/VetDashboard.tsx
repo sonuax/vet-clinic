@@ -11,11 +11,15 @@ import done from '../../assets/slot-done.svg'
 import now_ from '../../assets/slot-now.svg'
 import * as remindersApi from '../../api/reminders'
 import { notifyAttentionChanged, useAttentionItems } from '../../components/useAttention'
+import { CancelByClinic } from '../../components/schedule/CancelByClinic'
+import { MyAbsence } from '../../components/vet/MyAbsence'
 import { RecordForm } from '../../components/vet/RecordForm'
 import { useAuth } from '../../context/AuthContext'
 import '../../styles/owner.css'
 import '../../styles/pages.css'
 import '../../styles/vet.css'
+import '../../styles/admin.css'
+import '../../styles/schedule.css'
 import { PetPhoto } from '../owner/PetPhoto'
 import { addDays, age, dayKey, dayLabel, fromKey, isSunday, longDate, monday, number, plural, shortDate, timeLabel, weekdayLabel } from '../owner/schedule'
 
@@ -103,7 +107,12 @@ export default function VetDashboard() {
   const [saving, setSaving] = useState(false)
   const [now, setNow] = useState(() => new Date())
   const [selected, setSelected] = useState<number | null>(linkedDay ? Number(params.get('appointment')) || null : null)
-  const needPlan = useAttentionItems(true).need_plan
+  const attention = useAttentionItems(true)
+  const needPlan = attention.need_plan
+  // процедури, які власник (або лікар) не відмітив вчасно
+  const unmarked = attention.missed.filter((item) => item.unmarked > 0)
+  const [absence, setAbsence] = useState(false)
+  const [cancelling, setCancelling] = useState<number | null>(null)
   const [finishing, setFinishing] = useState<api.Appointment | null>(null)
 
   const load = useCallback(() => {
@@ -121,7 +130,7 @@ export default function VetDashboard() {
 
   if (!data) return <p className={error ? 'error' : 'muted'}>{error || 'Завантаження…'}</p>
 
-  const mine = data.appointments.filter((item) => item.vet_id === userId && item.status !== 'CANCELLED')
+  const mine = data.appointments.filter((item) => item.vet_id === userId && item.status !== 'CANCELLED' && item.status !== 'CANCELLED_BY_CLINIC')
   const shown = mine.filter((item) => dayKey(new Date(item.starts_at)) === day)
   const todays = mine.filter((item) => dayKey(new Date(item.starts_at)) === today && item.status === 'SCHEDULED')
   const isNow = (item: api.Appointment) =>
@@ -147,6 +156,7 @@ export default function VetDashboard() {
   function choose(next_: string) {
     setDay(next_)
     setSelected(null)
+    setCancelling(null)
   }
 
   async function noShow(id: number, undo = false) {
@@ -185,11 +195,12 @@ export default function VetDashboard() {
               </button>
             ))}
             <button className="round" aria-label="Наступний тиждень" onClick={() => choose(addDays(day, 7))}>›</button>
+            <button className="btn btn-secondary a-small" onClick={() => setAbsence(true)}>Моя відсутність</button>
           </div>
         </div>
-        {(unclosed.length > 0 || needPlan.length > 0) && (
+        {unclosed.length + needPlan.length + unmarked.length > 0 && (
           <section className="needs-action" aria-label="Потребують дій">
-            <h2>Потребують дій <span className="needs-count">{unclosed.length + needPlan.length}</span></h2>
+            <h2>Потребують дій <span className="needs-count">{unclosed.length + needPlan.length + unmarked.length}</span></h2>
             <ul>
               {unclosed.map((item) => (
                 <li key={item.id} className="needs-row">
@@ -224,6 +235,20 @@ export default function VetDashboard() {
                     ) : (
                       <Link className="btn btn-secondary a-small" to={`/vet/records/${item.pet_id}`}>Відкрити картку</Link>
                     )}
+                  </span>
+                </li>
+              ))}
+              {unmarked.map((item) => (
+                <li key={`missed-${item.plan_id}`} className="needs-row">
+                  <img src={missed} alt="" />
+                  <span className="needs-text small">
+                    <strong>{item.pet_name}</strong>
+                    <span className="muted">
+                      не відмічено: {item.unmarked} {plural(item.unmarked, 'процедура', 'процедури', 'процедур')} · {item.plan_title}
+                    </span>
+                  </span>
+                  <span className="needs-actions">
+                    <Link className="btn btn-secondary a-small" to={`/vet/plans/${item.plan_id}`}>Відкрити план</Link>
                   </span>
                 </li>
               ))}
@@ -295,8 +320,8 @@ export default function VetDashboard() {
               )}
               {pet.chronic_conditions && <p className="small"><strong>Хронічні:</strong> {pet.chronic_conditions}</p>}
               {pet.notes && <p className="small"><strong>Особливості:</strong> {pet.notes}</p>}
-              {active.reason && <p className="small"><strong>Скарга:</strong> {active.reason}</p>}
-              {active.status !== 'CANCELLED' && <AppointmentReminders appointmentId={active.id} />}
+              {active.reason && <p className="small"><strong>{data.services.find((item) => item.id === active.service_id)?.requires_reason ? 'Скарга' : 'Коментар власника'}:</strong> {active.reason}</p>}
+              <AppointmentReminders appointmentId={active.id} />
               <div className="form-actions">
                 <Link className="btn btn-secondary" to={`/vet/records/${pet.id}`}>Медкартка</Link>
                 {active.status === 'SCHEDULED' && (
@@ -317,6 +342,18 @@ export default function VetDashboard() {
                   </button>
                 )}
               </div>
+              {active.status === 'SCHEDULED' && new Date(active.starts_at) > now && (
+                cancelling === active.id ? (
+                  <CancelByClinic
+                    key={active.id}
+                    appointmentId={active.id}
+                    onDone={() => (setCancelling(null), setSelected(null), load())}
+                    onClose={() => setCancelling(null)}
+                  />
+                ) : (
+                  <button className="text-button danger" onClick={() => setCancelling(active.id)}>Скасувати прийом</button>
+                )
+              )}
               {active.status === 'NO_SHOW' && (
                 <p className="small">
                   <strong>Відмічено неявку.</strong>{' '}
@@ -348,6 +385,7 @@ export default function VetDashboard() {
           </Link>
         )}
       </aside>
+      {absence && <MyAbsence onClose={() => setAbsence(false)} onChanged={load} />}
       {finishing && petOf(finishing) && (
         <RecordForm
           pet={petOf(finishing)!}

@@ -18,7 +18,7 @@ import '../../styles/owner.css'
 import '../../styles/pages.css'
 import { PetPhoto } from './PetPhoto'
 import {
-  addDays, courseProgress, dayKey, dayLabel, fromKey, fullDate, longDate, markedBy, monday, number, shortDate, timeLabel, weekdayLabel, followUpUrl, visitSummary, VISIT_STATUS,
+  addDays, courseProgress, dayKey, dayLabel, fromKey, fullDate, longDate, markedBy, monday, number, shortDate, timeLabel, weekdayLabel, followUpUrl, visitSummary, visitStatus, intervalLabel,
 } from './schedule'
 import { MarkIcon } from '../../components/owner/MarkIcon'
 import { MarkChange } from '../../components/owner/MarkChange'
@@ -250,7 +250,7 @@ function Course({ plan, vet, doses, saving, onDone }: CourseProps) {
                   {item.name} {item.dosage}
                 </strong>
                 <span className="muted">
-                  {[item.interval_hours ? `кожні ${item.interval_hours} год` : 'одноразово', formula].filter(Boolean).join(' · ')}
+                  {[item.interval_hours ? intervalLabel(item.interval_hours) : 'одноразово', formula].filter(Boolean).join(' · ')}
                 </span>
               </span>
             </li>
@@ -316,7 +316,7 @@ function Visits({ data }: { data: Data }) {
       const record = data.records.find((entry) => entry.appointment_id === item.id)
       if (record) linked.add(record.id)
       const title = data.services.find((service) => service.id === item.service_id)?.name ?? 'Прийом'
-      return { key: `a${item.id}`, date: new Date(item.starts_at), title, record, status: VISIT_STATUS[item.status] }
+      return { key: `a${item.id}`, date: new Date(item.starts_at), title, record, status: visitStatus(item) }
     })
   // висновки без запису на прийом теж є візитами
   const walkIns = data.records

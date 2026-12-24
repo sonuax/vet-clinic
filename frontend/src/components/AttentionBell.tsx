@@ -74,13 +74,13 @@ export function AttentionBell() {
           )}
           {items.missed.length > 0 && (
             <section>
-              <h3 className="small">Пропущені процедури</h3>
+              <h3 className="small">Пропущені й не відмічені процедури</h3>
               <ul>
                 {items.missed.map((item) => (
                   <li key={item.plan_id}>
                     <Link to={`/vet/plans/${item.plan_id}`} onClick={close}>
                       <strong>{item.pet_name}</strong>
-                      <span className="small muted">{item.plan_title} · {item.count}</span>
+                      <span className="small muted">{[item.plan_title, item.unmarked > 0 && `не відмічено: ${item.unmarked}`, item.count > item.unmarked && `пропущено: ${item.count - item.unmarked}`].filter(Boolean).join(' · ')}</span>
                     </Link>
                   </li>
                 ))}

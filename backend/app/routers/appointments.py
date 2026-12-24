@@ -13,7 +13,7 @@ from app.schemas.appointment import (
     AvailableSlots,
 )
 from app.schemas.common import MAX_ID, Page
-from app.services import appointments, scheduling
+from app.services import appointments, reminders, scheduling
 
 router = APIRouter(prefix="/appointments", tags=["appointments"])
 
@@ -72,6 +72,8 @@ def update_appointment(
 ):
     appointment = appointments.update_appointment(db, actor, appointment_id, data)
     db.commit()
+    # після commit: власник отримує звістку про скасування чи передачу одразу, а не за розкладом
+    reminders.send_notices(db, appointment.id)
     return appointment
 
 

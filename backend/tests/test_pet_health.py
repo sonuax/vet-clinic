@@ -28,7 +28,7 @@ def test_health_fields_are_saved_and_deduplicated(client, world):
 
 
 def test_new_pet_has_no_allergies(client, world):
-    response = client.post("/api/pets", json={"name": "Нова", "species": "Кіт"}, headers=world.auth["owner"])
+    response = client.post("/api/pets", json={"name": "Нова", "species_group": "кіт"}, headers=world.auth["owner"])
     assert response.json()["allergies"] == []
 
 

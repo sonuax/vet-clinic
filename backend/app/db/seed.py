@@ -65,6 +65,7 @@ DEMO_SPECIALIZATIONS = {
 DEMO_PETS = [
     {
         "name": "Барсик",
+        "species_group": "кіт",
         "species": "Кіт",
         "breed": "Британська короткошерста",
         "sex": Sex.MALE,
@@ -74,6 +75,7 @@ DEMO_PETS = [
     },
     {
         "name": "Луна",
+        "species_group": "собака",
         "species": "Собака",
         "breed": "Лабрадор",
         "sex": Sex.FEMALE,
@@ -83,6 +85,7 @@ DEMO_PETS = [
     },
     {
         "name": "Кеша",
+        "species_group": "птах",
         "species": "Папуга",
         "breed": "Хвилястий",
         "sex": Sex.UNKNOWN,

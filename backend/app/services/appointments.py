@@ -90,11 +90,32 @@ def create_appointment(db: Session, actor: User, data: AppointmentCreate) -> App
     specialization.check_vet_fits(vet, pet, service)
     scheduling.ensure_pet_free(db, data.pet_id, data.starts_at, ends_at)
     scheduling.ensure_vet_free(db, data.vet_id, data.starts_at, ends_at)
+    scheduling.check_available_day(db, data.vet_id, data.starts_at)
 
     appointment = Appointment(**data.model_dump(exclude={"ends_at"}), ends_at=ends_at)
     db.add(appointment)
     db.flush()
     reminders.sync_appointment(db, appointment)
+    return appointment
+
+
+def _cancel_by_clinic(db: Session, actor: User, appointment: Appointment, data: AppointmentUpdate) -> Appointment:
+    """Скасування клінікою: адміністратор — будь-який, лікар — лише свій прийом; причина обов'язкова."""
+    if actor.role == UserRole.VET and appointment.vet_id != actor.id:
+        raise ForbiddenError("Лікар може скасувати лише свій прийом")
+    if data.status != AppointmentStatus.CANCELLED_BY_CLINIC or data.cancel_reason is None:
+        raise InvalidDataError("Вкажіть причину скасування")
+    if data.model_fields_set != {"status", "cancel_reason"}:
+        raise InvalidDataError("Разом зі скасуванням інші поля не змінюються")
+    if appointment.status != AppointmentStatus.SCHEDULED:
+        raise ConflictError("Скасувати можна лише запланований прийом")
+    if appointment.starts_at <= scheduling.now():
+        raise InvalidDataError("Прийом уже почався: завершіть його або відмітьте неявку")
+    appointment.status = data.status
+    appointment.cancel_reason = data.cancel_reason
+    db.flush()
+    reminders.sync_appointment(db, appointment)
+    reminders.notify_cancelled(db, appointment)
     return appointment
 
 
@@ -108,6 +129,14 @@ def update_appointment(
             raise ForbiddenError("Власник може лише скасувати прийом")
         if appointment.status != AppointmentStatus.SCHEDULED:
             raise ConflictError("Скасувати можна лише запланований прийом")
+
+    if appointment.status == AppointmentStatus.CANCELLED_BY_CLINIC:
+        # власника вже повідомлено: замість відновлення створюють новий прийом
+        raise ConflictError("Прийом скасовано клінікою: створіть новий запис")
+    if data.status == AppointmentStatus.CANCELLED_BY_CLINIC or "cancel_reason" in data.model_fields_set:
+        return _cancel_by_clinic(db, actor, appointment, data)
+    if actor.role == UserRole.VET and data.status == AppointmentStatus.CANCELLED != appointment.status:
+        raise InvalidDataError("Лікар скасовує прийом зі статусом CANCELLED_BY_CLINIC і причиною")
 
     service = None
     if data.service_id is not None and data.service_id != appointment.service_id:
@@ -162,6 +191,7 @@ def update_appointment(
             else:
                 scheduling.lock_vet(db, vet_id)
             scheduling.ensure_vet_free(db, vet_id, starts_at, ends_at, exclude_id=appointment.id)
+            scheduling.check_available_day(db, vet_id, starts_at)
     elif vet_changed:
         scheduling.get_active_vet(db, vet_id)
 
@@ -179,7 +209,10 @@ def update_appointment(
     apply_changes(appointment, data)
     appointment.ends_at = ends_at
     db.flush()
+    db.refresh(appointment)
     reminders.sync_appointment(db, appointment)
+    if vet_changed and not time_changed and status == AppointmentStatus.SCHEDULED and starts_at > scheduling.now():
+        reminders.notify_moved(db, appointment)
     return appointment
 
 

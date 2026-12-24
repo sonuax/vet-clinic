@@ -23,7 +23,10 @@ class Appointment(Base):
     status: Mapped[AppointmentStatus] = mapped_column(
         str_enum(AppointmentStatus), server_default=AppointmentStatus.SCHEDULED.value
     )
+    # «Що турбує?» або «Коментар для лікаря»
     reason: Mapped[str | None] = mapped_column(String(500))
+    # лише для CANCELLED_BY_CLINIC
+    cancel_reason: Mapped[str | None] = mapped_column(String(255))
     created_at: Mapped[datetime] = mapped_column(TZDateTime, server_default=func.now())
 
     pet: Mapped["Pet"] = relationship(back_populates="appointments")

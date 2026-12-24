@@ -1,17 +1,13 @@
 import cat from '../../assets/pet-cat.png'
 import dog from '../../assets/pet-dog.png'
 import parrot from '../../assets/pet-parrot.png'
-import type { Pet } from '../../api/clinic'
+import type { Pet, SpeciesGroup } from '../../api/clinic'
 
 // Якщо власного фото немає, беремо картинку з макета за видом тварини
-const PHOTOS: [RegExp, string][] = [
-  [/к[іи]т|к[іи]шк|кот/i, cat],
-  [/соб|пес/i, dog],
-  [/папуг|птах/i, parrot],
-]
+const PHOTOS: Partial<Record<SpeciesGroup, string>> = { кіт: cat, собака: dog, птах: parrot }
 
-export function PetPhoto({ pet, size, radius }: { pet: Pick<Pet, 'name' | 'species' | 'photo_url'>; size: number; radius?: number }) {
-  const photo = pet.photo_url ?? PHOTOS.find(([pattern]) => pattern.test(pet.species))?.[1]
+export function PetPhoto({ pet, size, radius }: { pet: Pick<Pet, 'name' | 'species' | 'species_group' | 'photo_url'>; size: number; radius?: number }) {
+  const photo = pet.photo_url ?? PHOTOS[pet.species_group]
   const style = { width: size, height: size, borderRadius: radius }
   if (photo) return <img className="pet-photo" src={photo} alt={pet.name} style={style} />
   return (

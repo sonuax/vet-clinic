@@ -58,7 +58,7 @@
 .status-tag.soft { background: var(--soft); color: var(--text); }
 .status-tag.st-COMPLETED { background: var(--success); color: var(--surface); }
 .status-tag.st-NO_SHOW { background: var(--accent); color: var(--surface); }
-.status-tag.st-CANCELLED { background: var(--soft); color: var(--text); }
+.status-tag.st-CANCELLED, .status-tag.st-CANCELLED_BY_CLINIC { background: var(--soft); color: var(--text); }
 .a-check { display: flex; align-items: center; gap: 10px; font-size: 14px; font-weight: 700; }
 .a-check input { width: 20px; height: 20px; accent-color: var(--primary); }
 

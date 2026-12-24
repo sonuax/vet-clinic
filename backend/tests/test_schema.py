@@ -58,6 +58,7 @@ def test_microchip_is_unique(db):
         Pet(
             owner_id=owner.id,
             name="Двійник",
+            species_group="кіт",
             species="Кіт",
             sex=Sex.MALE,
             microchip=DEMO_PETS[0]["microchip"],

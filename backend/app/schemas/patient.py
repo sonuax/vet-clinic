@@ -51,6 +51,8 @@ class MissedItem(BaseModel):
     pet_id: int
     pet_name: str
     count: int
+    # з них без відмітки («не відмічено»), решта — пропущені
+    unmarked: int
 
 
 class AttentionItems(BaseModel):
