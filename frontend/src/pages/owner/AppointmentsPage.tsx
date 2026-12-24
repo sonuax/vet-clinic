@@ -10,7 +10,7 @@ import summaryVet from '../../assets/summary-service.svg'
 import '../../styles/owner.css'
 import '../../styles/pages.css'
 import { PetPhoto } from './PetPhoto'
-import { dayLabel, inDays, joinFilled, longDate, monthLabel, price, recordTitle, timeLabel, weekdayLabel } from './schedule'
+import { dayLabel, inDays, joinFilled, longDate, monthLabel, price, timeLabel, VISIT_STATUS, visitSummary, weekdayLabel } from './schedule'
 
 interface Data {
   pets: api.Pet[]
@@ -20,7 +20,6 @@ interface Data {
   records: api.MedicalRecord[]
 }
 
-const STATUS = { SCHEDULED: 'минув', COMPLETED: 'відбувся', CANCELLED: 'скасовано', NO_SHOW: 'неявка' }
 const message = (err: unknown) => (err instanceof Error ? err.message : 'Сталася помилка')
 
 export default function AppointmentsPage() {
@@ -123,18 +122,18 @@ export default function AppointmentsPage() {
             <span className="small muted">
               {serviceOf(item)?.name ?? 'Прийом'} · {pet.name} · {vetName(item.vet_id)}
             </span>
-            <span className="visit-result">{record ? recordTitle(record) : STATUS[item.status]}</span>
+            <span className="visit-result">{record ? visitSummary(record) : VISIT_STATUS[item.status]}</span>
           </span>
           {record && (
             <button className="text-button link" aria-expanded={opened === item.id} onClick={() => setOpened(opened === item.id ? null : item.id)}>
-              Висновок
+              {record.record_type === 'EXAM' ? 'Висновок' : 'Деталі'}
               <img src={chevron} alt="" />
             </button>
           )}
         </div>
         {record && opened === item.id && (
           <div className="conclusion small">
-            <strong>{recordTitle(record)}</strong>
+            <strong>{visitSummary(record)}</strong>
             <p>{record.recommendations || record.notes || 'Без додаткових приміток.'}</p>
           </div>
         )}

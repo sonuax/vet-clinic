@@ -1,5 +1,5 @@
 /* Дати в часовому поясі клініки. Графік лікування рахує бекенд. */
-import type { Prescription, Procedure } from '../../api/clinic'
+import type { MedicalRecord, Prescription, Procedure } from '../../api/clinic'
 
 const TIME_ZONE = 'Europe/Kyiv'
 const HOUR = 3_600_000
@@ -55,6 +55,29 @@ export const orDash = (value: string | null | undefined) => joinFilled([value]) 
 export const recordTitle = (record: { record_type: string; diagnosis: string | null; vaccine_name: string | null }) =>
   record.record_type === 'VACCINATION' ? `Вакцинація: ${record.vaccine_name ?? ''}` : record.diagnosis || 'Огляд'
 
+/** Рядок візиту в історії власника: вакцина з датою наступної, результат процедури або діагноз */
+export function visitSummary(record: Pick<MedicalRecord, 'record_type' | 'diagnosis' | 'vaccine_name' | 'next_vaccination_date'>) {
+  if (record.record_type !== 'VACCINATION') return record.diagnosis || 'Огляд'
+  const next = record.next_vaccination_date
+  return joinFilled([record.vaccine_name, next && `наступне щеплення: ${fullDate(fromKey(next))}`]) || 'Вакцинація'
+}
+
+/** Стан візиту без запису лікаря */
+export const VISIT_STATUS = {
+  SCHEDULED: 'Лікар ще не додав висновок',
+  COMPLETED: 'Лікар ще не додав висновок',
+  CANCELLED: 'Скасовано',
+  NO_SHOW: 'Не з’явилися',
+}
+
+/** Форма запису на повторний огляд: тварина, «Профілактичний огляд» і той самий лікар */
+export const followUpUrl = (petId: number, vetId: number | null) =>
+  `/owner/appointments/new?pet=${petId}&visit=follow-up${vetId ? `&vet=${vetId}` : ''}`
+
+/** Автор змінює запис до 23:59 наступного дня після створення за часом клініки (так само перевіряє бекенд) */
+export const canEditRecord = (record: Pick<MedicalRecord, 'created_at'>, now = new Date()) =>
+  dayKey(now) <= addDays(dayKey(new Date(record.created_at)), 1)
+
 export const number = (value: string) => Number(value).toLocaleString('uk-UA')
 export const initials = (name: string) => name.split(/\s+/).slice(0, 2).map((word) => word[0]).join('').toUpperCase()
 
@@ -104,7 +127,7 @@ export function fromClinicInput(value: string) {
 
 /** Власник змінює свою відмітку до 23:59 наступного дня після `scheduled_at` за часом клініки (так само перевіряє бекенд) */
 export const canChangeMark = (item: Pick<Procedure, 'status' | 'scheduled_at' | 'place'>, now = new Date()) =>
-  item.place === 'HOME' && item.status !== 'PLANNED' && dayKey(now) <= addDays(dayKey(new Date(item.scheduled_at)), 1)
+  item.place === 'HOME' && (item.status === 'DONE' || item.status === 'SKIPPED') && dayKey(now) <= addDays(dayKey(new Date(item.scheduled_at)), 1)
 
 /** «відмітка: Олена Коваль, 09:12» — хто й коли відмітив процедуру; для іншого дня додається дата */
 export function markedBy(item: Pick<Procedure, 'status' | 'completed_at' | 'completed_by_name'>) {

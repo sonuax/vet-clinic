@@ -77,11 +77,26 @@ def _own_plan(db: Session, actor: User, plan_id: int) -> TreatmentPlan:
     return plan
 
 
+def _open_plan(db: Session, actor: User, plan_id: int) -> TreatmentPlan:
+    """План, призначення якого можна змінювати: скасований лишається лише в історії."""
+    plan = _own_plan(db, actor, plan_id)
+    if plan.status == TreatmentPlanStatus.CANCELLED:
+        raise ConflictError("План скасовано, змінити його вже не можна")
+    return plan
+
+
+def _check_new(prescription: PrescriptionCreate) -> None:
+    treatment_schedule.check_first_dose(prescription.first_dose_at)
+    treatment_schedule.check_prescription(prescription)
+
+
 def create_plan(db: Session, actor: User, data: TreatmentPlanCreate) -> TreatmentPlan:
     record = medical_records.get_record(db, actor, data.medical_record_id)  # чужого пацієнта: 404
     if record.vet_id != actor.id:
         raise ForbiddenError("План можна створити лише з власного медичного запису")
     _check_dates(data.start_date, data.end_date)
+    for item in data.prescriptions:
+        _check_new(item)
     plan = TreatmentPlan(
         **data.model_dump(exclude={"prescriptions"}),
         pet_id=record.pet_id,
@@ -101,8 +116,12 @@ def update_plan(
     plan = _own_plan(db, actor, plan_id)
     end_date = data.end_date if "end_date" in data.model_fields_set else plan.end_date
     _check_dates(data.start_date or plan.start_date, end_date)
+    if plan.status == TreatmentPlanStatus.CANCELLED and data.status not in (None, TreatmentPlanStatus.CANCELLED):
+        raise ConflictError("Скасований план не можна відновити: створіть новий")
     apply_changes(plan, data)
     db.flush()
+    if plan.status == TreatmentPlanStatus.CANCELLED:
+        treatment_schedule.cancel_unmarked(db, plan)
     # завершений чи скасований план більше не нагадує
     reminders.sync_plan(db, plan)
     return plan
@@ -126,7 +145,8 @@ def _get_prescription(plan: TreatmentPlan, prescription_id: int) -> Prescription
 def add_prescription(
     db: Session, actor: User, plan_id: int, data: PrescriptionCreate
 ) -> Prescription:
-    plan = _own_plan(db, actor, plan_id)
+    plan = _open_plan(db, actor, plan_id)
+    _check_new(data)
     prescription = Prescription(**data.model_dump())
     plan.prescriptions.append(prescription)
     db.flush()
@@ -137,14 +157,17 @@ def add_prescription(
 def update_prescription(
     db: Session, actor: User, plan_id: int, prescription_id: int, data: PrescriptionUpdate
 ) -> Prescription:
-    plan = _own_plan(db, actor, plan_id)
+    plan = _open_plan(db, actor, plan_id)
     prescription = _get_prescription(plan, prescription_id)
+    if data.first_dose_at is not None and data.first_dose_at != prescription.first_dose_at:
+        treatment_schedule.check_first_dose(data.first_dose_at)
     moves = data.place is not None and data.place != prescription.place
     if moves and not treatment_schedule.has_unmarked_future(db, prescription):
         raise InvalidDataError(
             "Місце виконання змінити не можна: невідмічених майбутніх процедур немає"
         )
     apply_changes(prescription, data)
+    treatment_schedule.check_prescription(prescription)
     db.flush()
     if data.model_fields_set & SCHEDULE_FIELDS:
         treatment_schedule.regenerate(db, plan, prescription)
@@ -154,7 +177,7 @@ def update_prescription(
 
 
 def delete_prescription(db: Session, actor: User, plan_id: int, prescription_id: int) -> None:
-    plan = _own_plan(db, actor, plan_id)
+    plan = _open_plan(db, actor, plan_id)
     prescription = _get_prescription(plan, prescription_id)
     if treatment_schedule.has_history(db, TreatmentProcedure.prescription_id == prescription.id):
         raise ConflictError("Є виконані або пропущені процедури, видалення неможливе")

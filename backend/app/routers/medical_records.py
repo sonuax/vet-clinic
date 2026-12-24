@@ -1,18 +1,14 @@
-from typing import Annotated
-
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter
 
 from app.core.deps import (
-    CurrentUser,
+    ClinicalUser,
     DbSession,
     PageParams,
     PathId,
     QueryId,
     Search,
     VetUser,
-    require_roles,
 )
-from app.models import User, UserRole
 from app.schemas.common import Page
 from app.schemas.medical_record import (
     MedicalRecordCreate,
@@ -23,13 +19,11 @@ from app.services import medical_records
 
 router = APIRouter(prefix="/medical-records", tags=["medical-records"])
 
-Staff = Annotated[User, Depends(require_roles(UserRole.ADMIN, UserRole.VET))]
-
 
 @router.get("", response_model=Page[MedicalRecordRead])
 def list_records(
     db: DbSession,
-    actor: CurrentUser,
+    actor: ClinicalUser,
     page: PageParams,
     pet_id: QueryId = None,
     vet_id: QueryId = None,
@@ -54,7 +48,7 @@ def create_record(data: MedicalRecordCreate, db: DbSession, actor: VetUser):
 
 
 @router.get("/{record_id}", response_model=MedicalRecordRead)
-def get_record(record_id: PathId, db: DbSession, actor: CurrentUser):
+def get_record(record_id: PathId, db: DbSession, actor: ClinicalUser):
     return medical_records.get_record(db, actor, record_id)
 
 
@@ -66,6 +60,6 @@ def update_record(record_id: PathId, data: MedicalRecordUpdate, db: DbSession, a
 
 
 @router.delete("/{record_id}", status_code=204)
-def delete_record(record_id: PathId, db: DbSession, actor: Staff) -> None:
+def delete_record(record_id: PathId, db: DbSession, actor: VetUser) -> None:
     medical_records.delete_record(db, actor, record_id)
     db.commit()

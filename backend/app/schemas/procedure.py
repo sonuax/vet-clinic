@@ -32,6 +32,8 @@ class ProcedureRead(Dose):
     status: ProcedureStatus
     completed_at: datetime | None
     rescheduled: bool
+    # додана в кінець курсу замість пропущеної процедури з цим id
+    replaces_id: int | None
     place: TreatmentPlace
     # хто відмітив: ім'я й роль (власник чи лікар)
     completed_by_name: str | None
@@ -39,7 +41,7 @@ class ProcedureRead(Dose):
 
 
 class ProcedureMark(InputModel):
-    status: ProcedureStatus  # PLANNED скасовує відмітку
+    status: Literal[ProcedureStatus.PLANNED, ProcedureStatus.DONE, ProcedureStatus.SKIPPED]  # PLANNED скасовує відмітку
     completed_at: AwareDatetime | None = None
 
 

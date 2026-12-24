@@ -1,3 +1,5 @@
+from datetime import timedelta
+
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -9,7 +11,6 @@ from app.models import (
     RecordType,
     TreatmentPlan,
     User,
-    UserRole,
 )
 from app.schemas.medical_record import MedicalRecordCreate, MedicalRecordUpdate
 from app.services import pets, reminders, scheduling, treatment_schedule
@@ -50,9 +51,9 @@ def list_records(
 
 # які поля має кожен тип форми «Завершити прийом»
 FIELDS = {
-    RecordType.EXAM: {"complaints", "examination", "diagnosis", "weight_kg", "recommendations", "notes", "needs_treatment_plan"},
+    RecordType.EXAM: {"complaints", "examination", "diagnosis", "weight_kg", "recommendations", "notes", "needs_treatment_plan", "follow_up_date"},
     RecordType.VACCINATION: {"vaccine_name", "vaccine_batch", "weight_kg", "notes", "next_vaccination_date"},
-    RecordType.PROCEDURE: {"diagnosis", "weight_kg", "recommendations", "notes", "needs_treatment_plan"},
+    RecordType.PROCEDURE: {"diagnosis", "weight_kg", "recommendations", "notes", "needs_treatment_plan", "follow_up_date"},
 }
 LABELS = {
     "complaints": "Скарги",
@@ -65,15 +66,17 @@ LABELS = {
     "vaccine_name": "Вакцина",
     "vaccine_batch": "Серія",
     "next_vaccination_date": "Дата наступного щеплення",
+    "follow_up_date": "Дата повторного огляду",
 }
 ALL_FIELDS = set(LABELS)
 
 
-def validate_fields(appointment: Appointment, values: dict) -> None:
+def validate_fields(appointment: Appointment, values: dict, previous: MedicalRecord | None = None) -> None:
     """Обов'язкові й дозволені поля залежать від типу послуги прийому.
 
     EXAM: діагноз обов'язковий лише для послуг із `requires_reason` («Прийом при захворюванні»);
     VACCINATION: вакцина; PROCEDURE: результат (поле `diagnosis`).
+    `previous` — запис, який редагують: незмінені дати повторно не перевіряються.
     """
     service = appointment.service
     kind = service.record_type if service else RecordType.EXAM
@@ -86,13 +89,15 @@ def validate_fields(appointment: Appointment, values: dict) -> None:
         raise InvalidDataError("Вкажіть результат або висновок")
     if kind == RecordType.EXAM and (service is None or service.requires_reason) and not values.get("diagnosis"):
         raise InvalidDataError("Вкажіть діагноз")
-    next_date = values.get("next_vaccination_date")
-    if next_date is not None:
+    for name in ("next_vaccination_date", "follow_up_date"):
+        value = values.get(name)
+        if value is None or (previous is not None and value == getattr(previous, name)):
+            continue
         today = scheduling.now().astimezone(scheduling.clinic_tz()).date()
-        if next_date <= today:
-            raise InvalidDataError("Дата наступного щеплення має бути не раніше завтрашнього дня")
-        if next_date <= appointment.starts_at.astimezone(scheduling.clinic_tz()).date():
-            raise InvalidDataError("Дата наступного щеплення має бути пізнішою за дату прийому")
+        if value <= today:
+            raise InvalidDataError(f"{LABELS[name]} має бути не раніше завтрашнього дня")
+        if value <= appointment.starts_at.astimezone(scheduling.clinic_tz()).date():
+            raise InvalidDataError(f"{LABELS[name]} має бути пізнішою за дату прийому")
 
 
 def create_record(db: Session, actor: User, data: MedicalRecordCreate) -> MedicalRecord:
@@ -114,7 +119,7 @@ def create_record(db: Session, actor: User, data: MedicalRecordCreate) -> Medica
     appointment.status = AppointmentStatus.COMPLETED
     db.flush()
     reminders.sync_appointment(db, appointment)
-    record = MedicalRecord(**data.model_dump(), pet_id=pet.id, vet_id=actor.id)
+    record = MedicalRecord(**data.model_dump(), pet_id=pet.id, vet_id=actor.id, created_at=scheduling.now())
     db.add(record)
     if data.weight_kg is not None and data.weight_kg != pet.weight_kg:
         pet.weight_kg = data.weight_kg
@@ -125,25 +130,42 @@ def create_record(db: Session, actor: User, data: MedicalRecordCreate) -> Medica
     return record
 
 
+def _check_editable(record: MedicalRecord) -> None:
+    """Автор змінює запис до 23:59 наступного дня після створення (за часом клініки)."""
+    tz = scheduling.clinic_tz()
+    last_day = record.created_at.astimezone(tz).date() + timedelta(days=1)
+    if scheduling.now().astimezone(tz).date() > last_day:
+        raise InvalidDataError("Медичний запис уже не можна змінити: минув наступний день після створення")
+
+
 def update_record(
     db: Session, actor: User, record_id: int, data: MedicalRecordUpdate
 ) -> MedicalRecord:
     record = get_record(db, actor, record_id)
     if record.vet_id != actor.id:
         raise ForbiddenError("Змінити запис може лише лікар, який його створив")
+    _check_editable(record)
     merged = {name: getattr(record, name) for name in ALL_FIELDS} | data.model_dump(exclude_unset=True)
     if record.appointment is not None:
-        validate_fields(record.appointment, merged)
+        validate_fields(record.appointment, merged, record)
+    previous_weight = record.weight_kg
     apply_changes(record, data)
     db.flush()
+    pet = db.get(Pet, record.pet_id)
+    # виправлена вага переходить і до тварини, якщо її вагу ще не змінили з іншого джерела
+    if record.weight_kg is not None and record.weight_kg != previous_weight and pet.weight_kg == previous_weight:
+        pet.weight_kg = record.weight_kg
+        db.flush()
+        treatment_schedule.recalculate_doses(db, pet)
     reminders.sync_record(db, record)
     return record
 
 
 def delete_record(db: Session, actor: User, record_id: int) -> None:
     record = get_record(db, actor, record_id)
-    if actor.role != UserRole.ADMIN and record.vet_id != actor.id:
-        raise ForbiddenError("Видалити запис може лише його автор або адміністратор")
+    if record.vet_id != actor.id:
+        raise ForbiddenError("Видалити запис може лише його автор")
+    _check_editable(record)
     used = select(TreatmentPlan.id).where(TreatmentPlan.medical_record_id == record.id).limit(1)
     if db.scalar(used) is not None:
         raise ConflictError("На запис посилається план лікування")

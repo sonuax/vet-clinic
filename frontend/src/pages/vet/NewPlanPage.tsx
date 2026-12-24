@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import * as api from '../../api/clinic'
 import add from '../../assets/plan-add.svg'
@@ -32,6 +32,7 @@ const empty = () => ({
   rate: '',
   interval: '',
   duration: '',
+  missed: 'NONE' as api.MissedPolicy,
   first: `${addDays(dayKey(new Date()), 1)}T09:00`,
 })
 type Draft = ReturnType<typeof empty>
@@ -58,6 +59,7 @@ function toDraft(item: api.PrescriptionInput): Draft {
     rate: item.dose_mg_per_kg !== null ? String(item.dose_mg_per_kg) : '',
     interval: item.interval_hours ? String(item.interval_hours) : '',
     duration: item.duration_days ? String(item.duration_days) : '',
+    missed: item.on_missed,
     first: toClinicInput(item.first_dose_at),
   }
 }
@@ -77,6 +79,7 @@ export default function NewPlanPage() {
   const [week, setWeek] = useState(0)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const form = useRef<HTMLFormElement>(null)
 
   // план створюється лише з медичного запису: тварина береться із запису
   const recordId = Number(params.get('record'))
@@ -121,6 +124,8 @@ export default function NewPlanPage() {
     dosage: fixed ? `${draft.qty.trim().replace('.', ',')} ${draft.unit}` : kind === 'MEDICATION' ? null : draft.dosage.trim() || null,
     dose_mg_per_kg: kind === 'MEDICATION' && !fixed && rate > 0 ? rate : null,
     place: draft.place,
+    // без інтервалу «кінця курсу» немає
+    on_missed: Number(draft.interval) ? draft.missed : 'NONE',
     interval_hours: Number(draft.interval) || null,
     duration_days: Number(draft.duration) || null,
     first_dose_at: fromClinicInput(draft.first),
@@ -161,6 +166,7 @@ export default function NewPlanPage() {
   }
 
   function showPreview() {
+    if (draft.name.trim() && !form.current?.reportValidity()) return
     // заповнене, але ще не додане призначення теж потрапляє в перегляд
     const list = draft.name.trim() ? [...items, fromDraft()] : items
     if (draft.name.trim()) {
@@ -221,13 +227,7 @@ export default function NewPlanPage() {
           </span>
         )}
         <button className="btn btn-secondary" onClick={() => navigate('/vet/plans')}>Скасувати</button>
-        <button className="btn btn-primary" disabled={!preview || busy} onClick={savePlan}>
-          <img src={save} alt="" />
-          Зберегти план
-        </button>
-        {!preview && <span className="save-hint small muted" role="note">Щоб зберегти план, спочатку перегляньте графік: натисніть «Попередній перегляд»</span>}
       </div>
-      {error && <p className="error" role="alert">{error}</p>}
 
       <div className="plan-grid">
         <div className="column">
@@ -253,7 +253,7 @@ export default function NewPlanPage() {
               ))}
             </ul>
           )}
-          <form className="column" onSubmit={addItem}>
+          <form className="column" ref={form} onSubmit={addItem}>
             <div className="segmented">
               {(Object.keys(KINDS) as api.Prescription['kind'][]).map((value) => (
                 <button type="button" key={value} aria-pressed={kind === value} onClick={() => (setKind(value), setDraft({ ...draft, place: defaultPlace(value) }))}>{KINDS[value]}</button>
@@ -317,8 +317,18 @@ export default function NewPlanPage() {
               </label>
               <label className="field">
                 Перший раз
-                <input type="datetime-local" required value={draft.first} onChange={set('first')} />
+                <input type="datetime-local" required min={toClinicInput(new Date().toISOString())} value={draft.first} onChange={set('first')} />
               </label>
+              {Number(draft.interval) > 0 && (
+                <div className="field dose-mode wide">
+                  Якщо пропущено
+                  <div className="segmented">
+                    {(Object.keys(api.MISSED) as api.MissedPolicy[]).map((value) => (
+                      <button type="button" key={value} aria-pressed={draft.missed === value} onClick={() => setDraft({ ...draft, missed: value })}>{api.MISSED[value]}</button>
+                    ))}
+                  </div>
+                </div>
+              )}
             </div>
             {kind === 'MEDICATION' && !fixed && (
               <div className="dose-card">
@@ -336,10 +346,18 @@ export default function NewPlanPage() {
               Додати до плану
             </button>
           </form>
-          <button className="btn btn-accent" disabled={!pet || busy || (!items.length && !draft.name.trim())} onClick={showPreview}>
-            <img src={add} alt="" />
-            Попередній перегляд
-          </button>
+          <div className="plan-actions">
+            <button className="btn btn-accent" disabled={!pet || busy || (!items.length && !draft.name.trim())} onClick={showPreview}>
+              <img src={add} alt="" />
+              Попередній перегляд
+            </button>
+            <button className="btn btn-primary" disabled={!preview || busy} aria-describedby={preview ? undefined : 'save-hint'} onClick={savePlan}>
+              <img src={save} alt="" />
+              Зберегти план
+            </button>
+            {!preview && <span id="save-hint" className="save-hint small muted">Щоб зберегти план, спочатку перегляньте графік: натисніть «Попередній перегляд»</span>}
+          </div>
+          {error && <p className="error" role="alert">{error}</p>}
         </div>
 
         <div className="column plan-preview">
@@ -388,7 +406,7 @@ export default function NewPlanPage() {
                   return (
                     <li key={index} className={`tone-${index % 3}`}>
                       <strong>{item.name}</strong>
-                      <span className="muted">{[PLACES[item.place], every(item), formula].filter(Boolean).join(' · ')}</span>
+                      <span className="muted">{[PLACES[item.place], every(item), formula, item.on_missed === 'APPEND' && 'пропущене — в кінець курсу'].filter(Boolean).join(' · ')}</span>
                     </li>
                   )
                 })}
@@ -410,10 +428,10 @@ export default function NewPlanPage() {
                             <span
                               key={`${item.prescription_index}${item.scheduled_at}`}
                               className={`planned tone-${(item.prescription_index ?? 0) % 3}${clash ? ' clash' : ''}`}
-                              title={item.dose_formula ?? undefined}
+                              title={[item.name, item.dose_formula].filter(Boolean).join(' · ')}
                             >
                               <strong>{timeLabel(new Date(item.scheduled_at))}{item.rescheduled && ' ☾'}</strong>
-                              {item.name}
+                              <span className="cell-name">{item.name}</span>
                             </span>
                           )
                         })}

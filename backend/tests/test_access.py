@@ -40,7 +40,22 @@ VET_ONLY = [
     ("PATCH", "/api/treatment-plans/1/prescriptions/1"),
     ("DELETE", "/api/treatment-plans/1/prescriptions/1"),
 ]
+# медичні дані: адміністратор доступу не має
+CLINICAL = [
+    ("GET", "/api/medical-records"),
+    ("GET", "/api/medical-records/1"),
+    ("DELETE", "/api/medical-records/1"),
+    ("GET", "/api/treatment-plans"),
+    ("GET", "/api/treatment-plans/1"),
+    ("DELETE", "/api/treatment-plans/1"),
+    ("POST", "/api/treatment-plans/preview"),
+    ("GET", "/api/treatment-procedures"),
+    ("PATCH", "/api/treatment-procedures/1"),
+    ("GET", "/api/patients"),
+    ("GET", "/api/reminders"),
+]
 FORBIDDEN = (
+    [("admin", *op) for op in CLINICAL] +
     [(role, *op) for op in ADMIN_ONLY for role in ("vet", "owner")]
     + [(role, *op) for op in VET_ONLY for role in ("admin", "owner")]
     + [

@@ -5,7 +5,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query
 
-from app.core.deps import CurrentUser, DbSession, PageParams, PathId, QueryId, require_roles
+from app.core.deps import ClinicalUser, CurrentUser, DbSession, PageParams, PathId, QueryId, require_roles
 from app.models import ReminderChannel, ReminderStatus, UserRole
 from app.schemas.common import Page
 from app.schemas.reminder import ChannelAvailability, ReminderRead, SendTestResult, UnreadCount
@@ -19,7 +19,7 @@ OwnerUser = Annotated[object, Depends(require_roles(UserRole.OWNER))]
 @router.get("", response_model=Page[ReminderRead])
 def list_reminders(
     db: DbSession,
-    actor: CurrentUser,
+    actor: ClinicalUser,  # тексти нагадувань містять лікування, тож адміністратору — лише лічильник на дашборді
     page: PageParams,
     status: Annotated[list[ReminderStatus] | None, Query()] = None,
     channel: ReminderChannel | None = None,

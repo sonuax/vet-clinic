@@ -1,7 +1,7 @@
 from fastapi import APIRouter
 
 from app.core.deps import (
-    CurrentUser,
+    ClinicalUser,
     DbSession,
     PageParams,
     PathId,
@@ -26,7 +26,7 @@ router = APIRouter(prefix="/treatment-plans", tags=["treatment-plans"])
 @router.get("", response_model=Page[TreatmentPlanRead])
 def list_plans(
     db: DbSession,
-    actor: CurrentUser,
+    actor: ClinicalUser,
     page: PageParams,
     pet_id: QueryId = None,
     vet_id: QueryId = None,
@@ -57,7 +57,7 @@ def preview_schedule(data: PreviewRequest, db: DbSession, actor: VetUser):
 
 
 @router.get("/{plan_id}", response_model=TreatmentPlanRead)
-def get_plan(plan_id: PathId, db: DbSession, actor: CurrentUser):
+def get_plan(plan_id: PathId, db: DbSession, actor: ClinicalUser):
     return treatment_plans.get_plan(db, actor, plan_id)
 
 

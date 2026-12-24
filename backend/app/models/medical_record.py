@@ -25,6 +25,8 @@ class MedicalRecord(Base):
     vaccine_name: Mapped[str | None] = mapped_column(String(255))
     vaccine_batch: Mapped[str | None] = mapped_column(String(100))
     next_vaccination_date: Mapped[date | None]
+    # рекомендована дата повторного огляду (огляд, процедура)
+    follow_up_date: Mapped[date | None]
     # подальші дії після огляду чи процедури: потрібен план лікування
     needs_treatment_plan: Mapped[bool] = mapped_column(server_default=false())
     # вага тварини на момент прийому

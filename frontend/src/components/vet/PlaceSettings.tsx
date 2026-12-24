@@ -43,7 +43,10 @@ export function PlaceSettings({ plan, procedures, onChanged }: Props) {
           )
           return (
             <li key={item.id} className="place-row">
-              <strong className="row-body">{item.name}</strong>
+              <span className="row-body">
+                <strong>{item.name}</strong>
+                {item.interval_hours && <span className="small muted">якщо пропущено: {api.MISSED[item.on_missed]}</span>}
+              </span>
               {active && open ? (
                 <span className="segmented" role="group" aria-label={`Де виконується: ${item.name}`}>
                   {(['HOME', 'CLINIC'] as const).map((value) => (

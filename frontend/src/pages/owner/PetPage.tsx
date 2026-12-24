@@ -18,8 +18,9 @@ import '../../styles/owner.css'
 import '../../styles/pages.css'
 import { PetPhoto } from './PetPhoto'
 import {
-  addDays, courseProgress, dayKey, dayLabel, fromKey, fullDate, longDate, markedBy, monday, number, shortDate, timeLabel, weekdayLabel, recordTitle,
+  addDays, courseProgress, dayKey, dayLabel, fromKey, fullDate, longDate, markedBy, monday, number, shortDate, timeLabel, weekdayLabel, followUpUrl, visitSummary, VISIT_STATUS,
 } from './schedule'
+import { MarkIcon } from '../../components/owner/MarkIcon'
 import { MarkChange } from '../../components/owner/MarkChange'
 import { useMarkDone } from './useMarkDone'
 
@@ -41,7 +42,7 @@ export default function PetPage() {
   // ключ форми: кожне відкриття починається з чистого стану
   const [formVersion, setFormVersion] = useState(0)
   const navigate = useNavigate()
-  const { procedures, setProcedures, saving, markError, complete } = useMarkDone([])
+  const { procedures, setProcedures, saving, markError, complete } = useMarkDone([], () => api.fetchPetProcedures(petId))
 
   useEffect(() => {
     let cancelled = false
@@ -74,6 +75,11 @@ export default function PetPage() {
   const { pet, plans, vets } = data
   const active = plans.filter((plan) => plan.status === 'ACTIVE' && plan.prescriptions.some((item) => item.kind !== 'VACCINATION'))
   const finished = plans.filter((plan) => plan.status !== 'ACTIVE')
+  // останній огляд чи процедура задає повторний огляд: новіший запис без дати знімає рекомендацію
+  const latest = data.records
+    .filter((record) => record.record_type === 'EXAM' || record.follow_up_date)
+    .sort((a, b) => b.created_at.localeCompare(a.created_at))[0]
+  const followUp = latest?.follow_up_date ? latest : null
   const vetName = (id: number) => vets.find((vet) => vet.id === id)?.full_name ?? 'Лікар'
 
   return (
@@ -96,6 +102,12 @@ export default function PetPage() {
             )}
           </div>
           <PetFacts pet={pet} />
+          {followUp && (
+            <p className="small">
+              <strong>Рекомендований повторний огляд:</strong> {fullDate(fromKey(followUp.follow_up_date!))}{' '}
+              <Link className="inline-link" to={followUpUrl(pet.id, followUp.vet_id)}>Записатися</Link>
+            </p>
+          )}
           {pet.chronic_conditions && <p className="small"><strong>Хронічні захворювання:</strong> {pet.chronic_conditions}</p>}
           {pet.notes && <p className="small"><strong>Особливості:</strong> {pet.notes}</p>}
         </div>
@@ -197,7 +209,7 @@ interface CourseProps {
 /** На вузькому екрані тиждень прокручується: одразу показуємо сьогоднішній день. */
 function showToday(column: HTMLDivElement | null) {
   const box = column?.parentElement?.parentElement
-  if (column && box) box.scrollLeft += column.getBoundingClientRect().right - box.getBoundingClientRect().right
+  if (column && box) box.scrollLeft += column.getBoundingClientRect().left - box.getBoundingClientRect().left
 }
 
 function Course({ plan, vet, doses, saving, onDone }: CourseProps) {
@@ -272,20 +284,17 @@ function Course({ plan, vet, doses, saving, onDone }: CourseProps) {
                       </div>
                       <span className="cell-name" title={dose.name}>{dose.name}</span>
                       {dose.dose_mg && <span>{number(dose.dose_mg)} мг</span>}
+                      {dose.replaces_id && <span className="small muted">замість пропущеної</span>}
                       {markedBy(dose) && <span className="small muted">{markedBy(dose)}</span>}
                       {dose.status === 'PLANNED' && dose.place === 'CLINIC' && <span className="small muted cell-place">у клініці</span>}
                       {/* наперед не відмічаємо, щоб не сплутати день; у клініці відмічає лише лікар */}
                       {dose.status === 'PLANNED' && dose.place === 'HOME' && day <= today && (
-                        <span className="dose-actions">
-                          <button className="dose-done" disabled={saving.includes(dose.id)} onClick={() => onDone(dose.id, 'DONE')}>
-                            Виконано
-                          </button>
-                          <button className="dose-done dose-skip" disabled={saving.includes(dose.id)} onClick={() => onDone(dose.id, 'SKIPPED')}>
-                            Пропущено
-                          </button>
+                        <span className="mark-icons">
+                          <MarkIcon kind="done" label="Виконано" disabled={saving.includes(dose.id)} onClick={() => onDone(dose.id, 'DONE')} />
+                          <MarkIcon kind="skip" label="Пропущено" disabled={saving.includes(dose.id)} onClick={() => onDone(dose.id, 'SKIPPED')} />
                         </span>
                       )}
-                      <MarkChange dose={dose} saving={saving.includes(dose.id)} onDone={(id, status) => onDone(id, status)} />
+                      <MarkChange compact dose={dose} saving={saving.includes(dose.id)} onDone={(id, status) => onDone(id, status)} />
                     </div>
                   )
                 })}
@@ -302,17 +311,17 @@ function Visits({ data }: { data: Data }) {
   const now = new Date()
   const linked = new Set<number>()
   const visits = data.appointments
-    .filter((item) => item.status !== 'CANCELLED' && (item.status !== 'SCHEDULED' || new Date(item.starts_at) <= now))
+    .filter((item) => item.status !== 'SCHEDULED' || new Date(item.starts_at) <= now)
     .map((item) => {
       const record = data.records.find((entry) => entry.appointment_id === item.id)
       if (record) linked.add(record.id)
       const title = data.services.find((service) => service.id === item.service_id)?.name ?? 'Прийом'
-      return { key: `a${item.id}`, date: new Date(item.starts_at), title, record }
+      return { key: `a${item.id}`, date: new Date(item.starts_at), title, record, status: VISIT_STATUS[item.status] }
     })
   // висновки без запису на прийом теж є візитами
   const walkIns = data.records
     .filter((record) => !linked.has(record.id))
-    .map((record) => ({ key: `r${record.id}`, date: new Date(record.created_at), title: 'Огляд', record }))
+    .map((record) => ({ key: `r${record.id}`, date: new Date(record.created_at), title: 'Огляд', record, status: '' }))
   const rows = [...visits, ...walkIns].sort((a, b) => b.date.getTime() - a.date.getTime())
 
   return (
@@ -326,13 +335,13 @@ function Visits({ data }: { data: Data }) {
               <span className="small muted">{shortDate(row.date)}</span>
               <span className="small">
                 <strong>{row.title}</strong>
-                <span className="muted">{row.record ? recordTitle(row.record) : 'висновку немає'}</span>
+                <span className="muted">{row.record ? visitSummary(row.record) : row.status}</span>
               </span>
               <img src={rowChevron} alt="" />
             </button>
             {open === row.key && (
               <p className="small">
-                {fullDate(row.date)} · {row.record ? row.record.recommendations || row.record.notes || recordTitle(row.record) : 'Лікар ще не додав висновок.'}
+                {fullDate(row.date)} · {row.record ? row.record.recommendations || row.record.notes || visitSummary(row.record) : row.status}
               </p>
             )}
           </li>

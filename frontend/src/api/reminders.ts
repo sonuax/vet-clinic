@@ -3,7 +3,7 @@ import { list } from './clinic'
 
 export type ReminderStatus = 'PENDING' | 'SENT' | 'FAILED' | 'CANCELLED'
 export type ReminderChannel = 'EMAIL' | 'TELEGRAM' | 'IN_APP'
-export type ReminderKind = 'APPOINTMENT_24H' | 'APPOINTMENT_2H' | 'PROCEDURE' | 'VACCINATION' | 'NEXT_VACCINATION'
+export type ReminderKind = 'APPOINTMENT_24H' | 'APPOINTMENT_2H' | 'PROCEDURE' | 'VACCINATION' | 'NEXT_VACCINATION' | 'FOLLOW_UP'
 
 /** Одне нагадування в одному каналі. */
 export interface Reminder {
@@ -26,8 +26,9 @@ export interface Reminder {
   appointment_id: number | null
   procedure_id: number | null
   medical_record_id: number | null
+  vet_id: number | null
   procedure_place: 'HOME' | 'CLINIC' | null
-  procedure_status: 'PLANNED' | 'DONE' | 'SKIPPED' | null
+  procedure_status: 'PLANNED' | 'DONE' | 'SKIPPED' | 'CANCELLED' | null
 }
 
 /** За скільки до події приходить нагадування. */
@@ -37,6 +38,7 @@ export const LEAD: Record<ReminderKind, string> = {
   PROCEDURE: 'за 30 хв',
   VACCINATION: 'за 3 дні',
   NEXT_VACCINATION: 'за 3 дні',
+  FOLLOW_UP: 'за 3 дні',
 }
 
 const DAY = 24 * 3_600_000
@@ -82,6 +84,7 @@ export interface ReminderEvent {
   title: string
   details: string
   procedureId: number | null
+  vetId: number | null
   /** кнопки «Дав» / «Пропустив» лише для процедур «вдома», що ще не відмічені */
   canMark: boolean
   channels: Reminder[]
@@ -108,6 +111,7 @@ export function groupEvents(items: Reminder[]): ReminderEvent[] {
       title: item.title,
       details: item.details,
       procedureId: item.procedure_id,
+      vetId: item.vet_id,
       canMark: item.procedure_id !== null && item.procedure_place === 'HOME' && item.procedure_status === 'PLANNED',
       channels: [item],
     })

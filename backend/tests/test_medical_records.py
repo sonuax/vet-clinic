@@ -34,10 +34,11 @@ def record(client, world, monkeypatch):
 
 def test_visibility(client, world, record):
     url = f"/api/medical-records/{record['id']}"
-    # інший лікар не бачить тварину, доки вона не стала його пацієнтом; адмін бачить усе
+    # інший лікар не бачить тварину, доки вона не стала його пацієнтом; адмін доступу не має
     assert client.get(url, headers=world.auth["other_vet"]).status_code == 404
-    for role in ("owner", "vet", "admin"):
+    for role in ("owner", "vet"):
         assert client.get(url, headers=world.auth[role]).status_code == 200
+    assert client.get(url, headers=world.auth["admin"]).status_code == 403
     assert client.get(url, headers=world.auth["other_owner"]).status_code == 404
     listing = client.get("/api/medical-records", headers=world.auth["other_owner"])
     assert listing.json()["total"] == 0
@@ -55,7 +56,8 @@ def test_only_author_edits(client, world, record, monkeypatch):
     assert client.patch(url, json=change, headers=world.auth["other_vet"]).status_code == 403
     assert client.delete(url, headers=world.auth["other_vet"]).status_code == 403
     assert client.patch(url, json=change, headers=world.auth["vet"]).json()["diagnosis"] == "Дерматит"
-    assert client.delete(url, headers=world.auth["admin"]).status_code == 204
+    assert client.delete(url, headers=world.auth["admin"]).status_code == 403
+    assert client.delete(url, headers=world.auth["vet"]).status_code == 204
 
 
 def test_record_only_from_own_appointment(client, world, monkeypatch):

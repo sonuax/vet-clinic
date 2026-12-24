@@ -199,7 +199,7 @@ def set_status(client, world, item, value, role="vet"):
 
 def test_no_show_can_be_undone_on_the_same_day(client, world, db, monkeypatch):
     item = add(db, world, AppointmentStatus.SCHEDULED)
-    monkeypatch.setattr(scheduling, "now", lambda: datetime(2027, 3, 1, 8, 10, tzinfo=timezone.utc))
+    monkeypatch.setattr(scheduling, "now", lambda: datetime(2027, 3, 1, 8, 20, tzinfo=timezone.utc))
     assert set_status(client, world, item, "NO_SHOW").status_code == 200
     assert set_status(client, world, item, "SCHEDULED", role="owner").status_code == 403
     restored = set_status(client, world, item, "SCHEDULED")

@@ -10,7 +10,7 @@ from app.services import patients
 router = APIRouter(
     prefix="/patients",
     tags=["patients"],
-    dependencies=[Depends(require_roles(UserRole.ADMIN, UserRole.VET))],
+    dependencies=[Depends(require_roles(UserRole.VET))],
 )
 
 
@@ -30,7 +30,7 @@ def list_patients(
 
 @router.get("/attention", response_model=Attention)
 def attention(db: DbSession, actor: CurrentUser):
-    """Лічильники для лікаря; адміністратор бачить нулі (власних прийомів і пацієнтів у нього немає)."""
+    """Лічильники для лікаря."""
     return patients.attention(db, actor)
 
 
