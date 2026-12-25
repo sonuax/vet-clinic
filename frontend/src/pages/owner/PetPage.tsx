@@ -4,13 +4,11 @@ import * as api from '../../api/clinic'
 import pillIcon from '../../assets/course-pill.svg'
 import stethoscope from '../../assets/course-steth.svg'
 import crumb from '../../assets/crumb.svg'
-import doseAlert from '../../assets/dose-alert.svg'
-import doseCheck from '../../assets/dose-check.svg'
-import doseNext from '../../assets/dose-next.svg'
-import legendNext from '../../assets/legend-next.svg'
 import alert from '../../assets/health-alert.svg'
 import plus from '../../assets/plus.svg'
 import rowChevron from '../../assets/row-chevron.svg'
+import { CourseLegend, CourseWeek } from '../../components/courses/CourseWeek'
+import { FinishedCourses, isCourse } from '../../components/courses/FinishedCourses'
 import { PetForm } from '../../components/owner/PetForm'
 import { PetFacts } from '../../components/PetFacts'
 import { Vaccinations } from '../../components/Vaccinations'
@@ -18,10 +16,8 @@ import '../../styles/owner.css'
 import '../../styles/pages.css'
 import { PetPhoto } from './PetPhoto'
 import {
-  addDays, courseProgress, dayKey, dayLabel, fromKey, fullDate, longDate, markedBy, monday, number, shortDate, timeLabel, weekdayLabel, followUpUrl, visitSummary, visitStatus, intervalLabel, canChangeMark,
+  courseProgress, dayKey, fromKey, fullDate, longDate, shortDate, followUpUrl, visitSummary, visitStatus, intervalLabel,
 } from './schedule'
-import { MarkIcon } from '../../components/owner/MarkIcon'
-import { MarkChange } from '../../components/owner/MarkChange'
 import { useMarkDone } from './useMarkDone'
 
 interface Data {
@@ -55,7 +51,7 @@ export default function PetPage() {
       const [pets, plans, vets, services, appointments, records] = await Promise.all([
         api.fetchPets(),
         api.fetchPlans(),
-        api.fetchVets(),
+        api.fetchVetNames(),
         api.fetchServices(),
         api.fetchAppointments(),
         api.fetchRecords(),
@@ -78,12 +74,8 @@ export default function PetPage() {
   if (!data || data.pet.id !== petId) return <p className="muted">Завантаження…</p>
 
   const { pet, plans, vets } = data
-  // щойно завершений курс лишається на місці, поки його відмітки ще можна виправити
-  const shown = (plan: api.TreatmentPlan) =>
-    plan.status === 'ACTIVE' ||
-    (plan.status === 'COMPLETED' && procedures.some((dose) => dose.plan_id === plan.id && canChangeMark(dose)))
-  const active = plans.filter((plan) => shown(plan) && plan.prescriptions.some((item) => item.kind !== 'VACCINATION'))
-  const finished = plans.filter((plan) => plan.status !== 'ACTIVE' && !active.includes(plan))
+  // завершений курс одразу йде в «Завершені курси»; виправлена там відмітка може знову відкрити його
+  const active = plans.filter((plan) => plan.status === 'ACTIVE' && isCourse(plan))
   // останній огляд чи процедура задає повторний огляд: новіший запис без дати знімає рекомендацію
   const latest = data.records
     .filter((record) => record.record_type === 'EXAM' || record.follow_up_date)
@@ -157,27 +149,15 @@ export default function PetPage() {
               onDone={complete}
             />
           ))}
-          {active.length > 0 && (
-            <p className="legend small muted">
-              <span><img src={doseCheck} alt="" /> виконано</span>
-              <span><img src={doseAlert} alt="" /> пропущено</span>
-              <span><img src={legendNext} alt="" /> наступна</span>
-            </p>
-          )}
-          <section>
-            <h2 className="block-title">Завершені курси</h2>
-            {finished.length === 0 && <p className="muted">Ще немає.</p>}
-            <ul className="lined">
-              {finished.map((plan) => (
-                <li key={plan.id}>
-                  <strong>{plan.title}</strong>
-                  <p className="small muted">
-                    {vetName(plan.vet_id)} · з {longDate(fromKey(plan.start_date))} · {plan.status === 'CANCELLED' ? 'скасовано' : plan.close_reason ? `завершено достроково: ${plan.close_reason}` : 'завершено'}
-                  </p>
-                </li>
-              ))}
-            </ul>
-          </section>
+          {active.length > 0 && <CourseLegend />}
+          <FinishedCourses
+            plans={plans}
+            procedures={procedures}
+            vetName={vetName}
+            openLatest={active.length === 0}
+            saving={saving}
+            onMark={complete}
+          />
         </div>
 
         <aside className="column">
@@ -215,17 +195,8 @@ interface CourseProps {
   onDone: (id: number, status?: 'DONE' | 'SKIPPED' | 'PLANNED') => void
 }
 
-/** На вузькому екрані тиждень прокручується: одразу показуємо сьогоднішній день. */
-function showToday(column: HTMLDivElement | null) {
-  const box = column?.parentElement?.parentElement
-  if (column && box) box.scrollLeft += column.getBoundingClientRect().left - box.getBoundingClientRect().left
-}
-
 function Course({ plan, vet, doses, saving, onDone }: CourseProps) {
   const now = new Date()
-  const today = dayKey(now)
-  const [start, setStart] = useState(monday(today))
-  const days = Array.from({ length: 7 }, (_, index) => addDays(start, index))
   const progress = courseProgress(plan.prescriptions.filter((item) => item.kind !== 'VACCINATION'))
   const done = doses.filter((dose) => dose.status === 'DONE').length
   const next = doses.find((dose) => dose.status === 'PLANNED' && new Date(dose.scheduled_at) >= now)
@@ -237,7 +208,6 @@ function Course({ plan, vet, doses, saving, onDone }: CourseProps) {
         <h2 className="block-title">Курс лікування</h2>
         <span className="small muted">
           {plan.title} · {vet}
-          {plan.status === 'COMPLETED' && ' · курс завершено'}
           {progress && ` · ${longDate(fromKey(progress.start))} — ${longDate(fromKey(progress.end))}`}
         </span>
       </div>
@@ -267,51 +237,7 @@ function Course({ plan, vet, doses, saving, onDone }: CourseProps) {
           )
         })}
       </ul>
-      <div className="block-head">
-        <span className="small muted">
-          {longDate(fromKey(days[0]))} — {longDate(fromKey(days[6]))}
-        </span>
-        <button className="round" aria-label="Попередній тиждень" onClick={() => setStart(addDays(start, -7))}>‹</button>
-        <button className="round" aria-label="Наступний тиждень" onClick={() => setStart(addDays(start, 7))}>›</button>
-      </div>
-      <div className="week-scroll">
-        <div className="week">
-          {days.map((day) => (
-            <div key={day} ref={day === today ? showToday : undefined} className={day === today ? 'week-column today' : 'week-column'}>
-              <div className="week-head">
-                <span className="small">{day === today ? 'сьогодні' : weekdayLabel(fromKey(day))}</span>
-                <b>{dayLabel(fromKey(day))}</b>
-              </div>
-              {doses
-                .filter((dose) => dayKey(new Date(dose.scheduled_at)) === day)
-                .map((dose) => {
-                  const icon = dose.status === 'DONE' ? doseCheck : dose.status === 'SKIPPED' ? doseAlert : dose === next ? doseNext : null
-                  return (
-                    <div key={dose.id} className={`cell ${dose === next ? 'next' : ''} ${dose.status === 'SKIPPED' ? 'skipped' : ''}`}>
-                      <div>
-                        <strong>{timeLabel(new Date(dose.scheduled_at))}</strong>
-                        {icon && <img src={icon} alt={dose.status === 'DONE' ? 'виконано' : dose.status === 'SKIPPED' ? 'пропущено' : 'наступна'} />}
-                      </div>
-                      <span className="cell-name" title={dose.name}>{dose.name}</span>
-                      {dose.dose_mg && <span>{number(dose.dose_mg)} мг</span>}
-                      {dose.replaces_id && <span className="small muted">замість пропущеної</span>}
-                      {markedBy(dose) && <span className="small muted">{markedBy(dose)}</span>}
-                      {dose.status === 'PLANNED' && dose.place === 'CLINIC' && <span className="small muted cell-place">у клініці</span>}
-                      {/* наперед не відмічаємо, щоб не сплутати день; у клініці відмічає лише лікар */}
-                      {dose.status === 'PLANNED' && dose.place === 'HOME' && day <= today && (
-                        <span className="mark-icons">
-                          <MarkIcon kind="done" label="Виконано" disabled={saving.includes(dose.id)} onClick={() => onDone(dose.id, 'DONE')} />
-                          <MarkIcon kind="skip" label="Пропущено" disabled={saving.includes(dose.id)} onClick={() => onDone(dose.id, 'SKIPPED')} />
-                        </span>
-                      )}
-                      <MarkChange compact dose={dose} saving={saving.includes(dose.id)} onDone={(id, status) => onDone(id, status)} />
-                    </div>
-                  )
-                })}
-            </div>
-          ))}
-        </div>
-      </div>
+      <CourseWeek doses={doses} focus={dayKey(now)} next={next} saving={saving} onMark={onDone} />
     </section>
   )
 }

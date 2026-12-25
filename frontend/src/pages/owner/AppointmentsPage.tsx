@@ -7,6 +7,9 @@ import bell from '../../assets/panel-bell.svg'
 import plus from '../../assets/plus.svg'
 import chevron from '../../assets/row-chevron.svg'
 import summaryVet from '../../assets/summary-service.svg'
+import { SidePanel } from '../../components/SidePanel'
+import * as remindersApi from '../../api/reminders'
+import { visitReminderText } from '../../components/reminders/summary'
 import '../../styles/owner.css'
 import '../../styles/pages.css'
 import { PetPhoto } from './PetPhoto'
@@ -32,7 +35,7 @@ export default function AppointmentsPage() {
   const created = (useLocation().state as { message?: string } | null)?.message
 
   useEffect(() => {
-    Promise.all([api.fetchPets(), api.fetchServices(), api.fetchVets(), api.fetchAppointments(), api.fetchRecords()])
+    Promise.all([api.fetchPets(), api.fetchServices(), api.fetchVetNames(), api.fetchAppointments(), api.fetchRecords()])
       .then(([pets, services, vets, appointments, records]) => setData({ pets, services, vets, appointments, records }))
       .catch((err) => setError(message(err)))
   }, [])
@@ -176,7 +179,7 @@ export default function AppointmentsPage() {
         )}
       </div>
 
-      <aside className="summary next-visit">
+      <SidePanel className="summary next-visit">
         <strong className="panel-label">Наступний візит</strong>
         {next ? (
           <>
@@ -199,15 +202,33 @@ export default function AppointmentsPage() {
                 <strong>{vetName(next.vet_id)}</strong>
               </div>
             </div>
-            <p className="panel-note small">
-              <img src={bell} alt="" />
-              Нагадування про візит з’являться згодом
-            </p>
+            <VisitReminders appointment={next} />
           </>
         ) : (
           <p>Запланованих візитів немає.</p>
         )}
-      </aside>
+      </SidePanel>
     </div>
+  )
+}
+
+/** «Наступний візит»: коли прийдуть нагадування саме про цей прийом або що їх уже надіслано. */
+function VisitReminders({ appointment }: { appointment: api.Appointment }) {
+  const [items, setItems] = useState<remindersApi.Reminder[] | null>(null)
+  useEffect(() => {
+    let current = true
+    setItems(null)
+    remindersApi.fetchAppointmentReminders(appointment.id).then((result) => current && setItems(result)).catch(() => current && setItems([]))
+    return () => {
+      current = false
+    }
+  }, [appointment.id, appointment.starts_at])
+  const text = items && visitReminderText(items, new Date(appointment.starts_at))
+  if (!text) return null
+  return (
+    <p className="summary-note small">
+      <img src={bell} alt="" />
+      {text}
+    </p>
   )
 }

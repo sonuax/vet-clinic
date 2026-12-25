@@ -19,9 +19,10 @@ def list_vets(
     page: PageParams,
     service_id: Annotated[int | None, Query(ge=1, le=MAX_ID)] = None,
     pet_id: Annotated[int | None, Query(ge=1, le=MAX_ID)] = None,
+    include_blocked: bool = False,
 ):
-    """Лікарі для запису; `service_id` + `pet_id` лишають лише тих, хто надає послугу й приймає вид тварини."""
-    return users.list_vets(db, actor, service_id=service_id, pet_id=pet_id, limit=page.limit, offset=page.offset)
+    """Лікарі для запису; `service_id` + `pet_id` лишають лише тих, хто надає послугу й приймає вид тварини; `include_blocked` — для імен авторів у старих записах."""
+    return users.list_vets(db, actor, service_id=service_id, pet_id=pet_id, include_blocked=include_blocked, limit=page.limit, offset=page.offset)
 
 
 @router.get("", response_model=Page[UserRead])

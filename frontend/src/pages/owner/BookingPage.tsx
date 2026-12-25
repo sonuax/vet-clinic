@@ -11,6 +11,8 @@ import summaryService from '../../assets/summary-service.svg'
 import summaryVet from '../../assets/summary-vet.svg'
 import { inServiceOrder } from '../../components/clinicInfo'
 import { PetForm } from '../../components/owner/PetForm'
+import { SidePanel } from '../../components/SidePanel'
+import '../../styles/lift.css'
 import '../../styles/owner.css'
 import '../../styles/pages.css'
 import { PetPhoto } from './PetPhoto'
@@ -198,7 +200,7 @@ function Booking({ data }: { data: Data }) {
         <h2 className="block-title">Послуга</h2>
         <div className="services">
           {data.services.map((item) => (
-            <button key={item.id} className="service" aria-pressed={item.id === serviceId} onClick={() => choose(() => setServiceId(item.id))}>
+            <button key={item.id} className="service lift" aria-pressed={item.id === serviceId} onClick={() => choose(() => setServiceId(item.id))}>
               <strong>{item.name}</strong>
               <span className="small">{item.duration_minutes} хв · {price(item.price)}</span>
             </button>
@@ -219,7 +221,7 @@ function Booking({ data }: { data: Data }) {
         <h2 className="block-title">Лікар, дата і час</h2>
         <div className="chips">
           {vets?.map((item) => (
-            <button key={item.id} className="chip chip-vet" aria-pressed={item.id === vetId} onClick={() => choose(() => setVetId(item.id))}>
+            <button key={item.id} className="chip chip-vet lift" aria-pressed={item.id === vetId} onClick={() => choose(() => setVetId(item.id))}>
               <span className="initials">{initials(item.full_name)}</span>
               <span className="chip-text">
                 {item.full_name}
@@ -253,9 +255,12 @@ function Booking({ data }: { data: Data }) {
           {days.map((item) => (
             <button
               key={item}
-              // неділя лише притлумлена: вихідні задає сервер і просто не віддає слотів
+              // у неділю клініка не працює: кнопка неактивна; інші вихідні задає сервер і не віддає слотів
               className={isSunday(item) ? 'day off' : 'day'}
               aria-pressed={item === day}
+              disabled={isSunday(item)}
+              aria-disabled={isSunday(item) || undefined}
+              title={isSunday(item) ? 'Клініка не працює' : undefined}
               onClick={() => choose(() => setDay(item))}
             >
               <span className="small">{weekdayLabel(fromKey(item))}</span>
@@ -287,7 +292,7 @@ function Booking({ data }: { data: Data }) {
         )}
       </div>
 
-      <aside className="summary">
+      <SidePanel className="summary">
         <h2>Ваш запис</h2>
         <div className="summary-pet">
           <PetPhoto pet={pet} size={60} radius={16} />
@@ -306,7 +311,7 @@ function Booking({ data }: { data: Data }) {
         {changingPet && (
           <div className="chips">
             {data.pets.map((item) => (
-              <button key={item.id} className="chip" aria-pressed={item.id === petId}
+              <button key={item.id} className="chip chip-pet lift" aria-pressed={item.id === petId}
                 onClick={() => {
                   choose(() => setPetId(item.id))
                   setChangingPet(false)
@@ -334,15 +339,14 @@ function Booking({ data }: { data: Data }) {
         </div>
         <p className="summary-note small">
           <img src={summaryBell} alt="" />
-          Нагадування про прийом з’являться згодом
+          Нагадаємо за 24 год і за 2 год до прийому
         </p>
-        <span className="topbar-spacer" />
         {error && <p className="summary-message error" role="alert">{error}</p>}
         <button className="btn btn-accent" disabled={!selected || !described || saving} onClick={confirm}>
           <img src={confirmCheck} alt="" />
           {saving ? 'Зачекайте…' : 'Підтвердити запис'}
         </button>
-      </aside>
+      </SidePanel>
     </div>
   )
 }

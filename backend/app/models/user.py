@@ -44,6 +44,12 @@ class User(Base):
     role: Mapped[UserRole] = mapped_column(str_enum(UserRole))
     is_active: Mapped[bool] = mapped_column(server_default=true())
     created_at: Mapped[datetime] = mapped_column(TZDateTime, server_default=func.now())
+    # власник сам деактивував акаунт (на відміну від блокування адміністратором)
+    deactivated_at: Mapped[datetime | None] = mapped_column(TZDateTime)
+    # особисті дані стерто за запитом власника; відновити не можна
+    anonymized_at: Mapped[datetime | None] = mapped_column(TZDateTime)
+    # збільшення робить недійсними всі видані токени
+    token_version: Mapped[int] = mapped_column(default=0, server_default="0")
     # лише для лікарів: спеціалізація («Терапевт»), види тварин (порожньо — усі) і послуги
     specialization: Mapped[str | None] = mapped_column(String(100))
     vet_species: Mapped[list[str]] = mapped_column(ARRAY(String(20)), default=list, server_default="{}")
@@ -57,4 +63,12 @@ class User(Base):
     def telegram_connected(self) -> bool:
         return self.telegram_chat_id is not None
 
+    @property
+    def deletion_requested_at(self) -> datetime | None:
+        """Коли власник попросив видалити дані; None, якщо відкритого запиту немає."""
+        return next((item.created_at for item in self.deletion_requests if item.resolved_at is None), None)
+
     pets: Mapped[list["Pet"]] = relationship(back_populates="owner")
+    deletion_requests: Mapped[list["DeletionRequest"]] = relationship(
+        foreign_keys="DeletionRequest.user_id", back_populates="user"
+    )

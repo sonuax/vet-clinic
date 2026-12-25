@@ -115,3 +115,14 @@ export const fetchAllServices = () => list<AdminService>('/services')
 export const createService = (data: ServiceInput) => request<AdminService>('/services', json('POST', data))
 export const updateService = (id: number, data: Partial<ServiceInput> & { is_active?: boolean }) =>
   request<AdminService>(`/services/${id}`, json('PATCH', data))
+
+/** Запит власника на видалення даних, який ще не виконано */
+export interface DeletionRequest {
+  id: number
+  created_at: string
+  user: User
+  future_visits: number
+}
+export const fetchDeletionRequests = () => list<DeletionRequest>('/deletion-requests')
+/** Незворотно; email власника — друге підтвердження */
+export const anonymize = (id: number, email: string) => request<User>(`/deletion-requests/${id}/anonymize`, json('POST', { email }))

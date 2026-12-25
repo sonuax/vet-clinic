@@ -1,3 +1,4 @@
+from datetime import datetime
 from typing import Annotated, ClassVar, Literal
 
 from pydantic import AfterValidator, EmailStr, Field
@@ -22,11 +23,16 @@ Species = Literal[SPECIES_GROUPS]  # type: ignore[valid-type]
 
 class UserRead(ORMModel):
     id: int
-    email: EmailStr
+    # не EmailStr: адреса знеособленого акаунта навмисно недійсна
+    email: str
     full_name: str
     phone: str | None
     role: UserRole
     is_active: bool
+    # деактивував сам власник; дані стерто; є відкритий запит на видалення даних
+    deactivated_at: datetime | None
+    anonymized_at: datetime | None
+    deletion_requested_at: datetime | None
     # куди власник просить надсилати нагадування (на сайті — завжди)
     notify_email: bool
     notify_telegram: bool

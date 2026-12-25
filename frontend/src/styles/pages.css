@@ -2,6 +2,11 @@
 .page { display: flex; flex-direction: column; gap: 28px; }
 .page-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 20px; }
 .split { display: grid; grid-template-columns: minmax(0, 1fr) 400px; align-items: start; gap: 40px; }
+/* бокова кольорова панель (components/SidePanel): за висотою вмісту, від 1024px прилипає, якщо вміщується в екран */
+.side-panel { min-width: 0; }
+@media (min-width: 1024px) {
+  .side-panel.sticky { position: sticky; top: 24px; }
+}
 .block-title { font-size: 22px; font-weight: 900; }
 .block-head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 .block-head > :first-child { margin-right: auto; }
@@ -94,6 +99,7 @@
 .week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
 .week-column { display: flex; flex-direction: column; gap: 8px; min-width: 0; min-height: 200px; padding: 4px; border-radius: 16px; background: var(--bg); }
 .week-column.today { background: var(--primary-light); }
+.week-column.today .week-head .small { color: var(--primary-dark); }
 .week-head { display: flex; flex-direction: column; align-items: center; padding: 4px 0; font-weight: 900; color: var(--text-muted); }
 .week-head b { font-size: 22px; color: var(--text); }
 .cell { display: flex; flex-direction: column; min-width: 0; padding: 6px; border-radius: 12px; background: var(--surface); font-size: 13px; font-weight: 700; line-height: 1.4; }
@@ -114,7 +120,6 @@
 .mark-icons { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
 .mark-icon-button { display: grid; flex-shrink: 0; place-items: center; width: 32px; height: 32px; padding: 0; border: 1.5px solid var(--primary); border-radius: 999px; background: var(--surface); color: var(--primary); }
 .mark-icon-button.skip, .mark-icon-button.undo { border-color: var(--border); color: var(--text-muted); }
-.mark-icon-button:hover:not(:disabled) { border-color: var(--primary); background: var(--primary-light); }
 .cell.next .mark-icon-button, .cell.next .mark-icon-button * { color: var(--primary); }
 .cell.next .mark-icon-button.skip, .cell.next .mark-icon-button.skip * { color: var(--text-muted); }
 .dose-actions { display: inline-flex; flex-wrap: wrap; gap: 6px; flex-shrink: 0; margin-left: auto; }
@@ -126,15 +131,17 @@
 .vaccines strong { flex: 1; min-width: 0; font-weight: 900; overflow-wrap: break-word; }
 .pet-details section { display: flex; flex-direction: column; gap: 14px; }
 .visits { padding-top: 16px; border-top: 1.5px solid var(--border); }
-.visits ul { display: flex; flex-direction: column; gap: 14px; margin: 0; padding: 0; list-style: none; }
-.visits button { display: flex; align-items: center; gap: 12px; width: 100%; padding: 0; border: 0; background: none; color: var(--text); text-align: left; }
+.visits ul, .finished-courses ul { display: flex; flex-direction: column; gap: 14px; margin: 0; padding: 0; list-style: none; }
+.visits button, .finished-courses li > button { display: flex; align-items: center; gap: 12px; width: 100%; padding: 0; border: 0; background: none; color: var(--text); text-align: left; }
 .visits button > span:nth-child(2) { flex: 1 1 auto; min-width: 0; overflow-wrap: break-word; }
-.visits button > span > * { display: block; }
-.visits button[aria-expanded='true'] img { transform: rotate(90deg); }
+.finished-courses li > button > span { flex: 1 1 auto; min-width: 0; overflow-wrap: break-word; }
+.visits button > span > *, .finished-courses li > button > span > * { display: block; }
+.visits button[aria-expanded='true'] img, .finished-courses li > button[aria-expanded='true'] > img { transform: rotate(90deg); }
+.finished-courses li > .course { margin-top: 14px; }
 .visits li > p { margin-top: 6px; white-space: pre-line; }
 
 /* макет 11: мої записи */
-.split.visits-page { grid-template-columns: minmax(0, 1fr) 380px; align-items: stretch; }
+.split.visits-page { grid-template-columns: minmax(0, 1fr) 380px; }
 .visit .date-chip { width: 64px; height: 70px; }
 .date-chip.past-date { height: 62px; width: 64px; background: var(--bg); color: var(--text-muted); }
 .date-chip.past-date .display { font-size: 26px; color: var(--text-muted); }
@@ -149,11 +156,16 @@
 .conclusion { margin: 8px 0 0 80px; padding-left: 14px; border-left: 3px solid var(--primary-light); white-space: pre-line; }
 .notice { padding: 10px 14px; border-radius: 14px; background: var(--bg); color: var(--primary-dark); }
 .next-visit .display { font-size: 56px; color: var(--surface); }
-.panel-label { color: var(--primary-light); font-weight: 900; }
-.panel-note { display: flex; align-items: center; gap: 10px; padding: 12px; border-radius: 16px; background: var(--primary-dark); }
+.panel-label { color: var(--surface); font-weight: 900; }
 
 /* макет 09: нагадування */
-.split.reminders { grid-template-columns: minmax(0, 1fr) 420px; align-items: stretch; }
+.split.reminders { grid-template-columns: minmax(0, 1fr) 380px; }
+.reminder-panels { display: grid; gap: 14px; }
+.channels-panel { gap: 14px; padding: 24px 26px; }
+.channels-panel h2 { font-size: 20px; }
+.channels-panel .test-send { align-self: stretch; padding-inline: 12px; }
+.when-panel { display: grid; gap: 8px; padding: 18px 22px; border-radius: 24px; background: color-mix(in srgb, var(--primary-light) 45%, transparent); color: var(--primary-dark); font-weight: 600; }
+.when-panel h2 { font-size: 16px; font-weight: 900; }
 .reminders .column { gap: 14px; }
 .reminder-group { display: flex; flex-direction: column; gap: 10px; padding-bottom: 14px; border-bottom: 1.5px solid var(--border); }
 .reminder-group ul { display: flex; flex-direction: column; gap: 12px; margin: 0; padding: 0; list-style: none; }
@@ -163,8 +175,6 @@
 .channels span { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 999px; background: var(--bg); }
 .send-time { display: flex; flex-shrink: 0; align-items: center; justify-content: flex-end; gap: 6px; min-width: 100px; }
 .channels-panel .summary-line > div { flex: 1 1 auto; min-width: 0; overflow-wrap: break-word; }
-.channels-panel h3 { margin: 0; padding-top: 16px; border-top: 1.5px solid var(--primary-dark); font-size: 20px; font-weight: 900; }
-.timing { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
 .toggle { position: relative; flex-shrink: 0; width: 46px; height: 26px; padding: 0; border: 0; border-radius: 999px; background: var(--primary-dark); }
 .toggle::after { content: ''; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 999px; background: var(--surface); transition: transform 0.15s; }
 .toggle[aria-checked='true'] { background: var(--accent); }
@@ -173,7 +183,6 @@
 .telegram-hint strong { display: flex; align-items: center; gap: 8px; font-weight: 900; }
 .telegram-hint p { margin-top: 6px; color: var(--primary-light); }
 
-.booking { align-items: stretch; }
 .booking-steps { display: flex; flex-direction: column; gap: 18px; min-width: 0; }
 .booking-title { font-size: clamp(40px, 4.6vw, 64px); }
 .steps { display: flex; gap: 14px; margin: 0; padding: 0; list-style: none; font-size: 13px; font-weight: 900; color: var(--accent); }
@@ -185,19 +194,21 @@
 .chips { display: flex; flex-wrap: wrap; gap: 10px; }
 .chip { display: flex; align-items: center; gap: 10px; padding: 6px 16px 6px 6px; border: 0; border-radius: 999px; background: var(--bg); color: var(--text); font-size: 13px; font-weight: 800; }
 /* лікар у чипі: ім'я й спеціалізація під ним */
-.chip-vet { align-items: center; }
+.chip-vet, .chip-pet { padding: 4px 14px 4px 4px; border: 2px solid transparent; }
 .chip-text { display: flex; flex-direction: column; align-items: flex-start; line-height: 1.2; }
-.chip[aria-pressed='true'] .muted { color: var(--primary-light); }
+.chip[aria-pressed='true'] .muted { color: var(--surface); }
 .chip[aria-pressed='true'] { background: var(--primary); color: var(--surface); }
 .initials { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 999px; background: var(--soft); color: var(--text); font-weight: 900; }
-.chip[aria-pressed='true'] .initials { background: var(--primary-light); }
+/* вибрані тварина, лікар і послуга: рамка всередині того самого розміру, тож картка не зсувається */
+.chip-pet[aria-pressed='true'], .chip-vet[aria-pressed='true'], .service[aria-pressed='true'] { border-color: var(--primary); background: color-mix(in srgb, var(--primary-light) 35%, var(--surface)); color: var(--text); }
+/* тварину обирають на бірюзовій панелі: рамка --primary зливається з нею, тому зовні ще біле кільце */
+.chip-pet[aria-pressed='true'] { box-shadow: 0 0 0 2px var(--surface); }
+.chip-vet[aria-pressed='true'] .muted { color: var(--text-muted); }
 
 .services { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 10px; }
-.service { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 12px 14px; border: 0; border-radius: 16px; background: var(--bg); color: var(--text); text-align: left; }
+.service { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 10px 12px; border: 2px solid transparent; border-radius: 16px; background: var(--bg); color: var(--text); text-align: left; }
 .service strong { font-size: 13px; font-weight: 900; }
 .service .small { color: var(--text-muted); }
-.service[aria-pressed='true'] { background: var(--primary); color: var(--surface); }
-.service[aria-pressed='true'] .small { color: var(--primary-light); }
 .reason { display: flex; flex-direction: column; gap: 6px; }
 .reason-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; color: var(--accent); }
 .reason-head label { color: var(--text); }
@@ -213,9 +224,10 @@
 .day { display: flex; flex-direction: column; align-items: center; padding: 8px 0; border: 0; border-radius: 16px; background: var(--bg); color: var(--text); }
 .day .small { color: var(--text-muted); }
 .day b { font-size: 22px; font-weight: 900; }
-.day.off { opacity: 0.45; }
+.day.off, .day.off .small { color: var(--text-muted); cursor: not-allowed; }
+.day.off:disabled { opacity: 1; } /* текст #5b6b66 замість прозорості: контраст 5,5:1 */
 .day[aria-pressed='true'] { background: var(--primary); color: var(--surface); opacity: 1; }
-.day[aria-pressed='true'] .small { color: var(--primary-light); }
+.day[aria-pressed='true'] .small { color: var(--surface); }
 .slots { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 8px; }
 .slot { padding: 9px 0; border: 2px solid var(--primary-light); border-radius: 14px; background: var(--surface); color: var(--primary-dark); font-weight: 900; }
 .slot[aria-pressed='true'] { border-color: var(--accent); background: var(--accent); color: var(--surface); }
@@ -228,26 +240,30 @@
 .summary-line { display: flex; align-items: center; gap: 12px; }
 .summary-line > span { display: grid; place-items: center; flex-shrink: 0; width: 36px; height: 36px; border-radius: 12px; background: var(--primary-dark); }
 .summary-line small, .summary-line strong { display: block; }
-.summary-line small { color: var(--primary-light); font-size: 13px; font-weight: 600; }
+.summary-line small { color: var(--surface); font-size: 13px; font-weight: 600; }
 .summary-line strong { font-weight: 900; }
-.summary-total { display: flex; align-items: center; justify-content: space-between; padding-top: 16px; border-top: 1.5px solid var(--primary-dark); color: var(--primary-light); font-weight: 700; }
+.summary-total { display: flex; align-items: center; justify-content: space-between; padding-top: 16px; border-top: 1.5px solid var(--primary-dark); color: var(--surface); font-weight: 700; }
 .summary-total .display { font-size: 52px; color: var(--surface); }
-.summary-note { display: flex; align-items: center; gap: 12px; color: var(--primary-light); }
+.summary-note { display: flex; align-items: center; gap: 12px; color: var(--surface); }
 .summary-message { padding: 10px 14px; border-radius: 14px; background: var(--surface); color: var(--primary-dark); font-weight: 800; }
 .summary-message.error { color: var(--accent); }
 
 /* макети 04 і 05: розклад лікаря та медкартка */
 .split.vet-day { grid-template-columns: minmax(0, 1fr) 380px; }
-.week-picker { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
-.day-pill { padding: 7px 12px; border: 0; border-radius: 999px; background: none; color: var(--primary-dark); font-size: 13px; font-weight: 900; }
-.day-pill[aria-pressed='true'] { background: var(--primary); color: var(--surface); }
+.week-picker { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; min-width: 0; max-width: 100%; }
+/* дні між стрілками одним рядком; на вузькому екрані прокручуються, «Моя відсутність» переходить нижче цілою */
+.week-picker .filter-row { flex: 0 1 auto; gap: 4px; }
+@media (max-width: 719.98px) {
+  /* стрілки й дні — один рядок на всю ширину (стрілки по 34px + проміжки), кнопка дії — під ним */
+  .week-picker .filter-row { flex: 1 1 calc(100% - 76px); }
+}
 .day-list { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
 .day-list li { display: flex; align-items: center; gap: 14px; padding: 10px 14px; border-left: 4px solid var(--primary); border-radius: 12px; background: var(--bg); }
 .day-list li.current { background: var(--primary-light); }
 .day-list a { display: flex; flex: 1; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; min-width: 0; overflow-wrap: break-word; }
 .now-panel { display: flex; flex-direction: column; gap: 12px; padding: 22px; border-radius: 28px; background: var(--soft); }
 .now-panel .pet-photo { width: 100% !important; }
-@media (min-width: 600px) and (max-width: 1150px) {
+@media (min-width: 600px) and (max-width: 1023.98px) {
   .now-panel .pet-photo { width: 180px !important; }
 }
 .now-name { margin: 0; font-size: 48px; overflow-wrap: break-word; }
@@ -264,8 +280,22 @@
 .record-link > span:nth-of-type(1) { flex: 1 1 auto; min-width: 0; overflow-wrap: break-word; }
 .pet-name > * { min-width: 0; }
 
+/* сторінки з кольоровою панеллю тримають дві колонки до 1024px, решта — до 1150px */
+@media (max-width: 1279.98px) {
+  .split.vet-day, .split.visits-page, .split.reminders, .split.booking { grid-template-columns: minmax(0, 1fr) 340px; gap: 28px; }
+}
+/* поруч із панеллю список вузький: рядок запису у два поверхи, як на телефоні, щоб назва не ламалась */
+@media (min-width: 1024px) and (max-width: 1279.98px) {
+  .visits-page .row.visit { display: grid; grid-template-columns: auto auto minmax(0, 1fr); gap: 10px 14px; }
+  .visits-page .visit-side { display: flex; grid-column: 1 / -1; flex-wrap: wrap; align-items: center; gap: 10px; }
+  .visits-page .visit-side > :last-child { margin-left: auto; }
+  .visits-page .past-list .row { flex-wrap: wrap; }
+}
 @media (max-width: 1150px) {
-  .split, .split.vet-day, .split.pet-details, .split.visits-page, .split.reminders { grid-template-columns: minmax(0, 1fr); gap: 28px; }
+  .split.pet-details { grid-template-columns: minmax(0, 1fr); gap: 28px; }
+}
+@media (max-width: 1023.98px) {
+  .split.vet-day, .split.visits-page, .split.reminders, .split.booking { grid-template-columns: minmax(0, 1fr); }
 }
 /* з тижнем лікування права колонка йде вниз раніше: картки днів мають вміщати назви без прокрутки */
 @media (max-width: 1400px) {
@@ -327,7 +357,6 @@
 .row.reminder.unread .row-body > .small { color: var(--text); }
 .text-button { padding: 4px 8px; border: 0; background: none; color: var(--primary); font-weight: 800; text-decoration: underline; }
 .read-all { align-self: flex-start; }
-.timing { margin: 0; color: var(--surface); font-weight: 700; }
 .telegram-hint .btn { margin-top: 10px; }
 .telegram-hint a { color: var(--surface); font-weight: 800; }
 .toggle:disabled { opacity: 0.55; cursor: not-allowed; }
@@ -335,14 +364,13 @@
 
 /* Тестове нагадування й підпис «за скільки до події» */
 .reminder-lead { flex-shrink: 0; min-width: 72px; text-align: center; padding: 2px 10px; border-radius: 999px; background: var(--bg); color: var(--primary-dark); font-weight: 900; white-space: nowrap; }
-.test-send { align-self: flex-start; }
 .test-results { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; }
 .test-results li { display: flex; align-items: flex-start; gap: 8px; }
 .test-results span { min-width: 0; overflow-wrap: break-word; }
 .test-results b { display: grid; flex-shrink: 0; place-items: center; width: 16px; height: 16px; margin-top: 2px; border-radius: 999px; color: var(--surface); font-size: 10px; line-height: 1; }
 .test-results .ok b { background: var(--success); }
 .test-results .bad b { background: var(--accent); }
-.test-results .bad { color: var(--primary-light); }
+.test-results .bad { color: var(--surface); }
 .mark-buttons { display: inline-flex; align-items: center; gap: 10px; }
 .save-hint { grid-column: 1 / -1; text-align: right; }
 

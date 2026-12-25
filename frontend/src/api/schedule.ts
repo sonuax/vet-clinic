@@ -22,7 +22,7 @@ export interface Absence {
   reason: string
 }
 
-/** Запланований прийом на закриту дату або під час відсутності лікаря */
+/** Запланований прийом на закриту дату, під час відсутності лікаря або до заблокованого лікаря */
 export interface Affected {
   id: number
   starts_at: string
@@ -35,7 +35,7 @@ export interface Affected {
   vet_id: number
   vet_name: string
   service_name: string | null
-  cause: 'CLOSURE' | 'ABSENCE'
+  cause: 'CLOSURE' | 'ABSENCE' | 'BLOCKED'
   cause_reason: string
   /** лікарі, які надають послугу, приймають вид і вільні в цей час */
   candidates: VetName[]
@@ -51,7 +51,7 @@ export const createAbsence = (data: { vet_id?: number; date_from: string; date_t
   request<Absence>('/clinic/absences', json('POST', data))
 export const deleteAbsence = (id: number) => requestVoid(`/clinic/absences/${id}`, { method: 'DELETE' })
 
-export const fetchAffected = () => list<Affected>('/clinic/affected')
+export const fetchAffected = (vetId?: number) => list<Affected>(`/clinic/affected${vetId ? `?vet_id=${vetId}` : ''}`)
 export const fetchAffectedCount = () => request<{ total: number }>('/clinic/affected?limit=1').then((page) => page.total)
 
 /** Час той самий, власник одразу отримує повідомлення */

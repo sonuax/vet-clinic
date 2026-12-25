@@ -7,6 +7,13 @@ import type { Role } from '../../api/auth'
 import { afterLogin, bookingLogin, nextPath } from '../../components/next'
 import { AuthProvider } from '../../context/AuthContext'
 
+// у jsdom немає ResizeObserver, а бокова панель (SidePanel) ним міряє свою висоту
+globalThis.ResizeObserver ??= class {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+}
+
 /** API підмінено: `/auth/me` віддає користувача обраної ролі, дані кабінетів «ще завантажуються» */
 function session(role: Role | null, about: object = {}) {
   localStorage.clear()
@@ -146,7 +153,7 @@ test('помилки входу й реєстрації показуються �
 test('«Вийти» веде на головну сторінку', async () => {
   session('OWNER')
   open('/owner')
-  fireEvent.click(await screen.findByRole('button', { name: /^Меню/ }))
+  fireEvent.click(await screen.findByRole('button', { name: /меню користувача$/ }))
   fireEvent.click(screen.getByRole('button', { name: 'Вийти' }))
   await waitFor(() => expect(address()).toBe('/'))
 })

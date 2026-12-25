@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import * as api from '../../api/admin'
-import { fetchVets } from '../../api/clinic'
+import { fetchVetNames } from '../../api/clinic'
 import { Pager } from '../../components/admin/Pager'
 import { StatusTag, STATUS_LABEL } from '../../components/admin/StatusTag'
 import '../../styles/admin.css'
@@ -21,7 +21,7 @@ export default function AdminAppointmentsPage() {
   const [error, setError] = useState('')
 
   useEffect(() => {
-    fetchVets().then(setVets).catch(() => undefined)
+    fetchVetNames().then(setVets).catch(() => undefined)
   }, [])
 
   const wrongRange = filters.date_from !== '' && filters.date_to !== '' && filters.date_to < filters.date_from

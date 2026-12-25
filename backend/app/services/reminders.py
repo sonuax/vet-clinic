@@ -250,7 +250,7 @@ def notify_moved(db: Session, appointment: Appointment) -> None:
 
 
 def notify_plan_completed(db: Session, plan: TreatmentPlan) -> None:
-    """Курс завершено. Виправлення відмітки того самого дня не надсилає звістку вдруге."""
+    """Курс завершено. План, що знову відкрився й завершився вдруге, звістку не повторює."""
     now = scheduling.now()
     if plan.close_reason is None and db.scalar(
         select(Reminder.id)
@@ -258,7 +258,6 @@ def notify_plan_completed(db: Session, plan: TreatmentPlan) -> None:
             Reminder.plan_id == plan.id,
             Reminder.kind == ReminderKind.PLAN_COMPLETED,
             Reminder.status == ReminderStatus.SENT,
-            Reminder.sent_at > now - timedelta(days=1),
         )
         .limit(1)
     ):

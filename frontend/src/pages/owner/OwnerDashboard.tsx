@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import bellLarge from '../../assets/bell-large.svg'
 import buttonPaw from '../../assets/button-paw.svg'
@@ -8,6 +8,8 @@ import { DoseRow } from '../../components/owner/DoseRow'
 import { PetSwitch } from '../../components/owner/PetSwitch'
 import { useGreeting } from '../../components/useGreeting'
 import { useAuth } from '../../context/AuthContext'
+import * as remindersApi from '../../api/reminders'
+import { channelList, externalChannels, nearestReminder } from '../../components/reminders/summary'
 import '../../styles/owner.css'
 import { PetPhoto } from './PetPhoto'
 import { dayKey, dayLabel, daysBetween, longDate, monthLabel, plural, timeLabel } from './schedule'
@@ -153,18 +155,49 @@ function Home({ data }: { data: OwnerData }) {
                 </span>
               </li>
             ))}
-            <li className="row">
-              <span className="pet-photo" style={{ width: 56, height: 56, borderRadius: 16 }}>
-                <img src={bellLarge} alt="" />
-              </span>
-              <span className="row-body">
-                <strong>Нагадування</strong>
-                <span className="small muted">автоматичне надсилання з’явиться згодом</span>
-              </span>
+            <li>
+              <ReminderCard petId={selected} />
             </li>
           </ul>
         </section>
       </div>
     </div>
+  )
+}
+
+/** Картка «Нагадування»: найближче заплановане для вибраної тварини (або всіх) і канали; веде на сторінку «Нагадування». */
+function ReminderCard({ petId }: { petId: number | null }) {
+  const { user } = useAuth()
+  const [items, setItems] = useState<remindersApi.Reminder[] | null>(null)
+  const [server, setServer] = useState<{ email: boolean; telegram: boolean } | null>(null)
+  useEffect(() => {
+    remindersApi.fetchChannels().then(setServer).catch(() => setServer({ email: false, telegram: false }))
+  }, [])
+  useEffect(() => {
+    let current = true
+    remindersApi.fetchNearest(petId).then((result) => current && setItems(result)).catch(() => current && setItems([]))
+    return () => {
+      current = false
+    }
+  }, [petId])
+  const nearest = items && nearestReminder(items)
+  const external = user && server ? externalChannels(user, server) : null
+  const connect = external?.length === 0 ? 'Підключіть Telegram або Email' : null
+  let lines: string[] = []
+  if (nearest) lines = [nearest.title, nearest.channels + (connect ? ` · ${connect}` : '')]
+  else if (items && external) lines = [connect ?? `Нових нагадувань немає · надсилаємо в ${channelList(external)}`]
+  return (
+    <Link className="row tap reminder-card" to="/owner/reminders">
+      <span className="pet-photo" style={{ width: 56, height: 56, borderRadius: 16 }}>
+        <img src={bellLarge} alt="" />
+      </span>
+      <span className="row-body">
+        <strong>Нагадування</strong>
+        {lines.map((line, index) => (
+          <span key={index} className={index === 0 && nearest ? 'small' : 'small muted'}>{line}</span>
+        ))}
+      </span>
+      <img className="chev" src={chevron} alt="" />
+    </Link>
   )
 }

@@ -6,6 +6,7 @@ import alert from '../../assets/health-alert.svg'
 import pill from '../../assets/timeline-pill.svg'
 import syringe from '../../assets/timeline-syringe.svg'
 import { PetFacts } from '../../components/PetFacts'
+import { FinishedCourses, isCourse } from '../../components/courses/FinishedCourses'
 import { Vaccinations } from '../../components/Vaccinations'
 import { RecordForm } from '../../components/vet/RecordForm'
 import { useAuth } from '../../context/AuthContext'
@@ -38,7 +39,7 @@ export default function MedicalCardPage() {
 
   const load = useCallback(async () => {
       const [pets, plans, records, vets, appointments, services] = await Promise.all([
-        api.fetchPets(), api.fetchPlans(), api.fetchRecords(), api.fetchVets(), api.fetchAppointments(), api.fetchServices(),
+        api.fetchPets(), api.fetchPlans(), api.fetchRecords(), api.fetchVetNames(), api.fetchAppointments(), api.fetchServices(),
       ])
       const pet = pets.find((item) => item.id === petId)
       if (!pet) throw new Error('Тварину не знайдено')
@@ -61,7 +62,7 @@ export default function MedicalCardPage() {
   if (!data || data.pet.id !== petId) return <p className="muted">Завантаження…</p>
 
   const { pet, plans, records, vets, procedures, appointments, services } = data
-  const active = plans.filter((plan) => plan.status === 'ACTIVE' && plan.prescriptions.some((item) => item.kind !== 'VACCINATION'))
+  const active = plans.filter((plan) => plan.status === 'ACTIVE' && isCourse(plan))
   const isVaccination = (record: api.MedicalRecord) => record.record_type === 'VACCINATION'
   const visitOf = (record: api.MedicalRecord) => appointments.find((item) => item.id === record.appointment_id)
   const serviceName = (record: api.MedicalRecord) => {
@@ -134,7 +135,7 @@ export default function MedicalCardPage() {
           Власник
           <strong>{pet.owner.full_name}</strong>
           {pet.owner.phone && <span>{pet.owner.phone}</span>}
-          <span>{pet.owner.email}</span>
+          {pet.owner.email && <span>{pet.owner.email}</span>}
         </address>
       </header>
 
@@ -146,6 +147,14 @@ export default function MedicalCardPage() {
             <p><strong>Хронічні захворювання:</strong> {pet.chronic_conditions || 'не вказані'}</p>
             <p><strong>Особливості:</strong> {pet.notes || 'не вказані'}</p>
           </section>
+          {/* лише для читання: процедури «у клініці» лікар відмічає на сторінці плану */}
+          <FinishedCourses
+            plans={plans}
+            procedures={procedures}
+            vetName={(id) => vets.find((vet) => vet.id === id)?.full_name ?? 'Лікар'}
+            openLatest={false}
+            planUrl={(plan) => `/vet/plans/${plan.id}`}
+          />
           <section>
             <div className="block-head">
               <h2 className="block-title">Історія звернень</h2>

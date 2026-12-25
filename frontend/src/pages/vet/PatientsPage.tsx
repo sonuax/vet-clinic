@@ -100,11 +100,13 @@ export default function PatientsPage() {
             <option key={value} value={value}>{api.PATIENT_STATUSES[value]}</option>
           ))}
         </select>
-        {FILTERS.map(([value, label]) => (
-          <button key={label} className="filter" aria-pressed={filter === value} onClick={() => (setFilter(value), setPage(0))}>
-            {label}
-          </button>
-        ))}
+        <div className="filter-row" role="group" aria-label="Фільтр пацієнтів">
+          {FILTERS.map(([value, label]) => (
+            <button key={label} className="filter" aria-pressed={filter === value} onClick={() => (setFilter(value), setPage(0))}>
+              {label}
+            </button>
+          ))}
+        </div>
       </div>
       {error && <p className="small error" role="alert">{error}</p>}
       <div>
@@ -132,7 +134,7 @@ export default function PatientsPage() {
                 </span>
                 <span className="small">
                   <strong>{pet.owner.full_name}</strong>
-                  <span className="muted">{pet.owner.phone ?? pet.owner.email}</span>
+                  {(pet.owner.phone ?? pet.owner.email) && <span className="muted">{pet.owner.phone ?? pet.owner.email}</span>}
                 </span>
                 <span className="small">
                   {visit ? `${fullDate(new Date(visit.starts_at))} · ${visit.service ?? 'прийом'}` : '—'}
@@ -149,14 +151,14 @@ export default function PatientsPage() {
         </ul>
       </div>
       {data.items.length === 0 && <p className="muted">Нікого не знайдено.</p>}
-      <dl className="mark-legend small muted" aria-label="Легенда позначок">
-        <div><img src={alert} alt="" /><dt>Є алергії</dt></div>
-        <div><NoShowIcon /><dt>Остання неявка</dt></div>
-        <div><span className="status-tag due">Щеплення скоро</span><dt>протягом 30 днів</dt></div>
+      <ul className="mark-legend small muted" aria-label="Легенда позначок">
+        <li><img src={alert} alt="" /><span>Є алергії</span></li>
+        <li><NoShowIcon /><span>Остання неявка</span></li>
+        <li><span className="status-tag due">Щеплення скоро</span><span>протягом 30 днів</span></li>
         {(Object.keys(api.PATIENT_STATUSES) as api.PatientStatus[]).map((value) => (
-          <div key={value}><PatientStatusLabel status={value} /></div>
+          <li key={value}><PatientStatusLabel status={value} /></li>
         ))}
-      </dl>
+      </ul>
       <div className="pager small muted">
         <span>Показано {data.items.length} із {data.total}</span>
         {pages > 1 && (

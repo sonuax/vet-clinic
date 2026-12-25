@@ -61,6 +61,8 @@ class AttentionItems(BaseModel):
     unclosed: list[UnclosedItem]
     need_plan: list[NeedPlanItem]
     missed: list[MissedItem]
+    # скасовані через деактивацію акаунта власника
+    cancelled: list[UnclosedItem]
 
 
 class Attention(BaseModel):
@@ -69,4 +71,5 @@ class Attention(BaseModel):
     unclosed_appointments: int
     patients_need_plan: int
     missed_procedures: int
+    cancelled_visits: int
     total: int

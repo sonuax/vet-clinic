@@ -4,7 +4,7 @@ from sqlalchemy.orm import Session, selectinload
 from app.core.security import hash_password
 from app.models import User, UserRole
 from app.schemas.user import RegisterRequest, UserCreate, UserUpdate
-from app.services import pets, specialization
+from app.services import pets, reminders, specialization
 from app.services.common import paginate
 from app.services.errors import ConflictError, InvalidDataError, NotFoundError
 
@@ -54,11 +54,17 @@ def list_vets(
     *,
     service_id: int | None = None,
     pet_id: int | None = None,
+    include_blocked: bool = False,
     limit: int,
     offset: int,
 ):
-    """Активні лікарі для запису на прийом; з `service_id` і `pet_id` — лише ті, хто надає послугу й приймає вид."""
-    query = select(User).where(User.role == UserRole.VET, User.is_active).order_by(User.id)
+    """Активні лікарі для запису на прийом; з `service_id` і `pet_id` — лише ті, хто надає послугу й приймає вид.
+
+    `include_blocked` — ще й заблоковані: щоб показати ім'я автора старого запису.
+    """
+    query = select(User).where(User.role == UserRole.VET).order_by(User.id)
+    if not include_blocked:
+        query = query.where(User.is_active)
     pet = pets.get_pet(db, actor, pet_id, booking=True) if pet_id is not None else None
     query = specialization.vets_filter(query, service_id=service_id, pet=pet)
     return paginate(db, query, limit, offset)
@@ -119,10 +125,20 @@ def update_user(db: Session, actor: User, user_id: int, data: UserUpdate) -> Use
     user = get_user(db, user_id)
     if user.id == actor.id and data.is_active is False:
         raise InvalidDataError("Не можна деактивувати власний обліковий запис")
+    if user.role == UserRole.ADMIN and data.is_active is False:
+        raise InvalidDataError("Адміністратора не можна деактивувати")
+    if user.anonymized_at is not None:
+        raise ConflictError("Акаунт знеособлено: змінити чи відновити його не можна")
     if user.role != UserRole.VET and data.specialization:
         raise InvalidDataError("Спеціалізація задається лише лікарю")
+    was_active = user.is_active
     specialization.assign(db, user, service_ids=data.service_ids, species=data.vet_species)
     for name, value in data.model_dump(exclude_unset=True, exclude={"service_ids", "vet_species"}).items():
         setattr(user, name, value)
+    if user.is_active:
+        user.deactivated_at = None
     db.flush()
+    if user.role == UserRole.OWNER and user.is_active != was_active:
+        # заблокований нагадувань не отримує, відновлений — знову отримує
+        reminders.sync_owner(db, user)
     return user

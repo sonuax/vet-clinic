@@ -2,7 +2,7 @@ from datetime import date
 from decimal import Decimal
 from typing import Annotated, ClassVar, Literal
 
-from pydantic import AfterValidator, Field
+from pydantic import AfterValidator, Field, model_validator
 
 from app.models import SPECIES_GROUPS, Sex
 from app.schemas.common import (
@@ -78,8 +78,16 @@ class PetUpdate(PatchModel):
 
 class OwnerContact(ORMModel):
     full_name: str
-    email: str
+    # у знеособленого власника адреса службова (deleted-<id>@invalid.local): лікарю її не показуємо
+    email: str | None
     phone: str | None
+
+    @model_validator(mode="before")
+    @classmethod
+    def hide_anonymized_email(cls, data):
+        if getattr(data, "anonymized_at", None):
+            return {"full_name": data.full_name, "email": None, "phone": None}
+        return data
 
 
 class PetRead(ORMModel):

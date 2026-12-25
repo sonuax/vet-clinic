@@ -117,6 +117,62 @@ def test_missed_dose_with_append_keeps_plan_open(client, world, travel):
     assert len(procedures(client, world)) == 3
 
 
+def test_completed_plan_reopens_after_mark_change_and_notifies_once(client, world, db, travel, sent):
+    """Щойно завершений курс: зміна відмітки в межах правила відкриває його знову; звістка одна."""
+    plan = create(client, world, on_missed="APPEND")
+    first, last = procedures(client, world)
+    travel("2027-01-11T09:00:00")
+    mark(client, world, first)
+    mark(client, world, last)
+    assert plan_of(client, world, plan)["status"] == "COMPLETED"
+    assert len(notices(db)) == 3 and len(sent) == 2
+    # наступного дня ввечері (понад добу після звістки): «виконано» → «пропущено» з «додати в кінець»
+    travel("2027-01-12T21:30:00")
+    assert mark(client, world, last, "SKIPPED").status_code == 200
+    assert plan_of(client, world, plan)["status"] == "ACTIVE"
+    extra = [p for p in procedures(client, world) if p["status"] == "PLANNED"]
+    assert len(extra) == 1 and extra[0]["replaces_id"] == last["id"]
+    travel(extra[0]["scheduled_at"].replace("Z", "")[:19])
+    assert mark(client, world, extra[0]).status_code == 200
+    assert plan_of(client, world, plan)["status"] == "COMPLETED"
+    # знову відкрився й завершився — звістка «Курс лікування завершено» не повторюється
+    assert len(notices(db)) == 3 and len(sent) == 2
+    # скасована відмітка (PLANNED) так само повертає курс і не дає нової звістки
+    assert mark(client, world, extra[0], "PLANNED").status_code == 200
+    assert plan_of(client, world, plan)["status"] == "ACTIVE"
+    assert mark(client, world, extra[0]).status_code == 200
+    assert plan_of(client, world, plan)["status"] == "COMPLETED"
+    assert len(notices(db)) == 3 and len(sent) == 2
+
+
+def test_completed_plan_mark_change_window_still_applies(client, world, travel):
+    plan = create(client, world)
+    first, last = procedures(client, world)
+    travel("2027-01-11T09:00:00")
+    mark(client, world, first)
+    mark(client, world, last)
+    # 23:59 12.01 за Києвом — ще можна; 13.01 після півночі — ні, і курс лишається завершеним
+    travel("2027-01-13T00:00:00")
+    response = mark(client, world, last, "SKIPPED")
+    assert response.status_code == 422 and "вже не можна змінити" in response.text
+    assert plan_of(client, world, plan)["status"] == "COMPLETED"
+
+
+def test_early_finished_plan_never_reopens(client, world, db, travel, sent):
+    plan = create(client, world, on_missed="APPEND")
+    first, last = procedures(client, world)
+    travel("2027-01-10T09:00:00")
+    mark(client, world, first)
+    assert change(client, world, plan, status="COMPLETED", close_reason="Одужав").status_code == 200
+    # жодна зміна відміток у межах звичного правила не відкриває його знову
+    for item, status in ((first, "SKIPPED"), (first, "PLANNED"), (last, "DONE"), (last, "SKIPPED")):
+        assert mark(client, world, item, status).status_code == 409
+    view = plan_of(client, world, plan)
+    assert (view["status"], view["close_reason"]) == ("COMPLETED", "Одужав")
+    assert [p["status"] for p in procedures(client, world)] == ["DONE", "CANCELLED"]
+    assert len(notices(db)) == 3
+
+
 def test_new_prescription_reopens_completed_plan(client, world, travel):
     plan = create(client, world, interval_hours=None, duration_days=None)
     travel("2027-01-10T09:00:00")

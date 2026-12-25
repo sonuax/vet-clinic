@@ -2,13 +2,17 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import * as api from '../../api/admin'
 import type { Role, User } from '../../api/auth'
 import { SPECIES_GROUPS } from '../../api/clinic'
+import { fetchAffected, type Affected } from '../../api/schedule'
 import search_ from '../../assets/search.svg'
+import { BlockedVetVisits } from '../../components/admin/BlockedVetVisits'
+import { DeletionRequests } from '../../components/admin/DeletionRequests'
 import { Drawer } from '../../components/admin/Drawer'
 import { Pager } from '../../components/admin/Pager'
-import { useAuth } from '../../context/AuthContext'
+import { notifyAffectedChanged } from '../../components/useAffectedCount'
 import '../../styles/admin.css'
 import '../../styles/owner.css'
 import '../../styles/pages.css'
+import '../../styles/schedule.css'
 import '../../styles/vet.css'
 import { initials, plural } from '../owner/schedule'
 
@@ -21,9 +25,12 @@ const ROLES: [Role | '', string][] = [
 ]
 const ROLE_LABEL: Record<Role, string> = { OWNER: 'Власник', VET: 'Лікар', ADMIN: 'Адміністратор' }
 
-/** «Користувачі»: пошук, фільтр за роллю, створення лікаря, блокування. */
+/** Стан доступу: сам власник деактивував, дані стерто чи заблокував адміністратор */
+const access = (user: User) =>
+  user.anonymized_at ? 'Знеособлений' : user.deactivated_at ? 'Деактивовано власником' : user.is_active ? 'Активний' : 'Заблокований'
+
+/** «Користувачі»: пошук, фільтр за роллю, створення лікаря, блокування, запити на видалення даних. */
 export default function UsersPage() {
-  const selfId = useAuth().user?.id
   const [search, setSearch] = useState('')
   const [role, setRole] = useState<Role | ''>('')
   const [page, setPage] = useState(0)
@@ -31,6 +38,14 @@ export default function UsersPage() {
   const [error, setError] = useState('')
   const [editing, setEditing] = useState<User | 'new' | null>(null)
   const [busy, setBusy] = useState<number | null>(null)
+  const [requests, setRequests] = useState<api.DeletionRequest[]>([])
+  const [message, setMessage] = useState('')
+  const [blocked, setBlocked] = useState<{ vet: User; items: Affected[] } | null>(null)
+
+  const loadRequests = useCallback(() => api.fetchDeletionRequests().then(setRequests).catch((err) => setError(err.message)), [])
+  useEffect(() => {
+    loadRequests()
+  }, [loadRequests])
 
   const load = useCallback(() => {
     return api
@@ -51,6 +66,12 @@ export default function UsersPage() {
     try {
       await api.setUserActive(user.id, !user.is_active)
       await load()
+      if (user.role === 'VET') {
+        // майбутні прийоми заблокованого лікаря треба передати чи скасувати
+        const items = user.is_active ? await fetchAffected(user.id) : []
+        if (items.length) setBlocked({ vet: user, items })
+        notifyAffectedChanged()
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Не вдалося змінити доступ')
     } finally {
@@ -67,6 +88,8 @@ export default function UsersPage() {
         <button className="btn btn-primary" onClick={() => setEditing('new')}>Додати лікаря</button>
       </div>
       <p className="muted">{data.total} {plural(data.total, 'користувач', 'користувачі', 'користувачів')}</p>
+      {message && <p className="notice small" role="status">{message}</p>}
+      <DeletionRequests items={requests} onDone={(text) => (setMessage(text), loadRequests(), load())} />
       <div className="filters">
         <label className="search-box">
           <img src={search_} alt="" />
@@ -79,15 +102,17 @@ export default function UsersPage() {
             onChange={(e) => (setSearch(e.target.value), setPage(0))}
           />
         </label>
-        {ROLES.map(([value, label]) => (
-          <button key={label} className="filter" aria-pressed={role === value} onClick={() => (setRole(value), setPage(0))}>
-            {label}
-          </button>
-        ))}
+        <div className="filter-row" role="group" aria-label="Роль">
+          {ROLES.map(([value, label]) => (
+            <button key={label} className="filter" aria-pressed={role === value} onClick={() => (setRole(value), setPage(0))}>
+              {label}
+            </button>
+          ))}
+        </div>
       </div>
       {error && <p className="small error" role="alert">{error}</p>}
       <div>
-        <div className="a-row a-head small muted" style={{ '--cols': 'minmax(0,2fr) minmax(0,1.2fr) 130px 130px 150px' } as React.CSSProperties} aria-hidden="true">
+        <div className="a-row a-head small muted" style={{ '--cols': 'minmax(0,2fr) minmax(0,1fr) 130px 190px 150px' } as React.CSSProperties} aria-hidden="true">
           <span>Користувач</span>
           <span>Телефон</span>
           <span>Роль</span>
@@ -97,7 +122,7 @@ export default function UsersPage() {
         <ul className="lined">
           {data.items.map((user) => (
             <li key={user.id} className={user.is_active ? undefined : 'a-off'}>
-              <div className="a-row" style={{ '--cols': 'minmax(0,2fr) minmax(0,1.2fr) 130px 130px 150px' } as React.CSSProperties}>
+              <div className="a-row" style={{ '--cols': 'minmax(0,2fr) minmax(0,1fr) 130px 190px 150px' } as React.CSSProperties}>
                 <span className="a-person">
                   <span className="avatar">{initials(user.full_name)}</span>
                   <span>
@@ -108,17 +133,19 @@ export default function UsersPage() {
                 </span>
                 <span className="small" data-label="Телефон">{user.phone ?? '—'}</span>
                 <span><span className="status-tag soft">{ROLE_LABEL[user.role]}</span></span>
-                <span><span className={`status-tag ${user.is_active ? 'st-COMPLETED' : 'st-NO_SHOW'}`}>{user.is_active ? 'Активний' : 'Заблокований'}</span></span>
+                <span><span className={`status-tag ${user.is_active ? 'st-COMPLETED' : 'st-NO_SHOW'}`}>{access(user)}</span></span>
                 <span className="a-actions">
                   {user.role === 'VET' && <button className="btn btn-secondary a-small" onClick={() => setEditing(user)}>Змінити</button>}
-                  <button
-                    className="btn btn-secondary a-small"
-                    disabled={busy === user.id || user.id === selfId}
-                    title={user.id === selfId ? 'Не можна заблокувати власний обліковий запис' : undefined}
-                    onClick={() => toggle(user)}
-                  >
-                    {user.is_active ? 'Заблокувати' : 'Розблокувати'}
-                  </button>
+                  {!user.anonymized_at && (
+                    <button
+                      className="btn btn-secondary a-small"
+                      disabled={busy === user.id || (user.role === 'ADMIN' && user.is_active)}
+                      title={user.role === 'ADMIN' && user.is_active ? 'Адміністратора не можна заблокувати' : undefined}
+                      onClick={() => toggle(user)}
+                    >
+                      {user.is_active ? 'Заблокувати' : user.deactivated_at ? 'Відновити' : 'Розблокувати'}
+                    </button>
+                  )}
                 </span>
               </div>
             </li>
@@ -127,6 +154,7 @@ export default function UsersPage() {
       </div>
       {data.items.length === 0 && <p className="muted">Нікого не знайдено.</p>}
       <Pager page={page} size={PAGE} total={data.total} shown={data.items.length} onPage={setPage} />
+      {blocked && <BlockedVetVisits vet={blocked.vet} initial={blocked.items} onClose={() => setBlocked(null)} />}
       {editing && <EditVet vet={editing === 'new' ? null : editing} onClose={() => setEditing(null)} onSaved={load} />}
     </div>
   )

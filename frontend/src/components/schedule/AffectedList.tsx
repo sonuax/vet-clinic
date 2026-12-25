@@ -10,7 +10,9 @@ interface Props {
   onChanged: (message: string) => void
 }
 
-/** Прийоми на закриту дату чи відсутність лікаря: кожен треба передати або скасувати. */
+const CAUSE = { CLOSURE: 'Клініка зачинена', ABSENCE: 'Лікар відсутній', BLOCKED: 'Лікар не приймає' }
+
+/** Прийоми на закриту дату, відсутність лікаря чи до заблокованого лікаря: кожен треба передати або скасувати. */
 export function AffectedList({ items, canTransfer, onChanged }: Props) {
   return (
     <ul className="lined affected">
@@ -46,13 +48,13 @@ function Row({ item, canTransfer, onChanged }: { item: api.Affected } & Omit<Pro
         <strong>{weekdayLabel(start)}, {fullDate(start)} · {timeLabel(start)}</strong>
         <span className="small">{joinFilled([`${item.pet_name} (${item.pet_species})`, item.service_name, item.vet_name])}</span>
         <span className="small muted">{joinFilled([`власник: ${item.owner_name}`, item.owner_phone])}</span>
-        <span className="small affected-cause">{item.cause === 'CLOSURE' ? 'Клініка зачинена' : 'Лікар відсутній'}: {item.cause_reason}</span>
+        <span className="small affected-cause">{CAUSE[item.cause]}: {item.cause_reason}</span>
       </div>
       {cancelling ? (
         <CancelByClinic
           appointmentId={item.id}
-          // причину відсутності лікаря власнику не розкриваємо
-          reason={item.cause === 'CLOSURE' ? `Клініка не працює: ${item.cause_reason}`.slice(0, 255) : 'Лікар відсутній'}
+          // причину відсутності чи блокування лікаря власнику не розкриваємо
+          reason={item.cause === 'CLOSURE' ? `Клініка не працює: ${item.cause_reason}`.slice(0, 255) : item.cause === 'BLOCKED' ? 'Лікар більше не приймає' : 'Лікар відсутній'}
           onDone={() => onChanged(`Прийом (${item.pet_name}) скасовано. Власника повідомлено.`)}
           onClose={() => setCancelling(false)}
         />

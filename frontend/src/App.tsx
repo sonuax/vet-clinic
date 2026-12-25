@@ -11,6 +11,7 @@ import AppointmentsPage from './pages/owner/AppointmentsPage'
 import PetsPage from './pages/owner/PetsPage'
 import BookingPage from './pages/owner/BookingPage'
 import PetPage from './pages/owner/PetPage'
+import ProfilePage from './pages/owner/ProfilePage'
 import RemindersPage from './pages/owner/RemindersPage'
 import AdminAppointmentsPage from './pages/admin/AdminAppointmentsPage'
 import AdminDashboard from './pages/admin/AdminDashboard'
@@ -57,6 +58,7 @@ export default function App() {
             {role === 'OWNER' && (
               <>
                 <Route path="/owner/pets/:petId" element={<PetPage />} />
+                <Route path="/owner/profile" element={<ProfilePage />} />
                 <Route path="/owner/appointments/new" element={<BookingPage />} />
               </>
             )}

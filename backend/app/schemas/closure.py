@@ -50,7 +50,7 @@ class AbsenceRead(ORMModel):
 
 
 class AffectedAppointment(BaseModel):
-    """Запланований прийом, що припадає на закриту дату або відсутність лікаря."""
+    """Запланований прийом, що припадає на закриту дату, відсутність лікаря або записаний до заблокованого лікаря."""
 
     id: int
     starts_at: dt.datetime
@@ -63,7 +63,7 @@ class AffectedAppointment(BaseModel):
     vet_id: int
     vet_name: str
     service_name: str | None
-    cause: Literal["CLOSURE", "ABSENCE"]
+    cause: Literal["CLOSURE", "ABSENCE", "BLOCKED"]
     cause_reason: str
     # лікарі, яким можна передати прийом на той самий час
     candidates: list[VetName]

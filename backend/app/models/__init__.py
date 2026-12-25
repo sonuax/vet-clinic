@@ -1,5 +1,6 @@
 from app.models.appointment import Appointment
 from app.models.closure import ClinicClosure, VetAbsence
+from app.models.deletion_request import DeletionRequest
 from app.models.enums import (
     CANCELLED_STATUSES,
     AppointmentStatus,
@@ -25,6 +26,7 @@ from app.models.user import User, vet_services
 __all__ = [
     "CANCELLED_STATUSES",
     "ClinicClosure",
+    "DeletionRequest",
     "VetAbsence",
     "SPECIES_GROUPS",
     "Appointment",
