@@ -15,8 +15,14 @@ StaffUser = Annotated[User, Depends(require_roles(UserRole.ADMIN, UserRole.VET))
 
 @router.get("/about", response_model=ClinicAbout)
 def about(db: DbSession):
-    """Для сторінки входу, без токена: лише послуги з цінами, імена й спеціалізації лікарів."""
-    return {"services": catalog.popular_services(db), "vets": users.public_vets(db)}
+    """Для лендингу, без токена: активні послуги, лікарі (без контактів) і чи працює клініка зараз."""
+    open_until, opens_at = closures.opening(db)
+    return {
+        "services": catalog.active_services(db),
+        "vets": users.public_vets(db),
+        "open_until": open_until,
+        "opens_at": opens_at,
+    }
 
 
 @router.get("/closures", response_model=Page[ClosureRead])

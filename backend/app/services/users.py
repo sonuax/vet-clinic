@@ -1,5 +1,5 @@
 from sqlalchemy import or_, select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, selectinload
 
 from app.core.security import hash_password
 from app.models import User, UserRole
@@ -64,9 +64,10 @@ def list_vets(
     return paginate(db, query, limit, offset)
 
 
-def public_vets(db: Session, limit: int = 8) -> list[User]:
-    """Активні лікарі для сторінки входу (віддаються лише ім'я й спеціалізація)."""
-    return list(db.scalars(select(User).where(User.role == UserRole.VET, User.is_active).order_by(User.id).limit(limit)))
+def public_vets(db: Session) -> list[User]:
+    """Активні лікарі для лендингу (схема віддає лише ім'я, спеціалізацію, послуги й види тварин)."""
+    query = select(User).where(User.role == UserRole.VET, User.is_active).order_by(User.id)
+    return list(db.scalars(query.options(selectinload(User.provided_services))))
 
 
 def create_user(

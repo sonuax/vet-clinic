@@ -1,6 +1,6 @@
 """Закриті дати клініки, відсутність лікарів і прийоми, які вони зачіпають."""
 
-from datetime import date
+from datetime import date, datetime, timedelta
 
 from sqlalchemy import Date, and_, cast, func, or_, select
 from sqlalchemy.orm import Session, joinedload, selectinload
@@ -23,6 +23,25 @@ from app.services.errors import ConflictError, ForbiddenError, InvalidDataError,
 
 def _today() -> date:
     return scheduling.local_day(scheduling.now())
+
+
+def opening(db: Session, days: int = 60) -> tuple[datetime | None, datetime | None]:
+    """(до котрої працює зараз, коли відчиниться): заповнене щонайбільше одне значення.
+
+    Враховує робочі години, постійні вихідні й закриті дати на `days` днів уперед.
+    """
+    current, today = scheduling.now(), _today()
+    closed = set(db.scalars(select(ClinicClosure.date).where(ClinicClosure.date >= today)))
+    for offset in range(days):
+        day = today + timedelta(days=offset)
+        if scheduling.is_day_off(day) or day in closed:
+            continue
+        opens, closes = scheduling.working_day(day)
+        if current < opens:
+            return None, opens
+        if current < closes:
+            return closes, None
+    return None, None
 
 
 # ---- закриті дати ----

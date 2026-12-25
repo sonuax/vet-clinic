@@ -9,6 +9,7 @@ import summaryComplaint from '../../assets/summary-complaint.svg'
 import summaryDate from '../../assets/summary-date.svg'
 import summaryService from '../../assets/summary-service.svg'
 import summaryVet from '../../assets/summary-vet.svg'
+import { inServiceOrder } from '../../components/clinicInfo'
 import '../../styles/owner.css'
 import '../../styles/pages.css'
 import { PetPhoto } from './PetPhoto'
@@ -20,10 +21,7 @@ interface Data {
   vets: api.Vet[]
 }
 
-/** Порядок із макета; нові послуги адміністратора — в кінці */
-const ORDER = ['Профілактичний огляд', 'Прийом при захворюванні', 'Вакцинація', 'Аналізи', 'УЗД', 'Чистка зубів', 'Обробка від паразитів']
 const FOLLOW_UP_SERVICE = 'Профілактичний огляд'
-const position = (service: api.Service) => (ORDER.indexOf(service.name) + 1 || ORDER.length + 1)
 
 const message = (err: unknown) => (err instanceof Error ? err.message : 'Сталася помилка')
 
@@ -34,7 +32,7 @@ export default function BookingPage() {
 
   useEffect(() => {
     Promise.all([api.fetchPets(), api.fetchServices(), api.fetchVets()])
-      .then(([pets, services, vets]) => setData({ pets, services: services.sort((a, b) => position(a) - position(b)), vets }))
+      .then(([pets, services, vets]) => setData({ pets, services: inServiceOrder(services), vets }))
       .catch((err) => setError(message(err)))
   }, [])
 
@@ -50,8 +48,12 @@ function Booking({ data }: { data: Data }) {
   const requested = Number(params.get('pet'))
   const followUp = params.get('visit') === 'follow-up'
   const wantedVet = Number(params.get('vet')) || undefined
-  const [petId, setPetId] = useState((data.pets.find((item) => item.id === requested) ?? data.pets[0])?.id)
-  const [serviceId, setServiceId] = useState(((followUp && data.services.find((item) => item.name === FOLLOW_UP_SERVICE)) || data.services.find((item) => item.id === Number(params.get('service'))) || data.services[0])?.id)
+  // з лендингу приходить лише лікар або послуга: беремо тварину, яку він приймає, і послугу, яку надає
+  const doctor = data.vets.find((item) => item.id === wantedVet)
+  const accepted = doctor && data.pets.find((item) => !doctor.vet_species.length || doctor.vet_species.includes(item.species_group))
+  const provided = doctor && data.services.find((item) => doctor.service_ids.includes(item.id))
+  const [petId, setPetId] = useState((data.pets.find((item) => item.id === requested) ?? accepted ?? data.pets[0])?.id)
+  const [serviceId, setServiceId] = useState(((followUp && data.services.find((item) => item.name === FOLLOW_UP_SERVICE)) || data.services.find((item) => item.id === Number(params.get('service'))) || provided || data.services[0])?.id)
   const [vetId, setVetId] = useState<number | undefined>(wantedVet)
   // лікарі, які надають обрану послугу й приймають вид тварини; null — ще завантажуються
   const [eligible, setEligible] = useState<{ key: string; vets: api.Vet[] } | null>(null)
@@ -192,9 +194,9 @@ function Booking({ data }: { data: Data }) {
             </button>
           ))}
         </div>
-        {followUp && vets && vets.length > 0 && wantedVet && !vets.some((item) => item.id === wantedVet) && (
+        {vets && vets.length > 0 && wantedVet && !vets.some((item) => item.id === wantedVet) && (
           <p className="notice small" role="status">
-            {data.vets.find((item) => item.id === wantedVet)?.full_name ?? 'Ваш лікар'} не проводить цей прийом. Оберіть іншого лікаря або послугу.
+            {data.vets.find((item) => item.id === wantedVet)?.full_name ?? 'Обраний лікар'} не надає цю послугу або не приймає вашу тварину. Оберіть іншого лікаря або послугу.
           </p>
         )}
         {vets === null && <p className="muted">Підбираємо лікарів…</p>}

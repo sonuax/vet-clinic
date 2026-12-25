@@ -285,10 +285,14 @@ export const finishPlanEarly = (id: number, reason: string) =>
   request<TreatmentPlan>(`/treatment-plans/${id}`, json('PATCH', { status: 'COMPLETED', close_reason: reason }))
 
 export interface ClinicAbout {
-  services: { name: string; price: string }[]
-  vets: { full_name: string; specialization: string | null }[]
+  services: { id: number; name: string; price: string; duration_minutes: number }[]
+  vets: Vet[]
+  /** працює зараз — до котрої */
+  open_until: string | null
+  /** зачинено — коли відчиниться */
+  opens_at: string | null
 }
-/** Відкриті дані для сторінки входу (без токена) */
+/** Відкриті дані для лендингу (без токена) */
 export const fetchAbout = () => request<ClinicAbout>('/clinic/about')
 export const updateRecord = (id: number, data: RecordChange) => request<MedicalRecord>(`/medical-records/${id}`, json('PATCH', data))
 export const createRecord = (data: RecordInput) => request<MedicalRecord>('/medical-records', json('POST', data))

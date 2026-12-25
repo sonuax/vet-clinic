@@ -3,6 +3,7 @@ import type { Role } from './api/auth'
 import { AppLayout } from './components/AppLayout'
 import { TABS, tabUrl } from './components/navigation'
 import { ProtectedRoute } from './components/ProtectedRoute'
+import LandingPage from './pages/landing/LandingPage'
 import LoginPage from './pages/LoginPage'
 import PlaceholderPage from './pages/PlaceholderPage'
 import AppointmentsPage from './pages/owner/AppointmentsPage'
@@ -41,6 +42,7 @@ const TAB_PAGES: Partial<Record<Role, Record<string, React.ReactNode>>> = {
 export default function App() {
   return (
     <Routes>
+      <Route path="/" element={<LandingPage />} />
       <Route path="/login" element={<LoginPage />} />
       {(Object.keys(TABS) as Role[]).map((role) => (
         <Route key={role} element={<ProtectedRoute role={role} />}>
@@ -70,7 +72,7 @@ export default function App() {
           </Route>
         </Route>
       ))}
-      <Route path="*" element={<Navigate to="/login" replace />} />
+      <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   )
 }

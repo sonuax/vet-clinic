@@ -4,7 +4,43 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <title>VetConnect — ветеринарна клініка</title>
+    <title>VetConnect — ветеринарна клініка у Львові: онлайн-запис і нагадування</title>
+    <meta
+      name="description"
+      content="Ветеринарна клініка у Львові: онлайн-запис до лікаря 24/7, медкартка улюбленця, графік лікування й нагадування про ліки та щеплення в Telegram, на пошту й на сайті."
+    />
+    <meta property="og:type" content="website" />
+    <meta property="og:locale" content="uk_UA" />
+    <meta property="og:site_name" content="VetConnect" />
+    <meta property="og:title" content="VetConnect — ветеринарна клініка у Львові: онлайн-запис і нагадування" />
+    <meta
+      property="og:description"
+      content="Записуйтеся до лікаря онлайн, тримайте медкартку улюбленця під рукою й отримуйте нагадування про ліки та щеплення."
+    />
+    <meta property="og:image" content="/src/assets/photo-cat-dog.webp" />
+    <meta property="og:image:alt" content="Рудий кіт і цуценя золотистого ретривера" />
+    <!-- ті самі контакти, що в src/components/clinicInfo.ts -->
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "VeterinaryCare",
+        "name": "VetConnect",
+        "address": {
+          "@type": "PostalAddress",
+          "streetAddress": "вул. Зелена, 15",
+          "addressLocality": "Львів",
+          "addressCountry": "UA"
+        },
+        "telephone": "+380320000000",
+        "email": "hello@vetconnect.ua",
+        "openingHoursSpecification": {
+          "@type": "OpeningHoursSpecification",
+          "dayOfWeek": ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"],
+          "opens": "09:00",
+          "closes": "18:00"
+        }
+      }
+    </script>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
