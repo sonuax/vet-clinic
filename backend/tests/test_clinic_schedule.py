@@ -382,8 +382,9 @@ def test_due_reminder_survives_sync_and_expires_at_day_end(client, clinical, db,
     assert sent["telegram"] == []
 
 
-def test_marking_or_moving_to_clinic_cancels_due_reminder(client, clinical, db):
+def test_marking_or_moving_to_clinic_cancels_due_reminder(client, clinical, db, travel):
     created = plan(client, clinical, interval_hours=12, duration_days=1)
+    travel("2027-01-10T06:00:00")
     first = procedures(client, clinical)[0]["id"]
     client.patch(f"/api/treatment-procedures/{first}", json={"status": "DONE"}, headers=clinical.auth["owner"])
     [left] = rows(db, kind="PROCEDURE_DUE", status=ReminderStatus.PENDING)
@@ -395,7 +396,7 @@ def test_marking_or_moving_to_clinic_cancels_due_reminder(client, clinical, db):
 
 
 def test_unmarked_home_procedure_needs_attention_after_its_day(client, clinical, travel):
-    plan(client, clinical)
+    plan(client, clinical, interval_hours=24, duration_days=3)  # план лишається активним
     total = lambda: client.get("/api/patients/attention", headers=clinical.auth["vet"]).json()["missed_procedures"]
     items = lambda: client.get("/api/patients/attention/items", headers=clinical.auth["vet"]).json()["missed"]
     travel("2027-01-10T21:30:00")  # 23:30 того самого дня

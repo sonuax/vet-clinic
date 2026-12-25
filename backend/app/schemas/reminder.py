@@ -27,6 +27,7 @@ class ReminderRead(BaseModel):
     appointment_id: int | None
     procedure_id: int | None
     medical_record_id: int | None = None
+    plan_id: int | None = None
     # лікар прийому чи запису: для «Записатися» на повторний огляд до того самого лікаря
     vet_id: int | None = None
     # послуга прийому: для «Обрати інший час» після скасування клінікою

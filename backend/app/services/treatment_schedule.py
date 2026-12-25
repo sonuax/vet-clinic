@@ -112,10 +112,11 @@ def dose_formula(weight: Decimal | None, rate: Decimal | None, dose: Decimal | N
 
 
 def dose_for(weight: Decimal | None, rate: Decimal | None) -> Decimal | None:
-    """Доза в мг до 0,1; None, якщо немає ваги чи норми або виходить менше 0,1 мг."""
+    """Доза в мг: менша за 1 мг — до 0,01, інакше до 0,1. None без ваги чи норми або якщо виходить 0."""
     if weight is None or rate is None:
         return None
-    return (weight * rate).quantize(Decimal("0.1"), ROUND_HALF_UP) or None
+    dose = weight * rate
+    return dose.quantize(Decimal("0.01") if dose < 1 else Decimal("0.1"), ROUND_HALF_UP) or None
 
 
 def build(pet: Pet, prescription, source: object) -> tuple[list[Item], list[str]]:
@@ -131,7 +132,7 @@ def build(pet: Pet, prescription, source: object) -> tuple[list[Item], list[str]
     if rate is not None and pet.weight_kg is None:
         warnings.append(f"«{name}»: у тварини не вказана вага, дозу не розраховано")
     elif rate is not None and dose is None:
-        warnings.append(f"«{name}»: доза менша за 0,1 мг, перевірте вагу та норму")
+        warnings.append(f"«{name}»: доза менша за 0,01 мг, перевірте вагу та норму")
 
     by_time: dict[datetime, Item] = {}
     merged = 0
@@ -286,6 +287,7 @@ def generate(db: Session, plan: TreatmentPlan, prescription: Prescription) -> No
     items, _ = build(db.get(Pet, plan.pet_id), prescription, prescription.id)
     db.add_all(_procedure(plan, prescription, item) for item in items)
     db.flush()
+    sync_status(db, plan)
     reminders.sync_plan(db, plan)
 
 
@@ -321,6 +323,7 @@ def regenerate(db: Session, plan: TreatmentPlan, prescription: Prescription) -> 
         for row in sorted(saved, key=lambda item: item.scheduled_at):
             if row.id in replaced:
                 append_missed(db, row)
+    sync_status(db, plan)
     reminders.sync_plan(db, plan)
 
 
@@ -377,8 +380,34 @@ def remove_appended(db: Session, extra: TreatmentProcedure) -> None:
         db.flush()
 
 
+def sync_status(db: Session, plan: TreatmentPlan) -> None:
+    """План завершено, коли невідмічених процедур не лишилось; з'явились знову — план активний.
+
+    Скасованого й достроково завершеного лікарем не змінює. Після commit потрібен `reminders.send_notices`.
+    """
+    if plan.status == TreatmentPlanStatus.CANCELLED or plan.close_reason is not None:
+        return
+    db.flush()
+    left = has_status(db, plan, ProcedureStatus.PLANNED)
+    if plan.status == TreatmentPlanStatus.ACTIVE and not left and has_status(db, plan, *MARKED):
+        plan.status = TreatmentPlanStatus.COMPLETED
+        db.flush()
+        reminders.notify_plan_completed(db, plan)
+    elif plan.status == TreatmentPlanStatus.COMPLETED and left:
+        plan.status = TreatmentPlanStatus.ACTIVE
+        db.flush()
+        reminders.drop_plan_notice(db, plan)
+
+
+def has_status(db: Session, plan: TreatmentPlan, *statuses: ProcedureStatus) -> bool:
+    query = select(TreatmentProcedure.id).where(
+        TreatmentProcedure.plan_id == plan.id, TreatmentProcedure.status.in_(statuses)
+    )
+    return db.scalar(query.limit(1)) is not None
+
+
 def cancel_unmarked(db: Session, plan: TreatmentPlan) -> None:
-    """Скасований план: невідмічені процедури теж скасовано, відмічені лишаються в історії."""
+    """Скасований чи достроково завершений план: невідмічені процедури скасовано, відмічені лишаються в історії."""
     db.execute(
         update(TreatmentProcedure)
         .where(TreatmentProcedure.plan_id == plan.id, TreatmentProcedure.status == ProcedureStatus.PLANNED)
@@ -465,7 +494,7 @@ def list_procedures(
     day: date | None,
     pet_id: int | None,
     plan_id: int | None,
-    plan_status: TreatmentPlanStatus | None,
+    plan_status: list[TreatmentPlanStatus] | None,
     limit: int,
     offset: int,
 ):
@@ -480,8 +509,8 @@ def list_procedures(
         query = query.where(TreatmentPlan.pet_id == pet_id)
     if plan_id is not None:
         query = query.where(TreatmentPlan.id == plan_id)
-    if plan_status is not None:
-        query = query.where(TreatmentPlan.status == plan_status)
+    if plan_status:
+        query = query.where(TreatmentPlan.status.in_(plan_status))
     return paginate(db, query, limit, offset)
 
 
@@ -513,7 +542,6 @@ def _sync_missed(db: Session, procedure: TreatmentProcedure) -> None:
         and prescription is not None
         and prescription.on_missed == MissedPolicy.APPEND
         and prescription.interval_hours
-        and procedure.plan.status == TreatmentPlanStatus.ACTIVE
     ):
         append_missed(db, procedure)
 
@@ -528,7 +556,8 @@ def mark(
     """DONE, SKIPPED або PLANNED (скасувати відмітку).
 
     «Вдома» відмічає й виправляє лише власник тварини (до 23:59 наступного дня після `scheduled_at`),
-    «у клініці» — лише лікар, у якого тварина пацієнт. Адміністратор лише переглядає.
+    «у клініці» — лише лікар, у якого тварина пацієнт. Процедуру пізнішого дня відмітити не можна нікому.
+    Відмітка останньої процедури завершує план, скасована відмітка знову робить його активним.
     """
     procedure = db.scalar(
         # подвійне натискання не має додати дві процедури замість однієї пропущеної
@@ -545,7 +574,13 @@ def mark(
         raise ForbiddenError("Процедуру, що виконується в клініці, відмічає лише лікар")
     if procedure.plan.status == TreatmentPlanStatus.CANCELLED:
         raise ConflictError("План лікування скасовано")
+    if procedure.plan.close_reason is not None:
+        raise ConflictError("План лікування завершено достроково, відмітки вже не змінюються")
     marked = procedure.status != ProcedureStatus.PLANNED
+    day = scheduling.local_day(procedure.scheduled_at)
+    # раніше поставлену наперед відмітку скасувати можна
+    if status != ProcedureStatus.PLANNED and day > scheduling.local_day(scheduling.now()):
+        raise InvalidDataError(f"Процедуру заплановано на {day:%d.%m}: наперед відмічати не можна")
     if status != ProcedureStatus.SKIPPED:
         extra = _replacement(db, procedure)
         if extra is not None and extra.status in MARKED:
@@ -562,6 +597,7 @@ def mark(
         procedure.completed_by_id = None
         db.flush()
         _sync_missed(db, procedure)
+        sync_status(db, procedure.plan)
         reminders.sync_plan(db, procedure.plan)
         return procedure
     current = scheduling.now()
@@ -573,5 +609,6 @@ def mark(
     procedure.completed_by_id = actor.id
     db.flush()
     _sync_missed(db, procedure)
+    sync_status(db, procedure.plan)
     reminders.sync_plan(db, procedure.plan)
     return procedure

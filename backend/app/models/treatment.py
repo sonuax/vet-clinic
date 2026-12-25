@@ -31,6 +31,8 @@ class TreatmentPlan(Base):
     status: Mapped[TreatmentPlanStatus] = mapped_column(
         str_enum(TreatmentPlanStatus), server_default=TreatmentPlanStatus.ACTIVE.value
     )
+    # лише для плану, який лікар завершив достроково; автоматично завершений причини не має
+    close_reason: Mapped[str | None] = mapped_column(String(255))
     created_at: Mapped[datetime] = mapped_column(TZDateTime, server_default=func.now())
 
     pet: Mapped["Pet"] = relationship(back_populates="treatment_plans")
@@ -112,7 +114,7 @@ class TreatmentProcedure(Base):
     # перенесено з нічних годин
     rescheduled: Mapped[bool] = mapped_column(server_default=false())
     # доза та з чого її розраховано (вага й норма на момент генерації)
-    dose_mg: Mapped[Decimal | None] = mapped_column(Numeric(10, 1))
+    dose_mg: Mapped[Decimal | None] = mapped_column(Numeric(10, 2))
     dose_weight_kg: Mapped[Decimal | None] = mapped_column(Numeric(5, 2))
     dose_mg_per_kg: Mapped[Decimal | None] = mapped_column(Numeric(8, 3))
     # місце виконання береться з призначення при створенні; зміна в призначенні
@@ -128,6 +130,11 @@ class TreatmentProcedure(Base):
     @property
     def pet_id(self) -> int:
         return self.plan.pet_id
+
+    @property
+    def plan_closed(self) -> bool:
+        """План скасовано або завершено достроково: відмітки вже не змінюються."""
+        return self.plan.status == TreatmentPlanStatus.CANCELLED or self.plan.close_reason is not None
 
     @property
     def completed_by_name(self) -> str | None:

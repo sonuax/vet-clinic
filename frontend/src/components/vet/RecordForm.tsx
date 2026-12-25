@@ -26,6 +26,9 @@ const earliestNext = (iso: string) => {
 /** Збережена раніше дата лишається дозволеною, навіть якщо вона вже сьогодні */
 const minDate = (iso: string, saved?: string | null) => (saved && saved < earliestNext(iso) ? saved : earliestNext(iso))
 
+/** Попередження з'являється внизу довгої форми: прокручуємо до його кнопок */
+const reveal = (box: HTMLDivElement | null) => box?.scrollIntoView({ block: 'end' })
+
 /**
  * Бічна панель «Завершити прийом»: медичний запис. Якщо вибрано «Потрібен план лікування», після збереження
  * пропонує призначити лікування. З `record` — редагування власного запису (до 23:59 наступного дня).
@@ -34,6 +37,9 @@ export function RecordForm({ pet, appointment, services, record, onClose, onSave
   const dialog = useRef<HTMLDialogElement>(null)
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
+  // минуло менше половини тривалості: перед збереженням перепитуємо
+  const [early, setEarly] = useState<number | null>(null)
+  const confirmed = useRef(false)
   const [saved, setSaved] = useState<api.MedicalRecord | null>(null)
   const navigate = useNavigate()
 
@@ -48,12 +54,19 @@ export function RecordForm({ pet, appointment, services, record, onClose, onSave
   const type: api.RecordType = record?.record_type ?? service?.record_type ?? 'EXAM'
   // діагноз обов'язковий лише для послуг, де власник описує скаргу («Прийом при захворюванні»)
   const diagnosisRequired = type === 'EXAM' && (!service || service.requires_reason)
+  const duration = service?.duration_minutes ?? (new Date(appointment.ends_at).getTime() - new Date(appointment.starts_at).getTime()) / 60_000
   const [needsPlan, setNeedsPlan] = useState(record?.needs_treatment_plan ?? false)
   const [nextDate, setNextDate] = useState(record?.next_vaccination_date ?? '')
   const [followUp, setFollowUp] = useState(record?.follow_up_date ?? '')
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    const passed = Math.max(0, Math.floor((Date.now() - new Date(appointment.starts_at).getTime()) / 60_000))
+    if (!record && !confirmed.current && passed < duration / 2) {
+      setEarly(passed)
+      return
+    }
+    confirmed.current = false
     const form = new FormData(event.currentTarget)
     // під час редагування порожнє поле очищає збережене значення
     const text = (name: string) => String(form.get(name) ?? '').trim() || (record ? null : undefined)
@@ -192,10 +205,20 @@ export function RecordForm({ pet, appointment, services, record, onClose, onSave
           </>
         )}
         {error && <p className="small error" role="alert">{error}</p>}
-        <div className="form-actions">
-          <button type="button" className="btn btn-secondary" onClick={close}>Скасувати</button>
-          <button className="btn btn-primary" disabled={saving}>{record ? 'Зберегти зміни' : 'Зберегти й завершити'}</button>
-        </div>
+        {early !== null ? (
+          <div className="early-visit" role="alert" ref={reveal}>
+            <p>Прийом почався {early < 1 ? 'щойно' : `${early} хв тому`}, а послуга триває {duration} хв. Завершити зараз?</p>
+            <div className="form-actions">
+              <button type="button" className="btn btn-secondary" disabled={saving} onClick={() => setEarly(null)}>Повернутися</button>
+              <button className="btn btn-primary" disabled={saving} onClick={() => { confirmed.current = true }}>Так, завершити</button>
+            </div>
+          </div>
+        ) : (
+          <div className="form-actions">
+            <button type="button" className="btn btn-secondary" onClick={close}>Скасувати</button>
+            <button className="btn btn-primary" disabled={saving}>{record ? 'Зберегти зміни' : 'Зберегти й завершити'}</button>
+          </div>
+        )}
       </form>
       )}
     </dialog>

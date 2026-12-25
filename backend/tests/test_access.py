@@ -6,7 +6,7 @@ import pytest
 
 from app.main import app
 
-PUBLIC = {"/api/health", "/api/auth/login", "/api/auth/register"}
+PUBLIC = {"/api/health", "/api/auth/login", "/api/auth/register", "/api/clinic/about"}
 
 
 def operations():

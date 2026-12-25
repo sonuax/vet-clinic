@@ -121,7 +121,10 @@ export default function NewPlanPage() {
   }
   const fixed = kind === 'MEDICATION' && draft.mode === 'fixed'
   const rate = fixed ? 0 : Number(draft.rate.replace(',', '.'))
-  const dose = pet?.weight_kg && rate > 0 ? Math.round(Number(pet.weight_kg) * rate * 10 + 1e-6) / 10 : null
+  // як на бекенді: доза до 1 мг — до 0,01, інакше до 0,1
+  const exact = Number(pet.weight_kg ?? 0) * (rate > 0 ? rate : 0)
+  const step = exact < 1 ? 100 : 10
+  const dose = Math.round(exact * step + 1e-6) / step || null
   const fresh = (): Draft => ({ ...empty(), place: defaultPlace(kind) })
   const set = (key: keyof Draft) => (event: { target: { value: string } }) => setDraft({ ...draft, [key]: event.target.value })
 

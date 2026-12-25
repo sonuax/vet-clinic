@@ -1,6 +1,7 @@
-import { useState, type SubmitEvent } from 'react'
+import { useEffect, useState, type SubmitEvent } from 'react'
 import { Navigate, useLocation } from 'react-router-dom'
 import * as authApi from '../api/auth'
+import { fetchAbout, type ClinicAbout } from '../api/clinic'
 import chipBell from '../assets/chip-bell.svg'
 import chipCalendar from '../assets/chip-calendar.svg'
 import chipPill from '../assets/chip-pill.svg'
@@ -23,6 +24,12 @@ export default function LoginPage() {
   const [error, setError] = useState('')
   const [hint, setHint] = useState('')
   const [submitting, setSubmitting] = useState(false)
+  const [about, setAbout] = useState<ClinicAbout | null>(null)
+
+  useEffect(() => {
+    // без відповіді сервера лишаються самі контакти
+    fetchAbout().then(setAbout).catch(() => {})
+  }, [])
 
   if (loading) return <p className="center">Завантаження…</p>
   if (user) {
@@ -146,10 +153,42 @@ export default function LoginPage() {
           <p className="small muted">Демо: owner@ / vet@ / admin@example.com</p>
         </form>
       </div>
-      <footer className="login-info">
-        <span>м. Львів, вул. Зелена, 12</span>
-        <span>Пн–Сб 9:00–18:00</span>
-        <span>+38 (032) 123-45-67</span>
+      <footer className="login-about">
+        <h2>Про клініку</h2>
+        {about && about.services.length > 0 && (
+          <section>
+            <h3>Популярні послуги</h3>
+            <ul>
+              {about.services.map((item) => (
+                <li key={item.name}>
+                  <span>{item.name}</span>
+                  <b>{Number(item.price).toLocaleString('uk-UA')} грн</b>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+        {about && about.vets.length > 0 && (
+          <section>
+            <h3>Лікарі</h3>
+            <ul>
+              {about.vets.map((vet) => (
+                <li key={vet.full_name}>
+                  <span>{vet.full_name}</span>
+                  <span className="muted">{vet.specialization ?? 'Лікар'}</span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+        <section>
+          <h3>Контакти</h3>
+          <ul>
+            <li>Львів, вул. Зелена, 15</li>
+            <li>Пн–Сб 9:00–18:00</li>
+            <li>+38 (032) 123-45-67</li>
+          </ul>
+        </section>
       </footer>
     </main>
   )

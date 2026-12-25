@@ -10,8 +10,12 @@ Price = Annotated[Decimal, Field(ge=0, max_digits=10, decimal_places=2), AfterVa
 Minutes = Annotated[int, Field(gt=0, le=1440)]
 
 
+# зайві пробіли всередині назви прибираються
+ServiceName = Annotated[Str255, AfterValidator(lambda value: " ".join(value.split()))]
+
+
 class ServiceCreate(InputModel):
-    name: Str255
+    name: ServiceName
     price: Price
     duration_minutes: Minutes
     is_active: bool = True
@@ -20,7 +24,7 @@ class ServiceCreate(InputModel):
 
 
 class ServiceUpdate(PatchModel):
-    name: Str255 | None = None
+    name: ServiceName | None = None
     price: Price | None = None
     duration_minutes: Minutes | None = None
     is_active: bool | None = None

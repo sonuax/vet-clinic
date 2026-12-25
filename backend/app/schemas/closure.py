@@ -1,4 +1,5 @@
 import datetime as dt
+from decimal import Decimal
 from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field, model_validator
@@ -66,3 +67,20 @@ class AffectedAppointment(BaseModel):
     cause_reason: str
     # лікарі, яким можна передати прийом на той самий час
     candidates: list[VetName]
+
+
+class PublicService(ORMModel):
+    name: str
+    price: Decimal
+
+
+class PublicVet(ORMModel):
+    full_name: str
+    specialization: str | None
+
+
+class ClinicAbout(BaseModel):
+    """Відкриті дані про клініку для сторінки входу."""
+
+    services: list[PublicService]
+    vets: list[PublicVet]

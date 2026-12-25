@@ -5,7 +5,7 @@ export type ReminderStatus = 'PENDING' | 'SENT' | 'FAILED' | 'CANCELLED'
 export type ReminderChannel = 'EMAIL' | 'TELEGRAM' | 'IN_APP'
 export type ReminderKind =
   | 'APPOINTMENT_24H' | 'APPOINTMENT_2H' | 'PROCEDURE' | 'PROCEDURE_DUE' | 'VACCINATION' | 'NEXT_VACCINATION' | 'FOLLOW_UP'
-  | 'VISIT_CANCELLED' | 'VISIT_MOVED'
+  | 'VISIT_CANCELLED' | 'VISIT_MOVED' | 'PLAN_COMPLETED'
 
 /** Одне нагадування в одному каналі. */
 export interface Reminder {
@@ -29,6 +29,7 @@ export interface Reminder {
   appointment_id: number | null
   procedure_id: number | null
   medical_record_id: number | null
+  plan_id: number | null
   vet_id: number | null
   service_id: number | null
   procedure_place: 'HOME' | 'CLINIC' | null
@@ -46,6 +47,7 @@ export const LEAD: Record<ReminderKind, string> = {
   FOLLOW_UP: 'за 3 дні',
   VISIT_CANCELLED: 'скасування',
   VISIT_MOVED: 'зміна лікаря',
+  PLAN_COMPLETED: 'курс завершено',
 }
 
 const DAY = 24 * 3_600_000
@@ -102,7 +104,7 @@ export interface ReminderEvent {
 export function groupEvents(items: Reminder[]): ReminderEvent[] {
   const groups = new Map<string, ReminderEvent>()
   for (const item of items) {
-    const key = `${item.appointment_id ?? ''}/${item.procedure_id ?? ''}/${item.medical_record_id ?? ''}/${item.kind}/${item.event_at}${item.kind.startsWith('VISIT') ? `/${item.remind_at}` : ''}`
+    const key = `${item.appointment_id ?? ''}/${item.procedure_id ?? ''}/${item.medical_record_id ?? ''}/${item.plan_id ?? ''}/${item.kind}/${item.event_at}${item.kind.startsWith('VISIT') ? `/${item.remind_at}` : ''}`
     const group = groups.get(key)
     if (group) {
       group.channels.push(item)

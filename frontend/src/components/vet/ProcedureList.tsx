@@ -6,7 +6,7 @@ import { dayKey, markedBy, shortDate, timeLabel } from '../../pages/owner/schedu
 interface Props {
   procedures: api.Procedure[]
   onChange: (procedure: api.Procedure) => void
-  /** скасований план: лише перегляд */
+  /** закритий план: лише перегляд */
   readOnly?: boolean
   /** підпис біля назви, наприклад кличка */
   caption?: (procedure: api.Procedure) => string | undefined
@@ -18,7 +18,7 @@ const DONE = { DONE: 'виконано', SKIPPED: 'пропущено', PLANNED:
  * Процедури з відмітками. Лікар відмічає й виправляє лише «у клініці»; «вдома» відмічає власник,
  * тому для них лише статус і «відмітка: Ім'я, час» без кнопок. Майбутні дні відмічати не можна.
  */
-export function ProcedureList({ procedures, onChange, readOnly, caption }: Props) {
+export function ProcedureList({ procedures, onChange, readOnly: locked, caption }: Props) {
   const [saving, setSaving] = useState<number | null>(null)
   const [error, setError] = useState('')
   const today = dayKey(new Date())
@@ -42,6 +42,7 @@ export function ProcedureList({ procedures, onChange, readOnly, caption }: Props
       <ul className="lined">
         {procedures.map((item) => {
           const at = new Date(item.scheduled_at)
+          const readOnly = locked || item.plan_closed
           // «вдома» без відмітки до кінця дня: власник не відмітив
           const unmarked = item.place === 'HOME' && item.status === 'PLANNED' && dayKey(at) < today
           return (

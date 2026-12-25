@@ -64,6 +64,11 @@ def list_vets(
     return paginate(db, query, limit, offset)
 
 
+def public_vets(db: Session, limit: int = 8) -> list[User]:
+    """Активні лікарі для сторінки входу (віддаються лише ім'я й спеціалізація)."""
+    return list(db.scalars(select(User).where(User.role == UserRole.VET, User.is_active).order_by(User.id).limit(limit)))
+
+
 def create_user(
     db: Session,
     *,

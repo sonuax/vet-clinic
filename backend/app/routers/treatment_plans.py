@@ -19,7 +19,7 @@ from app.schemas.treatment import (
     TreatmentPlanRead,
     TreatmentPlanUpdate,
 )
-from app.services import treatment_plans, treatment_schedule
+from app.services import reminders, treatment_plans, treatment_schedule
 
 router = APIRouter(prefix="/treatment-plans", tags=["treatment-plans"])
 
@@ -65,6 +65,7 @@ def get_plan(plan_id: PathId, db: DbSession, actor: ClinicalUser):
 def update_plan(plan_id: PathId, data: TreatmentPlanUpdate, db: DbSession, actor: VetUser):
     plan = treatment_plans.update_plan(db, actor, plan_id, data)
     db.commit()
+    reminders.send_notices(db, plan_id=plan.id)
     return plan
 
 
@@ -91,6 +92,7 @@ def update_prescription(
 ):
     prescription = treatment_plans.update_prescription(db, actor, plan_id, prescription_id, data)
     db.commit()
+    reminders.send_notices(db, plan_id=plan_id)
     return prescription
 
 
@@ -100,3 +102,4 @@ def delete_prescription(
 ) -> None:
     treatment_plans.delete_prescription(db, actor, plan_id, prescription_id)
     db.commit()
+    reminders.send_notices(db, plan_id=plan_id)

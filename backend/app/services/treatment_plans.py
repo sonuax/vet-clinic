@@ -82,6 +82,8 @@ def _open_plan(db: Session, actor: User, plan_id: int) -> TreatmentPlan:
     plan = _own_plan(db, actor, plan_id)
     if plan.status == TreatmentPlanStatus.CANCELLED:
         raise ConflictError("План скасовано, змінити його вже не можна")
+    if plan.close_reason is not None:
+        raise ConflictError("План завершено достроково, змінити його вже не можна")
     return plan
 
 
@@ -110,18 +112,39 @@ def create_plan(db: Session, actor: User, data: TreatmentPlanCreate) -> Treatmen
     return plan
 
 
+def _check_status(plan: TreatmentPlan, data: TreatmentPlanUpdate) -> bool:
+    """Лікар може лише закрити активний план: скасувати або достроково завершити з причиною.
+
+    Звичайне завершення й повернення в активні — автоматичні (`treatment_schedule.sync_status`).
+    Повертає True, якщо план закривається.
+    """
+    early = data.status == TreatmentPlanStatus.COMPLETED
+    if data.close_reason is not None and not early:
+        raise InvalidDataError("Причина вказується лише для дострокового завершення плану")
+    if data.status is None or (data.status == plan.status and data.close_reason is None):
+        return False
+    if plan.status == TreatmentPlanStatus.CANCELLED:
+        raise ConflictError("Скасований план не можна відновити: створіть новий")
+    if plan.status == TreatmentPlanStatus.COMPLETED:
+        raise ConflictError("План уже завершено")
+    if early and data.close_reason is None:
+        raise InvalidDataError("Вкажіть причину дострокового завершення")
+    return True
+
+
 def update_plan(
     db: Session, actor: User, plan_id: int, data: TreatmentPlanUpdate
 ) -> TreatmentPlan:
     plan = _own_plan(db, actor, plan_id)
     end_date = data.end_date if "end_date" in data.model_fields_set else plan.end_date
     _check_dates(data.start_date or plan.start_date, end_date)
-    if plan.status == TreatmentPlanStatus.CANCELLED and data.status not in (None, TreatmentPlanStatus.CANCELLED):
-        raise ConflictError("Скасований план не можна відновити: створіть новий")
+    closing = _check_status(plan, data)
     apply_changes(plan, data)
     db.flush()
-    if plan.status == TreatmentPlanStatus.CANCELLED:
+    if closing:
         treatment_schedule.cancel_unmarked(db, plan)
+        if plan.status == TreatmentPlanStatus.COMPLETED:
+            reminders.notify_plan_completed(db, plan)
     # завершений чи скасований план більше не нагадує
     reminders.sync_plan(db, plan)
     return plan
@@ -185,3 +208,4 @@ def delete_prescription(db: Session, actor: User, plan_id: int, prescription_id:
         raise ConflictError("Є виконані або пропущені процедури, видалення неможливе")
     plan.prescriptions.remove(prescription)
     db.flush()
+    treatment_schedule.sync_status(db, plan)

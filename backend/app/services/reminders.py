@@ -39,6 +39,7 @@ from app.models import (
 )
 from app.services import delivery, pets, scheduling, telegram
 from app.services.errors import ForbiddenError, NotFoundError, RateLimitError
+from app.services.names import genitive
 
 log = logging.getLogger("vetclinic.reminders")
 
@@ -53,7 +54,8 @@ LEAD = {
 }
 VISIT_KINDS = (ReminderKind.APPOINTMENT_24H, ReminderKind.APPOINTMENT_2H)
 # повідомлення, які надсилають одразу, а не за розкладом
-NOTICE_KINDS = (ReminderKind.VISIT_CANCELLED, ReminderKind.VISIT_MOVED)
+VISIT_NOTICES = (ReminderKind.VISIT_CANCELLED, ReminderKind.VISIT_MOVED)
+NOTICE_KINDS = (*VISIT_NOTICES, ReminderKind.PLAN_COMPLETED)
 BATCH = 500
 
 
@@ -180,32 +182,38 @@ def sync_appointment(db: Session, appointment: Appointment) -> None:
     _reconcile(db, existing, wanted)
 
 
-def _notice(db: Session, appointment: Appointment, kind: ReminderKind, title: str, details: str) -> None:
-    """Ставить у чергу звістку в усіх увімкнених каналах; надсилає `send_notices` одразу після commit."""
-    owner = db.get(User, db.get(Pet, appointment.pet_id).owner_id)
-    # попередня звістка, яку ще не вдалося надіслати, застаріла
+def _drop_notices(db: Session, **source: int) -> None:
     db.execute(
         update(Reminder)
+        .filter_by(**source)
         .where(
-            Reminder.appointment_id == appointment.id,
             Reminder.kind.in_(NOTICE_KINDS),
             Reminder.status == ReminderStatus.PENDING,
         )
         .values(status=ReminderStatus.CANCELLED)
         .execution_options(synchronize_session="fetch")
     )
+
+
+def _notice(
+    db: Session, pet: Pet, kind: ReminderKind, title: str, details: str, event_at: datetime, **source: int
+) -> None:
+    """Ставить у чергу звістку в усіх увімкнених каналах; надсилає `send_notices` одразу після commit."""
+    owner = db.get(User, pet.owner_id)
+    # попередня звістка, яку ще не вдалося надіслати, застаріла
+    _drop_notices(db, **source)
     if owner.is_active and owner.role == UserRole.OWNER:
         now = scheduling.now()
         for channel in channels_for(owner):
             db.add(
                 Reminder(
                     user_id=owner.id,
-                    appointment_id=appointment.id,
                     kind=kind,
                     channel=channel,
                     remind_at=now,
-                    event_at=appointment.starts_at,
+                    event_at=event_at,
                     message=f"{title}\n{details}"[:500],
+                    **source,
                 )
             )
     db.flush()
@@ -216,10 +224,12 @@ def notify_cancelled(db: Session, appointment: Appointment) -> None:
     day, clock = _when(appointment.starts_at)
     _notice(
         db,
-        appointment,
+        pet,
         ReminderKind.VISIT_CANCELLED,
         f"{pet.name}: прийом скасовано клінікою",
         f"прийом {day} о {clock} · причина: {appointment.cancel_reason}",
+        appointment.starts_at,
+        appointment_id=appointment.id,
     )
 
 
@@ -230,19 +240,48 @@ def notify_moved(db: Session, appointment: Appointment) -> None:
     title = f", {vet.specialization}" if vet.specialization else ""
     _notice(
         db,
-        appointment,
+        pet,
         ReminderKind.VISIT_MOVED,
         f"{pet.name}: змінився лікар",
         f"Ваш прийом переведено до: {vet.full_name}{title} (час той самий: {day} о {clock})",
+        appointment.starts_at,
+        appointment_id=appointment.id,
     )
 
 
-def send_notices(db: Session, appointment_id: int) -> None:
-    """Перша спроба одразу; невдалі повторить планувальник, як звичайні нагадування."""
+def notify_plan_completed(db: Session, plan: TreatmentPlan) -> None:
+    """Курс завершено. Виправлення відмітки того самого дня не надсилає звістку вдруге."""
+    now = scheduling.now()
+    if plan.close_reason is None and db.scalar(
+        select(Reminder.id)
+        .where(
+            Reminder.plan_id == plan.id,
+            Reminder.kind == ReminderKind.PLAN_COMPLETED,
+            Reminder.status == ReminderStatus.SENT,
+            Reminder.sent_at > now - timedelta(days=1),
+        )
+        .limit(1)
+    ):
+        return
+    pet = db.get(Pet, plan.pet_id)
+    name = genitive(pet.name, pet.sex)
+    # кличку, яку не вміємо відмінювати, лишаємо в називному відмінку
+    title = f"Курс лікування {name} завершено" if name else f"{pet.name}: курс лікування завершено"
+    details = f"«{plan.title}»" + (f" · завершено достроково, причина: {plan.close_reason}" if plan.close_reason else "")
+    _notice(db, pet, ReminderKind.PLAN_COMPLETED, title, details, now, plan_id=plan.id)
+
+
+def drop_plan_notice(db: Session, plan: TreatmentPlan) -> None:
+    """План знову активний: ще не надіслана звістка про завершення не потрібна."""
+    _drop_notices(db, plan_id=plan.id)
+
+
+def send_notices(db: Session, **source: int) -> None:
+    """`appointment_id=` або `plan_id=`. Перша спроба одразу; невдалі повторить планувальник, як звичайні нагадування."""
     rows = db.scalars(
         select(Reminder)
+        .filter_by(**source)
         .where(
-            Reminder.appointment_id == appointment_id,
             Reminder.kind.in_(NOTICE_KINDS),
             Reminder.status == ReminderStatus.PENDING,
             Reminder.attempts == 0,
@@ -469,6 +508,8 @@ def _expires_at(reminder: Reminder) -> datetime:
         # «відмітьте» актуальне до кінця дня процедури, навіть якщо сервер запізнився
         day = scheduling.local_day(reminder.event_at) + timedelta(days=1)
         return datetime.combine(day, time(), tzinfo=scheduling.clinic_tz())
+    if reminder.kind == ReminderKind.PLAN_COMPLETED:
+        return reminder.event_at + timedelta(days=1)  # час на повторні спроби
     return reminder.event_at
 
 
@@ -578,11 +619,13 @@ def _visible(query, actor: User):
             .where(TreatmentPlan.pet_id.in_(patients))
         )
         mine_records = select(MedicalRecord.id).where(MedicalRecord.pet_id.in_(patients))
+        mine_plans = select(TreatmentPlan.id).where(TreatmentPlan.pet_id.in_(patients))
         return query.where(
             or_(
                 Reminder.appointment_id.in_(mine_appointments),
                 Reminder.procedure_id.in_(mine_procedures),
                 Reminder.medical_record_id.in_(mine_records),
+                Reminder.plan_id.in_(mine_plans),
             )
         )
     return query
@@ -593,6 +636,8 @@ def _pet_id(row: Reminder) -> int:
         return row.appointment.pet_id
     if row.medical_record:
         return row.medical_record.pet_id
+    if row.plan:
+        return row.plan.pet_id
     return row.procedure.plan.pet_id
 
 
@@ -635,6 +680,7 @@ def list_reminders(
                 Reminder.appointment_id.in_(pet_appointments),
                 Reminder.procedure_id.in_(pet_procedures),
                 Reminder.medical_record_id.in_(pet_records),
+                Reminder.plan_id.in_(select(TreatmentPlan.id).where(TreatmentPlan.pet_id == pet_id)),
             )
         )
     if appointment_id is not None:
@@ -650,6 +696,7 @@ def list_reminders(
             query.options(
                 selectinload(Reminder.appointment),
                 selectinload(Reminder.medical_record),
+                selectinload(Reminder.plan),
                 selectinload(Reminder.procedure).selectinload(TreatmentProcedure.plan),
                 selectinload(Reminder.procedure).selectinload(TreatmentProcedure.prescription),
             )
@@ -688,6 +735,7 @@ def list_reminders(
                 "appointment_id": row.appointment_id,
                 "procedure_id": row.procedure_id,
                 "medical_record_id": row.medical_record_id,
+                "plan_id": row.plan_id,
                 "vet_id": _vet_id(row),
                 "service_id": row.appointment.service_id if row.appointment else None,
                 "procedure_place": row.procedure.place if row.procedure else None,

@@ -184,7 +184,7 @@ def handle_callback(db: Session, callback: dict[str, Any]) -> str:
     Права ті самі, що й на сайті: лише процедури «вдома» власних тварин.
     """
     from app.models import ProcedureStatus
-    from app.services import treatment_schedule
+    from app.services import reminders, treatment_schedule
     from app.services.errors import ServiceError
 
     chat_id = str((((callback.get("message") or {}).get("chat")) or {}).get("id", ""))
@@ -196,11 +196,12 @@ def handle_callback(db: Session, callback: dict[str, Any]) -> str:
         return "Цей Telegram не підключено до облікового запису."
     status = ProcedureStatus.DONE if parts[2] == DONE else ProcedureStatus.SKIPPED
     try:
-        treatment_schedule.mark(db, user, int(parts[1]), status, None)
+        procedure = treatment_schedule.mark(db, user, int(parts[1]), status, None)
     except ServiceError as error:
         db.rollback()
         return str(error)
     db.commit()
+    reminders.send_notices(db, plan_id=procedure.plan_id)
     return "Записано: виконано ✓" if status == ProcedureStatus.DONE else "Записано: пропущено"
 
 

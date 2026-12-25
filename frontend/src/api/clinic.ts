@@ -102,6 +102,8 @@ export interface TreatmentPlan {
   vet_id: number
   medical_record_id: number | null
   status: 'ACTIVE' | 'COMPLETED' | 'CANCELLED'
+  /** причина дострокового завершення; у плану, що завершився сам, її немає */
+  close_reason: string | null
   title: string
   description: string | null
   start_date: string
@@ -223,6 +225,8 @@ export interface Procedure {
   completed_at: string | null
   completed_by_name: string | null
   completed_by_role: 'ADMIN' | 'VET' | 'OWNER' | null
+  /** план скасовано або завершено достроково: відмітки вже не змінюються */
+  plan_closed: boolean
 }
 
 // усі сторінки списку: API віддає щонайбільше 100 записів за раз
@@ -257,8 +261,9 @@ export const fetchAppointments = () => list<Appointment>('/appointments')
 export const fetchUpcomingAppointments = (from: Date) =>
   list<Appointment>(`/appointments?status=SCHEDULED&date_from=${encodeURIComponent(from.toISOString())}`)
 // date — доба за часом клініки, YYYY-MM-DD
-export const fetchProcedures = (date: string) =>
-  list<Procedure>(`/treatment-procedures?plan_status=ACTIVE&date=${date}`)
+// завершені плани теж: остання відмітка закриває план, але виправити її ще можна
+export const fetchProcedures = async (date: string) =>
+  (await list<Procedure>(`/treatment-procedures?plan_status=ACTIVE&plan_status=COMPLETED&date=${date}`)).filter((item) => item.status !== 'CANCELLED')
 /** PLANNED скасовує відмітку */
 export const markProcedure = (id: number, status: 'DONE' | 'SKIPPED' | 'PLANNED') =>
   request<Procedure>(`/treatment-procedures/${id}`, json('PATCH', { status }))
@@ -275,6 +280,16 @@ export const createPlan = (data: { medical_record_id: number; title: string; sta
 /** План без відміток видаляється, з відмітками — лише скасовується */
 export const deletePlan = (id: number) => requestVoid(`/treatment-plans/${id}`, { method: 'DELETE' })
 export const cancelPlan = (id: number) => request<TreatmentPlan>(`/treatment-plans/${id}`, json('PATCH', { status: 'CANCELLED' }))
+/** Дострокове завершення; причину бачить власник */
+export const finishPlanEarly = (id: number, reason: string) =>
+  request<TreatmentPlan>(`/treatment-plans/${id}`, json('PATCH', { status: 'COMPLETED', close_reason: reason }))
+
+export interface ClinicAbout {
+  services: { name: string; price: string }[]
+  vets: { full_name: string; specialization: string | null }[]
+}
+/** Відкриті дані для сторінки входу (без токена) */
+export const fetchAbout = () => request<ClinicAbout>('/clinic/about')
 export const updateRecord = (id: number, data: RecordChange) => request<MedicalRecord>(`/medical-records/${id}`, json('PATCH', data))
 export const createRecord = (data: RecordInput) => request<MedicalRecord>('/medical-records', json('POST', data))
 export interface Attention {

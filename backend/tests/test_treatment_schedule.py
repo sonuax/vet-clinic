@@ -151,7 +151,13 @@ def test_dose_formula_and_rounding(client, world):
     assert item["dose_formula"] == "4,8 кг × 15 мг/кг = 72 мг"
     set_weight(client, world, 3.5)
     item = preview(client, world, rx(dose_mg_per_kg=0.1))["procedures"][0]
-    assert Decimal(item["dose_mg"]) == Decimal("0.4")  # 0,35 округлюється вгору
+    assert Decimal(item["dose_mg"]) == Decimal("0.35")  # менша за 1 мг — до 0,01
+    assert item["dose_formula"] == "3,5 кг × 0,1 мг/кг = 0,35 мг"
+    set_weight(client, world, 5.6)
+    item = preview(client, world, rx(dose_mg_per_kg=0.05))["procedures"][0]
+    assert item["dose_formula"] == "5,6 кг × 0,05 мг/кг = 0,28 мг"
+    item = preview(client, world, rx(dose_mg_per_kg=0.205))["procedures"][0]
+    assert item["dose_formula"] == "5,6 кг × 0,205 мг/кг = 1,1 мг"  # від 1 мг — до 0,1
     assert preview(client, world, rx())["procedures"][0]["dose_mg"] is None
 
 
@@ -178,11 +184,11 @@ def test_weight_change_recalculates_future_doses(client, world, monkeypatch):
     set_weight(client, world, 4.8)
     create(client, world, rx(dose_mg_per_kg=15), rx(name="Без норми", interval_hours=None))
     dosed = [row for row in procedures(client, world) if row["name"] == "Амоксицилін"]
-    done, overdue = dosed[2]["id"], dosed[0]["id"]  # done — майбутня, відмічена наперед
+    done, overdue = dosed[1]["id"], dosed[0]["id"]  # done — вечірня, відмічена раніше того ж дня
+    monkeypatch.setattr(scheduling, "now", lambda: utc("2027-01-10T12:00"))
     client.patch(
         f"/api/treatment-procedures/{done}", json={"status": "DONE"}, headers=world.auth["owner"]
     )
-    monkeypatch.setattr(scheduling, "now", lambda: utc("2027-01-10T12:00"))
 
     def doses():
         return {row["id"]: row for row in procedures(client, world)}
@@ -191,19 +197,21 @@ def test_weight_change_recalculates_future_doses(client, world, monkeypatch):
     after = doses()
     for kept in (done, overdue):
         assert after[kept]["dose_formula"] == "4,8 кг × 15 мг/кг = 72 мг"
-    assert after[dosed[1]["id"]]["dose_formula"] == "6 кг × 15 мг/кг = 90 мг"
+    assert after[dosed[2]["id"]]["dose_formula"] == "6 кг × 15 мг/кг = 90 мг"
     assert [r["dose_mg"] for r in after.values() if r["name"] == "Без норми"] == [None]
     # вагу прибрали — майбутні без дози; повернули — доза знову є
     set_weight(client, world, None)
-    assert doses()[dosed[1]["id"]]["dose_mg"] is None
+    assert doses()[dosed[2]["id"]]["dose_mg"] is None
     assert doses()[done]["dose_mg"] is not None
     set_weight(client, world, 4)
-    assert Decimal(doses()[dosed[1]["id"]]["dose_mg"]) == 60
+    assert Decimal(doses()[dosed[2]["id"]]["dose_mg"]) == 60
 
 
 def test_change_keeps_history(client, world, db, monkeypatch):
     plan = create(client, world, rx())
     first, second, third = procedures(client, world)[:3]
+    # «зараз» — після другої дози: вона прострочена, але не майбутня
+    monkeypatch.setattr(scheduling, "now", lambda: utc("2027-01-11T00:00"))
     for row, status in ((first, "DONE"), (third, "SKIPPED")):
         response = client.patch(
             f"/api/treatment-procedures/{row['id']}",
@@ -211,8 +219,6 @@ def test_change_keeps_history(client, world, db, monkeypatch):
             headers=world.auth["owner"],
         )
         assert response.status_code == 200, response.text
-    # «зараз» — після другої дози: вона прострочена, але не майбутня
-    monkeypatch.setattr(scheduling, "now", lambda: utc("2027-01-11T00:00"))
     url = f"/api/treatment-plans/{plan['id']}/prescriptions/{plan['prescriptions'][0]['id']}"
     changed = client.patch(url, json={"interval_hours": 24}, headers=world.auth["vet"])
     assert changed.status_code == 200
@@ -240,8 +246,9 @@ def test_notes_change_does_not_regenerate(client, world):
     assert [row["id"] for row in procedures(client, world)] == before
 
 
-def test_mark_permissions(client, world, db):
+def test_mark_permissions(client, world, db, monkeypatch):
     create(client, world, rx(interval_hours=None))
+    monkeypatch.setattr(scheduling, "now", lambda: utc("2027-01-10T09:00"))
     url = f"/api/treatment-procedures/{db.scalar(select(TreatmentProcedure.id))}"
     done = {"status": "DONE"}
     assert client.patch(url, json=done).status_code == 401

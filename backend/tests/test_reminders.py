@@ -135,8 +135,9 @@ def test_procedures_remind_30_minutes_before_and_vaccination_also_3_days(client,
     assert "щеплення" in vaccine[0].message
 
 
-def test_done_procedure_and_cancelled_plan_stop_reminders(client, world, db):
+def test_done_procedure_and_cancelled_plan_stop_reminders(client, world, db, monkeypatch):
     created = plan(client, world, rx())
+    travel(monkeypatch, "2027-01-10T06:00:00")
     procedure = client.get(
         f"/api/treatment-procedures?plan_id={created['id']}", headers=world.auth["vet"]
     ).json()["items"][0]

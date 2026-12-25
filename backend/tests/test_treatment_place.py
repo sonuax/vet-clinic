@@ -44,7 +44,7 @@ def mark(client, world, role, procedure_id, status="DONE"):
 
 
 @pytest.fixture
-def plan(client, world):
+def plan(client, world, monkeypatch):
     """Препарат (вдома), процедура й вакцинація (у клініці) — за замовчуванням."""
     created = make_plan(
         client, world, rx(name="Паста"), rx("PROCEDURE", "Капельниця"), rx("VACCINATION", "Сказ")
@@ -52,6 +52,8 @@ def plan(client, world):
     by_name = {}
     for item in procedures(client, world):
         by_name.setdefault(item["name"], item)
+    # ранок дня процедур: наперед, до цього дня, відмічати не можна
+    monkeypatch.setattr(scheduling, "now", lambda: datetime(2027, 1, 10, 6, 0, tzinfo=timezone.utc))
     return created, by_name
 
 
