@@ -12,8 +12,8 @@
   --border: #d9ecec;
   --success: #2e9e6b;
 
-  --font-body: 'Nunito', system-ui, sans-serif;
-  --font-display: 'Fira Sans Extra Condensed', 'Nunito', sans-serif;
+  --font-body: 'Nunito Variable', system-ui, sans-serif;
+  --font-display: 'Fira Sans Extra Condensed', 'Nunito Variable', sans-serif;
 }
 
 * { box-sizing: border-box; }

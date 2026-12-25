@@ -59,3 +59,6 @@
 
 /* «Змінити» біля відміченої процедури: вибір замість відмітки */
 .mark-edit { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+
+/* форма запису, коли тварин ще немає */
+.first-pet { display: grid; justify-items: start; gap: 18px; }

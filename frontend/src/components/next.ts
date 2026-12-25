@@ -3,10 +3,23 @@ import { HOME_BY_ROLE } from './roles'
 
 const BOOKING = '/owner/appointments/new'
 
+/** Вхід і реєстрація — блок «Ваш кабінет вже чекає» на лендингу; параметри стоять після якоря: `/#kabinet?next=…` */
+export const CABINET = '/#kabinet'
+export const REGISTER = `${CABINET}?mode=register`
+
 /** Вхід із поверненням до форми запису; послугу й лікаря форма підставить, якщо вони підходять тварині */
 export function bookingLogin(choice: { service?: number; vet?: number } = {}) {
   const extra = Object.entries(choice).map(([key, id]) => `&${key}=${id}`).join('')
-  return `/login?next=${BOOKING}${extra}`
+  return `${CABINET}?next=${BOOKING}${extra}`
+}
+
+/** Вхід із поверненням на захищену сторінку */
+export const loginFor = (path: string) => `${CABINET}?next=${encodeURIComponent(path)}`
+
+/** Параметри з якоря `#kabinet?…`; null, якщо якір інший */
+export function cabinetParams(hash: string): URLSearchParams | null {
+  const [id, query = ''] = hash.split(/\?(.*)/s)
+  return id === '#kabinet' ? new URLSearchParams(query) : null
 }
 
 /**

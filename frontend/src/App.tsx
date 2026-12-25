@@ -1,10 +1,11 @@
-import { Navigate, Route, Routes } from 'react-router-dom'
+import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import type { Role } from './api/auth'
 import { AppLayout } from './components/AppLayout'
 import { TABS, tabUrl } from './components/navigation'
+import { CABINET } from './components/next'
 import { ProtectedRoute } from './components/ProtectedRoute'
 import LandingPage from './pages/landing/LandingPage'
-import LoginPage from './pages/LoginPage'
+import PrivacyPage from './pages/landing/PrivacyPage'
 import PlaceholderPage from './pages/PlaceholderPage'
 import AppointmentsPage from './pages/owner/AppointmentsPage'
 import PetsPage from './pages/owner/PetsPage'
@@ -39,11 +40,17 @@ const TAB_PAGES: Partial<Record<Role, Record<string, React.ReactNode>>> = {
   ADMIN: { users: <UsersPage />, services: <ServicesPage />, appointments: <AdminAppointmentsPage />, schedule: <SchedulePage />, reports: <ReportsPage /> },
 }
 
+/** Окремої сторінки входу немає: `/login?…` веде в блок входу на лендингу з тими самими параметрами */
+function LoginRedirect() {
+  return <Navigate to={CABINET + useLocation().search} replace />
+}
+
 export default function App() {
   return (
     <Routes>
       <Route path="/" element={<LandingPage />} />
-      <Route path="/login" element={<LoginPage />} />
+      <Route path="/privacy" element={<PrivacyPage />} />
+      <Route path="/login" element={<LoginRedirect />} />
       {(Object.keys(TABS) as Role[]).map((role) => (
         <Route key={role} element={<ProtectedRoute role={role} />}>
           <Route element={<AppLayout />}>
