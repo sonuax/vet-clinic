@@ -62,3 +62,7 @@
 
 /* форма запису, коли тварин ще немає */
 .first-pet { display: grid; justify-items: start; gap: 18px; }
+
+/* головна, «Не забудьте»: картка «Нагадування» веде на сторінку нагадувань; відступ 12px не змінює вирівнювання рядків */
+.reminder-card { margin: -12px; padding: 12px; }
+.reminder-card .row-body > span { display: block; }

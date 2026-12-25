@@ -280,7 +280,7 @@ def test_status_filter(client, world, db, clock):
 def test_attention_counters(client, world, db, monkeypatch):
     appointment = book(client, world, world.service)
     book(client, world, world.service, starts_at="2027-01-12T10:00:00Z")
-    assert attention(client, world) == {"unclosed_appointments": 0, "patients_need_plan": 0, "missed_procedures": 0, "total": 0}
+    assert attention(client, world) == {"unclosed_appointments": 0, "patients_need_plan": 0, "missed_procedures": 0, "cancelled_visits": 0, "total": 0}
     monkeypatch.setattr(scheduling, "now", lambda: AFTER)
     assert attention(client, world)["unclosed_appointments"] == 1
     assert attention(client, world, "other_vet")["total"] == 0  # чужі прийоми не рахуються
@@ -349,7 +349,7 @@ def test_attention_items_list_what_counters_count(client, world, db, monkeypatch
     # власник і адмін не бачать; чужий лікар не бачить чужих справ
     for role in ("owner", "admin"):
         assert client.get("/api/patients/attention/items", headers=world.auth[role]).status_code == 403
-    assert items("other_vet") == {"unclosed": [], "need_plan": [], "missed": []}
+    assert items("other_vet") == {"unclosed": [], "need_plan": [], "missed": [], "cancelled": []}
 
 
 def test_last_no_show_flag(client, world, monkeypatch):

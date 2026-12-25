@@ -1,6 +1,6 @@
 from datetime import datetime
 
-from sqlalchemy import CheckConstraint, ForeignKey, Index, String, func
+from sqlalchemy import CheckConstraint, ForeignKey, Index, String, false, func
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base, TZDateTime, str_enum
@@ -25,8 +25,10 @@ class Appointment(Base):
     )
     # «Що турбує?» або «Коментар для лікаря»
     reason: Mapped[str | None] = mapped_column(String(500))
-    # лише для CANCELLED_BY_CLINIC
+    # для CANCELLED_BY_CLINIC, а також для CANCELLED через деактивацію акаунта власника
     cancel_reason: Mapped[str | None] = mapped_column(String(255))
+    # лікар ще не бачив, що прийом скасовано через деактивацію акаунта (дзвіночок)
+    vet_notice: Mapped[bool] = mapped_column(default=False, server_default=false())
     created_at: Mapped[datetime] = mapped_column(TZDateTime, server_default=func.now())
 
     pet: Mapped["Pet"] = relationship(back_populates="appointments")

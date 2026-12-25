@@ -207,6 +207,9 @@ def update_appointment(
                 raise ConflictError("Для прийому є медичний запис: тварина з’являлася")
 
     apply_changes(appointment, data)
+    if revived:
+        appointment.cancel_reason = None
+        appointment.vet_notice = False
     appointment.ends_at = ends_at
     db.flush()
     db.refresh(appointment)

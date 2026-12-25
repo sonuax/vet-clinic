@@ -156,8 +156,16 @@ def _candidates(db: Session, appointment: Appointment, vets: list[User]) -> list
     ]
 
 
-def list_affected(db: Session, actor: User, limit: int, offset: int) -> dict:
-    """Майбутні SCHEDULED на закриту дату чи відсутність лікаря, поки їх не передали або не скасували.
+def _cause(appointment: Appointment, closed: str | None, absent: str | None) -> dict[str, str]:
+    if closed is not None:
+        return {"cause": "CLOSURE", "cause_reason": closed}
+    if not appointment.vet.is_active:
+        return {"cause": "BLOCKED", "cause_reason": "акаунт заблоковано"}
+    return {"cause": "ABSENCE", "cause_reason": absent}
+
+
+def list_affected(db: Session, actor: User, limit: int, offset: int, *, vet_id: int | None = None) -> dict:
+    """Майбутні SCHEDULED на закриту дату, відсутність лікаря чи до заблокованого лікаря, поки їх не передали або не скасували.
 
     Обчислюється щоразу, тож прийом, записаний одночасно зі створенням відсутності, теж потрапить сюди.
     """
@@ -165,6 +173,7 @@ def list_affected(db: Session, actor: User, limit: int, offset: int) -> dict:
     day = cast(func.timezone(tz, Appointment.starts_at), Date)
     query = (
         select(Appointment, ClinicClosure.reason, VetAbsence.reason)
+        .join(User, User.id == Appointment.vet_id)
         .outerjoin(ClinicClosure, ClinicClosure.date == day)
         .outerjoin(
             VetAbsence,
@@ -173,11 +182,13 @@ def list_affected(db: Session, actor: User, limit: int, offset: int) -> dict:
         .where(
             Appointment.status == AppointmentStatus.SCHEDULED,
             Appointment.starts_at > scheduling.now(),
-            or_(ClinicClosure.id.is_not(None), VetAbsence.id.is_not(None)),
+            or_(ClinicClosure.id.is_not(None), VetAbsence.id.is_not(None), User.is_active.is_(False)),
         )
     )
     if actor.role == UserRole.VET:
         query = query.where(Appointment.vet_id == actor.id)
+    if vet_id is not None:
+        query = query.where(Appointment.vet_id == vet_id)
     total = db.scalar(select(func.count()).select_from(query.with_only_columns(Appointment.id).subquery()))
     rows = db.execute(
         query.options(
@@ -210,8 +221,7 @@ def list_affected(db: Session, actor: User, limit: int, offset: int) -> dict:
             "vet_id": item.vet_id,
             "vet_name": item.vet.full_name,
             "service_name": item.service.name if item.service else None,
-            "cause": "CLOSURE" if closed is not None else "ABSENCE",
-            "cause_reason": closed if closed is not None else absent,
+            **_cause(item, closed, absent),
             "candidates": _candidates(db, item, vets),
         }
         for item, closed, absent in rows

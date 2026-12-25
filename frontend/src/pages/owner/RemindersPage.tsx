@@ -9,12 +9,13 @@ import setSend from '../../assets/set-send.svg'
 import summaryBell from '../../assets/summary-bell.svg'
 import { ReminderGroups } from '../../components/reminders/ReminderList'
 import { useAuth } from '../../context/AuthContext'
+import { SidePanel } from '../../components/SidePanel'
 import { notifyRemindersChanged } from '../../components/useUnread'
 import { bookAgainUrl, followUpUrl } from './schedule'
 import '../../styles/owner.css'
 import '../../styles/pages.css'
 
-const WHEN = ['Прийом: за 24 год', 'Прийом: за 2 год', 'Процедури: за 30 хв', 'Процедури вдома: ще й у час процедури, з кнопками (на сайті й у Telegram)', 'Щеплення: за 3 дні', 'Повторний огляд: за 3 дні']
+const WHEN = ['Прийом: за 24 год і за 2 год', 'Процедура: за 30 хв, а вдома — ще й у її час', 'Щеплення й повторний огляд: за 3 дні']
 const POLL_MS = 3000
 const CHANNEL_NAME = { TELEGRAM: 'Telegram', EMAIL: 'Email', IN_APP: 'На сайті' }
 
@@ -190,69 +191,70 @@ export default function RemindersPage() {
         )}
       </div>
 
-      <aside className="summary channels-panel">
-        <h2>Куди надсилати</h2>
-        <Channel
-          icon={setSend}
-          title="Telegram"
-          note={
-            user.telegram_connected
-              ? `підключено${user.telegram_username ? ` · @${user.telegram_username}` : ''}`
-              : telegramReady ? 'не підключено' : 'недоступно на сервері'
-          }
-          on={user.telegram_connected && user.notify_telegram}
-          onToggle={user.telegram_connected ? () => toggle('notify_telegram') : undefined}
-          busy={busy}
-        />
-        <Channel
-          icon={setMail}
-          title="Email"
-          note={emailReady ? user.email : 'недоступно на сервері'}
-          on={emailReady && user.notify_email}
-          onToggle={emailReady ? () => toggle('notify_email') : undefined}
-          busy={busy}
-        />
-        <Channel icon={summaryBell} title="На сайті" note="завжди увімкнено" on busy={busy} />
-        <button className="btn btn-secondary test-send" disabled={busy || cooldown > 0} onClick={sendTest}>
-          {cooldown > 0 ? `Надіслати ще раз через ${cooldown} с` : 'Надіслати тестове нагадування'}
-        </button>
-        {test && (
-          <ul className="test-results small" aria-live="polite">
-            {test.map((item) => (
-              <li key={item.channel} className={item.ok ? 'ok' : 'bad'}>
-                <b aria-hidden>{item.ok ? '✓' : '✕'}</b>
-                <span>
-                  <strong>{CHANNEL_NAME[item.channel]}</strong>: {item.ok ? 'надіслано' : (item.error ?? 'помилка').replace(/^Telegram:\s*/, '')}
-                </span>
-              </li>
-            ))}
-          </ul>
-        )}
-        <h3>Коли нагадувати</h3>
-        {WHEN.map((label) => (
-          <p key={label} className="timing small">{label}</p>
-        ))}
-        <span className="topbar-spacer" />
-        <div className="telegram-hint small">
-          <strong><img src={hintSend} alt="" />{user.telegram_connected ? 'Telegram підключено' : 'Як підключити Telegram'}</strong>
-          {user.telegram_connected ? (
-            <>
-              <p>Нагадування надходитимуть у цей чат. Відключити можна й командою /stop в боті.</p>
-              <button className="btn btn-secondary" disabled={busy} onClick={disconnect}>Відключити</button>
-            </>
-          ) : (
-            <>
-              <p>Натисніть «Підключити», відкриється бот — тисніть Start, і готово.</p>
-              <button className="btn btn-primary" disabled={busy || !telegramReady} onClick={connect}>Підключити Telegram</button>
-              {link && (
-                <p>
-                  Чекаємо підтвердження в боті… Якщо Telegram не відкрився, <a href={link} target="_blank" rel="noreferrer">відкрийте бота</a>.
-                </p>
-              )}
-            </>
+      <SidePanel className="reminder-panels">
+        <section className="summary channels-panel">
+          <h2>Куди надсилати</h2>
+          <Channel
+            icon={setSend}
+            title="Telegram"
+            note={
+              user.telegram_connected
+                ? `підключено${user.telegram_username ? ` · @${user.telegram_username}` : ''}`
+                : telegramReady ? 'не підключено' : 'недоступно на сервері'
+            }
+            on={user.telegram_connected && user.notify_telegram}
+            onToggle={user.telegram_connected ? () => toggle('notify_telegram') : undefined}
+            busy={busy}
+          />
+          <Channel
+            icon={setMail}
+            title="Email"
+            note={emailReady ? user.email : 'недоступно на сервері'}
+            on={emailReady && user.notify_email}
+            onToggle={emailReady ? () => toggle('notify_email') : undefined}
+            busy={busy}
+          />
+          <Channel icon={summaryBell} title="На сайті" note="завжди увімкнено" on busy={busy} />
+          <button className="btn btn-secondary test-send" disabled={busy || cooldown > 0} onClick={sendTest}>
+            {cooldown > 0 ? `Надіслати ще раз через ${cooldown} с` : 'Надіслати тестове нагадування'}
+          </button>
+          {test && (
+            <ul className="test-results small" aria-live="polite">
+              {test.map((item) => (
+                <li key={item.channel} className={item.ok ? 'ok' : 'bad'}>
+                  <b aria-hidden>{item.ok ? '✓' : '✕'}</b>
+                  <span>
+                    <strong>{CHANNEL_NAME[item.channel]}</strong>: {item.ok ? 'надіслано' : (item.error ?? 'помилка').replace(/^Telegram:\s*/, '')}
+                  </span>
+                </li>
+              ))}
+            </ul>
           )}
-        </div>
-      </aside>
+          <div className="telegram-hint small">
+            <strong><img src={hintSend} alt="" />{user.telegram_connected ? 'Telegram підключено' : 'Як підключити Telegram'}</strong>
+            {user.telegram_connected ? (
+              <>
+                <p>Нагадування надходитимуть у цей чат. Відключити можна й командою /stop в боті.</p>
+                <button className="btn btn-secondary" disabled={busy} onClick={disconnect}>Відключити</button>
+              </>
+            ) : (
+              <>
+                <p>Натисніть «Підключити», відкриється бот — тисніть Start, і готово.</p>
+                <button className="btn btn-primary" disabled={busy || !telegramReady} onClick={connect}>Підключити Telegram</button>
+                {link && (
+                  <p>
+                    Чекаємо підтвердження в боті… Якщо Telegram не відкрився, <a href={link} target="_blank" rel="noreferrer">відкрийте бота</a>.
+                  </p>
+                )}
+              </>
+            )}
+          </div>
+        </section>
+        <section className="when-panel small">
+          <h2>Коли нагадуємо</h2>
+          {WHEN.map((label) => <p key={label}>{label}</p>)}
+        </section>
+      </SidePanel>
     </div>
   )
 }

@@ -48,15 +48,18 @@
 .a-row { display: grid; grid-template-columns: var(--cols); align-items: center; gap: 12px; padding: 0 12px; }
 .a-row > * { min-width: 0; overflow-wrap: break-word; }
 .a-head { padding-block: 10px; border-radius: 12px; background: var(--bg); font-weight: 900; }
-.a-off .a-row > :not(.a-actions) { opacity: 0.55; }
+/* вимкнений рядок: приглушений колір замість прозорості, щоб текст і позначки читались (5,6:1) */
+.a-off .a-row > :not(.a-actions) { color: var(--text-muted); }
+.a-off .a-row .avatar { color: var(--text); }
 .a-person { display: flex; align-items: center; gap: 12px; }
 .a-person > span:last-child { flex: 1 1 auto; min-width: 0; overflow-wrap: break-word; }
 .a-person strong, .a-person .small { display: block; }
 .a-actions, .a-tags { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
 .a-tags { justify-content: flex-start; }
 .a-small { padding: 7px 14px; font-size: 13px; }
+.a-row .status-tag { display: inline-block; }
 .status-tag.soft { background: var(--soft); color: var(--text); }
-.status-tag.st-COMPLETED { background: var(--success); color: var(--surface); }
+.status-tag.st-COMPLETED { background: #217a52; color: var(--surface); } /* темніше за --success: білий текст 5,3:1 */
 .status-tag.st-NO_SHOW { background: var(--accent); color: var(--surface); }
 .status-tag.st-CANCELLED, .status-tag.st-CANCELLED_BY_CLINIC { background: var(--soft); color: var(--text); }
 .a-check { display: flex; align-items: center; gap: 10px; font-size: 14px; font-weight: 700; }

@@ -10,6 +10,7 @@ import chevron from '../../assets/row-chevron.svg'
 import done from '../../assets/slot-done.svg'
 import now_ from '../../assets/slot-now.svg'
 import * as remindersApi from '../../api/reminders'
+import { SidePanel } from '../../components/SidePanel'
 import { notifyAttentionChanged, useAttentionItems } from '../../components/useAttention'
 import { CancelByClinic } from '../../components/schedule/CancelByClinic'
 import { MyAbsence } from '../../components/vet/MyAbsence'
@@ -189,11 +190,13 @@ export default function VetDashboard() {
           </h1>
           <div className="week-picker">
             <button className="round" aria-label="Попередній тиждень" onClick={() => choose(addDays(day, -7))}>‹</button>
-            {days.map((item) => (
-              <button key={item} className="day-pill" aria-pressed={item === day} onClick={() => choose(item)}>
-                {weekdayLabel(fromKey(item))} {dayLabel(fromKey(item))}
-              </button>
-            ))}
+            <div className="filter-row" role="group" aria-label="День тижня">
+              {days.map((item) => (
+                <button key={item} className="filter" aria-pressed={item === day} onClick={() => choose(item)}>
+                  {weekdayLabel(fromKey(item))} {dayLabel(fromKey(item))}
+                </button>
+              ))}
+            </div>
             <button className="round" aria-label="Наступний тиждень" onClick={() => choose(addDays(day, 7))}>›</button>
             <button className="btn btn-secondary a-small" onClick={() => setAbsence(true)}>Моя відсутність</button>
           </div>
@@ -296,7 +299,7 @@ export default function VetDashboard() {
         </p>
       </div>
 
-      <aside className="column">
+      <SidePanel className="column">
         {error && <p className="small error" role="alert">{error}</p>}
         <section className="now-panel" aria-label="Зараз на прийомі">
           <div className="drawer-head">
@@ -384,7 +387,7 @@ export default function VetDashboard() {
             <img src={chevron} alt="" />
           </Link>
         )}
-      </aside>
+      </SidePanel>
       {absence && <MyAbsence onClose={() => setAbsence(false)} onChanged={load} />}
       {finishing && petOf(finishing) && (
         <RecordForm

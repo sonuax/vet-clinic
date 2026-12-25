@@ -2,7 +2,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends
 
-from app.core.deps import AdminUser, DbSession, PageParams, PathId, require_roles
+from app.core.deps import AdminUser, DbSession, PageParams, PathId, QueryId, require_roles
 from app.models import User, UserRole
 from app.schemas.closure import AbsenceCreate, AbsenceRead, AffectedAppointment, ClinicAbout, ClosureCreate, ClosureRead
 from app.schemas.common import Page
@@ -62,6 +62,6 @@ def delete_absence(absence_id: PathId, db: DbSession, actor: StaffUser) -> None:
 
 
 @router.get("/affected", response_model=Page[AffectedAppointment])
-def list_affected(db: DbSession, actor: StaffUser, page: PageParams):
+def list_affected(db: DbSession, actor: StaffUser, page: PageParams, vet_id: QueryId = None):
     """Прийоми, які треба передати іншому лікарю або скасувати."""
-    return closures.list_affected(db, actor, page.limit, page.offset)
+    return closures.list_affected(db, actor, page.limit, page.offset, vet_id=vet_id)

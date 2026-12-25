@@ -18,9 +18,9 @@ DbSession = Annotated[Session, Depends(get_db)]
 
 
 def get_current_user(token: Annotated[str, Depends(oauth2_scheme)], db: DbSession) -> User:
-    user_id = decode_access_token(token)
-    user = db.get(User, user_id) if user_id is not None else None
-    if user is None or not user.is_active:
+    claims = decode_access_token(token)
+    user = db.get(User, claims[0]) if claims is not None else None
+    if user is None or not user.is_active or user.token_version != claims[1]:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Недійсний або прострочений токен",

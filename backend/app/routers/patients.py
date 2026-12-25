@@ -2,7 +2,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query
 
-from app.core.deps import CurrentUser, DbSession, PageParams, Search, require_roles
+from app.core.deps import CurrentUser, DbSession, PageParams, PathId, Search, require_roles
 from app.models import UserRole
 from app.schemas.patient import Attention, AttentionItems, PatientPage
 from app.services import patients
@@ -38,3 +38,10 @@ def attention(db: DbSession, actor: CurrentUser):
 def attention_items(db: DbSession, actor: CurrentUser):
     """Список справ, що стоять за лічильниками: куди йти й що робити."""
     return patients.attention_items(db, actor)
+
+
+@router.post("/attention/cancelled/{appointment_id}/ack", status_code=204)
+def acknowledge_cancelled(appointment_id: PathId, db: DbSession, actor: CurrentUser) -> None:
+    """Лікар побачив, що прийом скасовано через деактивацію акаунта власника."""
+    patients.acknowledge_cancelled(db, actor, appointment_id)
+    db.commit()

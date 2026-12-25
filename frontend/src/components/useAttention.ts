@@ -6,7 +6,7 @@ const EVENT = 'attention:changed'
 /** Повідомляє лічильники лікаря, що прийом закрито чи запис створено. */
 export const notifyAttentionChanged = () => window.dispatchEvent(new Event(EVENT))
 
-const EMPTY: Attention = { unclosed_appointments: 0, patients_need_plan: 0, missed_procedures: 0, total: 0 }
+const EMPTY: Attention = { unclosed_appointments: 0, patients_need_plan: 0, missed_procedures: 0, cancelled_visits: 0, total: 0 }
 
 /** Лічильники «потрібні дії» лікаря: оновлюються щохвилини, при поверненні на вкладку й після змін. */
 export function useAttention(enabled: boolean) {
@@ -31,7 +31,7 @@ export function useAttention(enabled: boolean) {
   return enabled ? value : EMPTY
 }
 
-const NO_ITEMS: AttentionItems = { unclosed: [], need_plan: [], missed: [] }
+const NO_ITEMS: AttentionItems = { unclosed: [], need_plan: [], missed: [], cancelled: [] }
 
 /** Конкретні справи лікаря (прийоми, записи без плану, пропуски); оновлюються разом з лічильниками. */
 export function useAttentionItems(enabled: boolean) {

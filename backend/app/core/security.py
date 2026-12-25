@@ -22,19 +22,20 @@ def verify_password(password: str, hashed: str) -> bool:
     return bcrypt.checkpw(raw, hashed.encode())
 
 
-def create_access_token(user_id: int) -> str:
+def create_access_token(user_id: int, version: int = 0) -> str:
     settings = get_settings()
     now = datetime.now(timezone.utc)
     payload = {
         "sub": str(user_id),
+        "ver": version,
         "iat": now,
         "exp": now + timedelta(minutes=settings.access_token_expire_minutes),
     }
     return jwt.encode(payload, settings.jwt_secret, algorithm=settings.jwt_algorithm)
 
 
-def decode_access_token(token: str) -> int | None:
-    """Повертає id користувача або None, якщо токен недійсний."""
+def decode_access_token(token: str) -> tuple[int, int] | None:
+    """Повертає (id користувача, версія токена) або None, якщо токен недійсний."""
     settings = get_settings()
     try:
         payload = jwt.decode(
@@ -43,6 +44,6 @@ def decode_access_token(token: str) -> int | None:
             algorithms=[settings.jwt_algorithm],
             options={"require": ["sub", "exp"]},
         )
-        return int(payload["sub"])
-    except (jwt.InvalidTokenError, ValueError):
+        return int(payload["sub"]), int(payload.get("ver", 0))
+    except (jwt.InvalidTokenError, ValueError, TypeError):
         return None

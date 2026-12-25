@@ -77,7 +77,7 @@ export default function SchedulePage() {
                   <strong>{weekdayLabel(fromKey(item.date))}, {fullDate(fromKey(item.date))}</strong>
                   <span className="small muted">{item.reason}</span>
                 </span>
-                <button className="text-button danger" disabled={busy} aria-label={`Відкрити дату ${fullDate(fromKey(item.date))}`} onClick={() => remove(() => api.deleteClosure(item.id))}>
+                <button className="text-button danger" disabled={busy} aria-label={`Видалити закриту дату ${fullDate(fromKey(item.date))}`} onClick={() => remove(() => api.deleteClosure(item.id))}>
                   Видалити
                 </button>
               </li>

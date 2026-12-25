@@ -27,9 +27,6 @@
 .today-link { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding-top: 12px; border-top: 1.5px solid var(--border); }
 
 /* фільтри, пошук, сторінки */
-.filters { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.filter { padding: 7px 14px; border: 0; border-radius: 999px; background: var(--bg); color: var(--primary-dark); font-size: 13px; font-weight: 900; }
-.filter[aria-pressed='true'] { background: var(--primary); color: var(--surface); }
 .search-box { display: flex; flex: 0 1 460px; align-items: center; gap: 10px; min-width: 0; height: 44px; padding: 0 18px; border-radius: 999px; background: var(--bg); }
 .search-box input { flex: 1; width: auto; min-width: 0; height: auto; padding: 0; border: 0; border-radius: 0; outline: 0; background: none; font-size: inherit; }
 .search-box:focus-within { outline: 2px solid var(--primary); }
@@ -61,7 +58,7 @@
 .plan-grid .field, .page .field { display: grid; align-content: start; gap: 6px; font-size: 13px; font-weight: 700; }
 .pet-chip { display: flex; align-items: center; gap: 10px; padding: 4px 16px 4px 4px; border-radius: 999px; background: var(--soft); font-size: 13px; font-weight: 900; }
 .dose-card { display: flex; flex-direction: column; gap: 6px; padding: 20px; border-radius: 22px; background: var(--primary); color: var(--surface); font-size: 20px; font-weight: 700; }
-.dose-card strong { display: flex; align-items: center; gap: 8px; color: var(--primary-light); }
+.dose-card strong { display: flex; align-items: center; gap: 8px; color: var(--surface); }
 .dose-card .display { font-size: 52px; color: var(--surface); }
 .warning-banner { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; padding: 14px 18px; border-radius: 20px; background: var(--accent); color: var(--surface); }
 .warning-banner .row-body { flex: 1 1 180px; min-width: 0; }
@@ -172,9 +169,8 @@
 .mark { display: inline-flex; vertical-align: middle; margin-left: 6px; }
 .mark img, .mark-icon { width: 16px; height: 16px; }
 .no-show { color: var(--accent); }
-.mark-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; margin: 0; }
-.mark-legend div { display: inline-flex; align-items: center; gap: 8px; }
-.mark-legend dt { margin: 0; }
+.mark-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; margin: 0; padding: 0; list-style: none; }
+.mark-legend > li { display: inline-flex; align-items: center; gap: 8px; }
 .mark-legend img { width: 16px; height: 16px; }
 
 /* «Завершити зараз?»: минуло менше половини тривалості послуги */

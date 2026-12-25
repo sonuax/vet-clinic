@@ -26,6 +26,7 @@ from app.models import (
 from app.services import pets as pet_access
 from app.services import scheduling
 from app.services.common import paginate
+from app.services.errors import NotFoundError
 
 VACCINATION_SOON = timedelta(days=30)
 
@@ -65,12 +66,32 @@ def _unmarked():
     )
 
 
+def _cancelled(actor: User):
+    """Прийоми, скасовані деактивацією акаунта, які ще не минули й про які лікар не натиснув «Зрозуміло»."""
+    return (
+        Appointment.vet_id == actor.id,
+        Appointment.vet_notice.is_(True),
+        Appointment.starts_at > scheduling.now(),
+    )
+
+
+def acknowledge_cancelled(db: Session, actor: User, appointment_id: int) -> None:
+    appointment = db.scalar(
+        select(Appointment).where(Appointment.id == appointment_id, Appointment.vet_id == actor.id)
+    )
+    if appointment is None:
+        raise NotFoundError("Прийом не знайдено")
+    appointment.vet_notice = False
+    db.flush()
+
+
 def attention(db: Session, actor: User) -> dict:
     """Що потребує уваги лікаря: лічильники для вкладки «Розклад» і дзвіночка.
 
     - незакриті прийоми: його SCHEDULED, що вже закінчились (статус автоматично не змінюється);
     - пацієнти, яким потрібен план: його пацієнти із записом «потрібен план» без плану;
-    - пропущені процедури: у активних планах його пацієнтів — SKIPPED або не відмічені вчасно (`_unmarked`).
+    - пропущені процедури: у активних планах його пацієнтів — SKIPPED або не відмічені вчасно (`_unmarked`);
+    - прийоми, скасовані через деактивацію акаунта власника, поки лікар їх не переглянув (`_cancelled`).
     """
     now = scheduling.now()
     unclosed = db.scalar(
@@ -94,16 +115,18 @@ def attention(db: Session, actor: User) -> dict:
             ),
         )
     )
+    cancelled = db.scalar(select(func.count(Appointment.id)).where(*_cancelled(actor)))
     return {
         "unclosed_appointments": unclosed,
         "patients_need_plan": need_plan,
         "missed_procedures": missed,
-        "total": unclosed + need_plan + missed,
+        "cancelled_visits": cancelled,
+        "total": unclosed + need_plan + missed + cancelled,
     }
 
 
 def attention_items(db: Session, actor: User) -> dict:
-    """Ті самі три групи, що й у `attention`, але зі списком: прийоми, записи без плану, плани з пропусками."""
+    """Ті самі групи, що й у `attention`, але зі списком."""
     now = scheduling.now()
     unclosed = db.execute(
         select(Appointment.id, Pet.id, Pet.name, Service.name, Appointment.starts_at)
@@ -146,7 +169,18 @@ def attention_items(db: Session, actor: User) -> dict:
         .group_by(TreatmentPlan.id, TreatmentPlan.title, Pet.id, Pet.name)
         .order_by(Pet.name)
     ).all()
+    cancelled = db.execute(
+        select(Appointment.id, Pet.id, Pet.name, Service.name, Appointment.starts_at)
+        .join(Pet, Appointment.pet_id == Pet.id)
+        .join(Service, Appointment.service_id == Service.id, isouter=True)
+        .where(*_cancelled(actor))
+        .order_by(Appointment.starts_at)
+    ).all()
     return {
+        "cancelled": [
+            {"appointment_id": a, "pet_id": p, "pet_name": n, "service": s, "starts_at": t}
+            for a, p, n, s, t in cancelled
+        ],
         "unclosed": [
             {"appointment_id": a, "pet_id": p, "pet_name": n, "service": s, "starts_at": t}
             for a, p, n, s, t in unclosed

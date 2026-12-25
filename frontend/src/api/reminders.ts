@@ -62,6 +62,10 @@ export const fetchSent = () =>
     `/reminders?status=SENT&status=FAILED&newest_first=true&date_from=${encodeURIComponent(new Date(Date.now() - 30 * DAY).toISOString())}`,
   )
 
+/** Найближчі заплановані (від найранішого); для картки на головній вистачає першої сторінки. */
+export const fetchNearest = (petId: number | null) =>
+  request<{ items: Reminder[] }>(`/reminders?status=PENDING&limit=50${petId === null ? '' : `&pet_id=${petId}`}`).then((page) => page.items)
+
 /** Нагадування власнику про один прийом: канал, статус, час */
 export const fetchAppointmentReminders = (appointmentId: number) => list<Reminder>(`/reminders?appointment_id=${appointmentId}`)
 

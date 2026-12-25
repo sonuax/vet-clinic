@@ -34,7 +34,7 @@ export function AppLayout() {
   return (
     <div className="shell">
       <header className="topbar">
-        <Link to={tabUrl(user.role, '')}>
+        <Link to={tabUrl(user.role, '')} aria-label="VetConnect — головна">
           <Logo accent />
         </Link>
         <span className="topbar-spacer" />
@@ -53,14 +53,17 @@ export function AppLayout() {
           </Link>
         )}
         <div className="user-menu">
-          <button className="user-button" aria-label={`Меню: ${user.full_name}`} aria-expanded={menuOpen} onClick={() => setMenuOpen(!menuOpen)}>
-            <span className="avatar">{initials}</span>
+          {/* назва береться з видимого тексту (WCAG 2.5.3): ім'я + прихований хвіст; ініціали декоративні */}
+          <button className="user-button" aria-expanded={menuOpen} onClick={() => setMenuOpen(!menuOpen)}>
+            <span className="avatar" aria-hidden="true">{initials}</span>
             <span className="user-name">{words[0]}</span>
+            <span className="sr-only">{words.slice(1).join(' ')}, меню користувача</span>
           </button>
           {menuOpen && (
             <div className="user-popup">
               <span className="small">{user.full_name}</span>
               <span className="small muted">{user.email}</span>
+              {user.role === 'OWNER' && <Link className="btn btn-secondary" to="/owner/profile" onClick={() => setMenuOpen(false)}>Профіль</Link>}
               <button className="btn btn-secondary" onClick={logout}>
                 Вийти
               </button>
@@ -71,10 +74,11 @@ export function AppLayout() {
 
       <nav className="tabs">
         {tabs.map((tab) => (
-          <NavLink key={tab.path} className="tab" to={tabUrl(user.role, tab.path)} end={!tab.path} title={tab.label} aria-label={tab.label}>
+          <NavLink key={tab.path} className="tab" to={tabUrl(user.role, tab.path)} end={!tab.path} title={tab.label}>
             <span className="tab-icon"><img src={tab.icon} alt="" /></span>
             <span className="tab-label">{tab.label}</span>
-            <span className="tab-short">{tab.short ?? tab.label}</span>
+            {/* назва вкладки для екранних читачів — завжди повна tab-label (вона лише ховається з очей), коротка — декоративна */}
+            <span className="tab-short" aria-hidden="true">{tab.short ?? tab.label}</span>
             {user.role === 'VET' && !tab.path && attention.unclosed_appointments > 0 && (
               <span className="bell-badge tab-badge" aria-label={`Незакритих прийомів: ${attention.unclosed_appointments}`}>
                 {attention.unclosed_appointments}

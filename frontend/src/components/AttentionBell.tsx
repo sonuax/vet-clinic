@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { acknowledgeCancelled } from '../api/clinic'
 import bell from '../assets/tab-bell.svg'
 import { dayKey, shortDate, timeLabel } from '../pages/owner/schedule'
-import { useAttention, useAttentionItems } from './useAttention'
+import { notifyAttentionChanged, useAttention, useAttentionItems } from './useAttention'
 
 /**
- * Дзвіночок лікаря: рахує незакриті прийоми, пацієнтів без плану й пропущені процедури;
+ * Дзвіночок лікаря: рахує незакриті прийоми, пацієнтів без плану, пропущені процедури й прийоми, скасовані через деактивацію акаунта;
  * по кліку відкриває список цих справ, кожна справа веде туди, де її можна зробити.
  */
 export function AttentionBell() {
@@ -28,7 +29,7 @@ export function AttentionBell() {
 
   const label = attention.total ? `Потребують дій: ${attention.total}` : 'Усе закрито'
   const close = () => setOpen(false)
-  const empty = !items.unclosed.length && !items.need_plan.length && !items.missed.length
+  const empty = !items.unclosed.length && !items.need_plan.length && !items.missed.length && !items.cancelled.length
 
   return (
     <div className="bell-box" ref={box}>
@@ -39,6 +40,31 @@ export function AttentionBell() {
       {open && (
         <div className="bell-popup" role="region" aria-label="Потребують дій">
           {empty && <p className="small muted">Усе закрито: незакритих прийомів, пацієнтів без плану й пропущених процедур немає.</p>}
+          {items.cancelled.length > 0 && (
+            <section>
+              <h3 className="small">Скасовано: власник деактивував акаунт</h3>
+              <ul>
+                {items.cancelled.map((item) => {
+                  const at = new Date(item.starts_at)
+                  return (
+                    <li key={item.appointment_id} className="bell-notice">
+                      <span>
+                        <strong>{item.pet_name}</strong>
+                        <span className="small muted">{shortDate(at)} {timeLabel(at)}{item.service ? ` · ${item.service}` : ''}</span>
+                      </span>
+                      <button
+                        className="text-button small"
+                        aria-label={`Зрозуміло: ${item.pet_name}, ${shortDate(at)} ${timeLabel(at)}`}
+                        onClick={() => acknowledgeCancelled(item.appointment_id).then(notifyAttentionChanged).catch(() => undefined)}
+                      >
+                        Зрозуміло
+                      </button>
+                    </li>
+                  )
+                })}
+              </ul>
+            </section>
+          )}
           {items.unclosed.length > 0 && (
             <section>
               <h3 className="small">Незакриті прийоми</h3>

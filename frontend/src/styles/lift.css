@@ -1,0 +1,14 @@
+/* Підняття клікабельних карток: лендинг, вибір послуги, лікаря й тварини у формі запису.
+   Тінь вужча за картку й коротша за проміжок між картками лендингу (20px), щоб не лягала смугою на сусідню картку.
+   Вибрана (aria-pressed) і неактивна (disabled) картки не піднімаються; :where не змінює ваги селектора */
+.lift { position: relative; transition: box-shadow 200ms ease, transform 200ms ease; }
+.lift:where(:not([aria-pressed='true'], :disabled)):hover,
+button.lift:where(:not([aria-pressed='true'], :disabled)):focus-visible { box-shadow: 0 10px 18px -10px rgb(8 88 106 / 0.35); transform: translateY(-3px); }
+/* прозорий запас під піднятою карткою: інакше біля нижнього краю курсор випадає з неї і вона тремтить */
+:is(a, button).lift:where(:not([aria-pressed='true'], :disabled)):hover::after { content: ''; position: absolute; top: 100%; left: 0; right: 0; height: 4px; }
+.lift:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.lift:disabled { cursor: not-allowed; }
+/* не посилання: лише тінь */
+.lift--static:hover { box-shadow: 0 14px 36px rgb(8 88 106 / 0.14); transform: none; }
+@media (hover: none) { .lift:hover, button.lift:focus-visible { transform: none; box-shadow: none; } }
+@media (prefers-reduced-motion: reduce) { .lift, .lift:hover, button.lift:focus-visible { transition: none; transform: none; } }

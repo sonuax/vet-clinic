@@ -1,4 +1,4 @@
-import { request } from './client'
+import { request, requestVoid } from './client'
 
 export type Role = 'ADMIN' | 'VET' | 'OWNER'
 
@@ -9,6 +9,10 @@ export interface User {
   phone: string | null
   role: Role
   is_active: boolean
+  /** акаунт закрив сам власник; дані стерто; є відкритий запит на видалення даних */
+  deactivated_at: string | null
+  anonymized_at: string | null
+  deletion_requested_at: string | null
   notify_email: boolean
   notify_telegram: boolean
   telegram_connected: boolean
@@ -49,3 +53,10 @@ export const telegramLink = () =>
   request<{ url: string; expires_at: string }>('/auth/me/telegram/link', { method: 'POST' })
 
 export const telegramDisconnect = () => request<User>('/auth/me/telegram', { method: 'DELETE' })
+
+const post = (body: unknown) => ({ ...patch(body), method: 'POST' })
+
+/** Закриває акаунт власника; усі токени стають недійсними */
+export const deactivate = (password: string) => requestVoid('/auth/me/deactivate', post({ password }))
+export const requestDeletion = (password: string) => request<User>('/auth/me/deletion-request', post({ password }))
+export const withdrawDeletion = () => request<User>('/auth/me/deletion-request', { method: 'DELETE' })

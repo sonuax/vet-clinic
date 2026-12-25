@@ -21,7 +21,7 @@ export function useOwnerData() {
       api.fetchUpcomingAppointments(new Date()),
       api.fetchActivePlans(),
       api.fetchServices(),
-      api.fetchVets(),
+      api.fetchVetNames(),
       api.fetchProcedures(dayKey(new Date())),
     ])
       .then(([pets, appointments, plans, services, vets, procedures]) =>

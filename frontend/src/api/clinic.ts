@@ -21,7 +21,8 @@ export interface Pet {
   allergies: string[]
   chronic_conditions: string | null
   notes: string | null
-  owner: { full_name: string; email: string; phone: string | null }
+  /** email і телефон — null у знеособленого власника */
+  owner: { full_name: string; email: string | null; phone: string | null }
 }
 
 export type PetInput = Pick<Pet, 'name' | 'species_group' | 'species' | 'breed' | 'sex' | 'microchip' | 'birth_date' | 'allergies' | 'chronic_conditions' | 'notes'> & {
@@ -249,6 +250,8 @@ export const json = (method: string, body: unknown): RequestInit => ({
 export const fetchPets = () => list<Pet>('/pets')
 export const fetchServices = () => list<Service>('/services')
 export const fetchVets = () => list<Vet>('/users/vets')
+/** Разом із заблокованими: щоб у старих прийомах і записах лишалося ім'я лікаря */
+export const fetchVetNames = () => list<Vet>('/users/vets?include_blocked=true')
 /** Лікарі, які надають послугу й приймають вид цієї тварини */
 export const fetchEligibleVets = (serviceId: number, petId: number) =>
   list<Vet>(`/users/vets?service_id=${serviceId}&pet_id=${petId}`)
@@ -300,6 +303,8 @@ export interface Attention {
   unclosed_appointments: number
   patients_need_plan: number
   missed_procedures: number
+  /** прийоми, скасовані через деактивацію акаунта власника */
+  cancelled_visits: number
   total: number
 }
 
@@ -309,7 +314,10 @@ export interface AttentionItems {
   unclosed: { appointment_id: number; pet_id: number; pet_name: string; service: string | null; starts_at: string }[]
   need_plan: { pet_id: number; pet_name: string; record_id: number; can_plan: boolean }[]
   missed: { plan_id: number; plan_title: string; pet_id: number; pet_name: string; count: number; unmarked: number }[]
+  cancelled: { appointment_id: number; pet_id: number; pet_name: string; service: string | null; starts_at: string }[]
 }
+/** Лікар побачив, що прийом скасовано */
+export const acknowledgeCancelled = (id: number) => requestVoid(`/patients/attention/cancelled/${id}/ack`, { method: 'POST' })
 export const fetchAttentionItems = () => request<AttentionItems>('/patients/attention/items')
 
 export const fetchPatients = (params: { search: string; filter: PatientFilter | null; status: PatientStatus | null; limit: number; offset: number }) => {
