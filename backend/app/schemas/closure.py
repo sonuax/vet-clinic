@@ -70,17 +70,27 @@ class AffectedAppointment(BaseModel):
 
 
 class PublicService(ORMModel):
+    id: int
     name: str
     price: Decimal
+    duration_minutes: int
 
 
 class PublicVet(ORMModel):
+    id: int
     full_name: str
     specialization: str | None
+    # порожній список — приймає всі види
+    vet_species: list[str]
+    service_ids: list[int]
 
 
 class ClinicAbout(BaseModel):
-    """Відкриті дані про клініку для сторінки входу."""
+    """Відкриті дані про клініку для лендингу."""
 
     services: list[PublicService]
     vets: list[PublicVet]
+    # клініка зараз працює — до котрої; інакше None
+    open_until: dt.datetime | None
+    # клініка зараз зачинена — коли відчиниться; None, якщо працює або закрита надовго
+    opens_at: dt.datetime | None

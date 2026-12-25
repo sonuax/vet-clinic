@@ -1,0 +1,225 @@
+/* Лендинг клініки (макет «Лендинг VetConnect (1440)»). Класи з префіксом l-, щоб не перетинатися з кабінетами */
+html:has(.landing) { scroll-behavior: smooth; }
+@media (prefers-reduced-motion: reduce) { html:has(.landing) { scroll-behavior: auto; } }
+/* вміст до 1280px по центру; фон секцій на всю ширину */
+.landing { --side: max(80px, calc(50% - 640px)); overflow-wrap: normal; }
+.landing section { scroll-margin-top: 98px; }
+.landing h3, .landing p, .landing ul, .landing ol, .landing figure { margin: 0; }
+.landing ul, .landing ol { padding: 0; list-style: none; }
+
+/* підняття білих карток: тінь тонована --primary-dark */
+.lift { transition: box-shadow 200ms ease, transform 200ms ease; }
+.lift:hover { box-shadow: 0 14px 36px rgb(8 88 106 / 0.14), 0 2px 6px rgb(8 88 106 / 0.06); transform: translateY(-3px); }
+.lift:focus-within, .lift:focus-visible { box-shadow: 0 14px 36px rgb(8 88 106 / 0.14); outline: 2px solid var(--primary); outline-offset: 2px; }
+/* не посилання: лише тінь; фокус показують самі поля */
+.lift--static:hover { transform: none; }
+.lift--static:focus-within { outline: none; }
+@media (hover: none) { .lift:hover { transform: none; box-shadow: none; } }
+@media (prefers-reduced-motion: reduce) { .lift, .lift:hover { transition: none; transform: none; } }
+
+/* ---- шапка ---- */
+.l-header { position: sticky; top: 0; z-index: 10; display: flex; align-items: center; gap: 36px; min-height: 98px; padding: 22px var(--side); border-bottom: 1px solid transparent; background: var(--bg); transition: background 0.2s, border-color 0.2s; }
+.l-header.solid { border-color: var(--border); background: var(--surface); }
+.l-header .logo { font-size: 26px; color: var(--primary); }
+.l-nav { display: flex; flex: 1; gap: 30px; font-weight: 700; white-space: nowrap; }
+.l-nav a:hover { color: var(--primary); }
+.l-phone { color: var(--primary-dark); font-weight: 800; white-space: nowrap; }
+.landing .btn { white-space: nowrap; }
+.landing .l-outline { border: 2px solid var(--primary-dark); color: var(--primary-dark); }
+.landing .l-outline:hover { border-color: var(--primary); background: color-mix(in srgb, var(--primary-light) 35%, transparent); }
+.l-round { display: none; flex-shrink: 0; place-items: center; width: 44px; height: 44px; padding: 0; border: 1.5px solid var(--border); border-radius: 999px; background: var(--surface); color: var(--primary-dark); }
+.l-round svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.only-menu { display: none; }
+
+/* ---- перший екран ---- */
+.l-hero { position: relative; min-height: 620px; padding: 78px var(--side) 33px; overflow: hidden; background: var(--primary-light); }
+.l-photo > img { position: absolute; top: -10px; left: calc(50% - 120px); width: max(900px, calc(50% + 120px)); height: calc(100% + 20px); object-fit: cover; }
+.l-photo::before { content: ''; position: absolute; inset: 0; z-index: 1; background: linear-gradient(90deg, var(--primary-light) calc(50% - 144px), transparent calc(50% + 115px)); }
+.l-hero-text { position: relative; z-index: 2; display: flex; flex-direction: column; align-items: flex-start; gap: 22px; }
+.l-badge { display: inline-flex; align-items: center; gap: 8px; padding: 7px 16px 7px 14px; border-radius: 999px; background: var(--surface); color: var(--primary-dark); font-size: 14px; font-weight: 700; line-height: 19px; }
+.l-badge img { flex-shrink: 0; width: 8px; height: 8px; }
+.l-badge img.closed { filter: grayscale(1); }
+.l-hero h1 { font-size: min(96px, 6.67vw); line-height: 0.9; white-space: nowrap; }
+.l-lead { max-width: 600px; font-size: 20px; font-weight: 600; line-height: 1.45; }
+.l-actions { display: flex; flex-wrap: wrap; gap: 14px; padding-top: 4px; }
+.l-actions img { width: 18px; height: 18px; }
+.l-white { background: var(--surface); color: var(--primary-dark); }
+.l-stats { display: flex; flex-wrap: wrap; gap: 12px 36px; min-height: 75px; padding-top: 14px !important; color: var(--text-muted); font-size: 14px; font-weight: 700; }
+.l-stats b { display: block; margin-bottom: 2px; font-size: 44px; line-height: 0.9; }
+.l-telegram { position: absolute; right: max(40px, calc(50% - 630px)); bottom: 60px; z-index: 2; display: grid; justify-items: start; gap: 8px; padding: 16px 20px; border-radius: 22px; background: rgb(255 255 255 / 0.9); box-shadow: 0 12px 32px rgb(8 88 106 / 0.18); font-size: 15px; }
+.l-telegram strong { font-weight: 700; line-height: 20px; }
+.l-telegram-head { display: flex; align-items: center; gap: 8px; color: var(--primary-dark); font-size: 13px; font-weight: 900; }
+.l-telegram-head span { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 999px; background: var(--primary); }
+.l-telegram-actions { display: flex; gap: 8px; font-size: 13px; font-weight: 800; line-height: 18px; }
+.l-telegram-actions span { padding: 6px 14px; border: 1.5px solid var(--border); border-radius: 999px; color: var(--text-muted); }
+.l-telegram-actions span:first-child { border-color: var(--primary); background: var(--primary); color: var(--surface); }
+
+/* ---- спільне для секцій ---- */
+.l-section { padding: 96px var(--side); background: var(--bg); }
+.l-section.white { background: var(--surface); }
+.l-label { color: var(--accent); font-size: 14px; font-weight: 900; letter-spacing: 0.12em; line-height: 19px; text-transform: uppercase; }
+.l-section h2 { font-size: 64px; line-height: 0.9; }
+.l-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px 32px; margin-bottom: 40px; }
+.l-head h2 { margin-top: 10px; }
+.l-note { color: var(--text-muted); font-size: 17px; font-weight: 600; line-height: 1.4; }
+.l-tile { display: grid; flex-shrink: 0; place-items: center; width: 46px; height: 46px; border-radius: 16px; background: var(--primary-light); }
+
+/* ---- кроки ---- */
+.l-steps, .l-vets { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; }
+.l-step { display: flex; flex-direction: column; gap: 16px; padding: 30px 32px 34px; border-radius: 32px; background: var(--bg); }
+.l-step-head { display: flex; align-items: center; justify-content: space-between; }
+.l-step-head .display { color: var(--primary); font-size: 72px; line-height: 0.9; }
+.l-step .l-tile { width: 54px; height: 54px; border-radius: 18px; }
+.l-step:nth-child(even) .l-tile { background: var(--soft); }
+.l-step h3 { font-size: 24px; font-weight: 900; line-height: 33px; }
+.l-step p { color: var(--text-muted); font-weight: 600; line-height: 1.45; }
+
+/* ---- для власників ---- */
+.l-owners { display: grid; grid-template-columns: minmax(0, 696fr) minmax(0, 520fr); align-items: center; gap: 64px; }
+.l-owners h2 { margin: 26px 0; font-size: clamp(50px, calc(6.25vw - 30px), 57px); }
+.l-benefits { display: grid; gap: 26px; }
+.l-benefits li { display: flex; gap: 18px; }
+.l-benefits .l-tile { background: var(--surface); }
+.l-benefits h3 { font-size: 19px; font-weight: 900; line-height: 26px; }
+.l-benefits p { margin-top: 4px; color: var(--text-muted); font-size: 15px; font-weight: 600; line-height: 1.4; }
+.l-demo { display: grid; gap: 16px; padding: 26px 28px 28px; border-radius: 36px; background: var(--surface); box-shadow: 0 24px 48px rgb(8 88 106 / 0.12); }
+@media (hover: hover) { .l-demo:hover { box-shadow: 0 24px 56px rgb(8 88 106 / 0.2), 0 2px 6px rgb(8 88 106 / 0.06); } }
+@media (hover: none) { .l-demo:hover { box-shadow: 0 24px 48px rgb(8 88 106 / 0.12); } }
+.l-demo-pet { display: flex; align-items: center; gap: 14px; }
+.l-demo-pet img { width: 64px; height: 64px; border-radius: 20px; object-fit: cover; }
+.l-demo-pet strong { display: block; margin-bottom: 2px; font-size: 34px; line-height: 0.9; }
+.l-demo-pet span { color: var(--text-muted); font-size: 14px; font-weight: 600; }
+.l-demo-week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+.l-demo-week li { display: grid; justify-items: center; gap: 2px; padding: 8px 0; border-radius: 14px; background: var(--bg); color: var(--text-muted); font-size: 11px; font-weight: 700; line-height: 15px; }
+.l-demo-week b { color: var(--text); font-size: 20px; line-height: 0.9; }
+.l-demo-week .past, .l-demo-week .today { background: var(--primary); color: var(--primary-light); }
+.l-demo-week .today { background: var(--accent); }
+.l-demo-week .past b, .l-demo-week .today b { color: var(--surface); }
+.l-demo-dose, .l-demo-visit { display: flex; align-items: center; gap: 10px; padding: 11px 14px; border: 1.5px solid transparent; border-radius: 16px; background: var(--bg); font-size: 14px; font-weight: 600; line-height: 19px; }
+.l-demo-dose b { color: var(--text); font-size: 20px; line-height: 0.9; }
+.l-demo-dose.next { border-color: var(--accent); background: var(--surface); }
+.l-demo-visit { border-radius: 18px; background: color-mix(in srgb, var(--soft) 40%, transparent); color: var(--primary-dark); font-weight: 700; }
+
+/* ---- послуги ---- */
+.l-services { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; }
+.l-service, .l-service-all { display: flex; align-items: center; gap: 16px; min-height: 82px; padding: 18px 22px 18px 20px; border-radius: 24px; background: var(--bg); }
+.l-service:nth-child(even) .l-tile { background: var(--soft); }
+.l-service-name { flex: 1; min-width: 0; color: var(--text-muted); font-size: 14px; font-weight: 600; line-height: 19px; }
+.l-service h3 { margin-bottom: 2px; color: var(--text); font-size: 17px; font-weight: 900; line-height: 23px; }
+.l-service b { font-size: 32px; line-height: 0.9; white-space: nowrap; }
+.l-service-all { justify-content: center; gap: 12px; background: var(--primary); color: var(--surface); font-size: 18px; font-weight: 900; }
+.l-service-all .chev { width: 18px; height: 18px; }
+
+/* ---- лікарі ---- */
+.l-vet { display: flex; flex-direction: column; align-items: flex-start; gap: 14px; padding: 28px 28px 30px; border-radius: 32px; background: var(--surface); }
+.l-initials { padding: 18px 22px; border-radius: 999px; background: var(--primary-light); font-size: 36px; line-height: 0.9; }
+.l-vet:nth-child(even) .l-initials { background: var(--soft); }
+.l-vet h3 { font-size: 22px; font-weight: 900; line-height: 30px; }
+.l-vet p { color: var(--text-muted); font-size: 15px; font-weight: 600; line-height: 1.45; }
+.l-spec { padding: 5px 12px; border-radius: 999px; background: color-mix(in srgb, var(--accent) 10%, transparent); color: var(--accent); font-size: 14px; font-weight: 800; line-height: 19px; }
+.l-species { display: flex; flex-wrap: wrap; gap: 8px; margin-top: auto; color: var(--primary-dark); font-size: 13px; font-weight: 700; line-height: 18px; }
+.l-species span { padding: 5px 12px; border-radius: 999px; background: var(--bg); }
+
+/* ---- кабінет ---- */
+.l-cabinet { display: grid; grid-template-columns: minmax(0, 432fr) minmax(0, 470fr) minmax(0, 330fr); gap: 24px; background: var(--primary); color: var(--surface); }
+.l-cabinet .l-label { color: var(--primary-light); }
+.l-cabinet h2 { margin: 18px 0; color: inherit; font-size: min(72px, 5vw); }
+.l-cabinet-text { padding-right: 20px; }
+.l-cabinet-text > p:not(.l-label) { color: var(--primary-light); font-size: 18px; font-weight: 600; line-height: 1.45; }
+.l-cabinet-text ul { display: grid; gap: 18px; margin-top: 18px; }
+.l-cabinet-text li { display: flex; gap: 10px; font-weight: 700; line-height: 22px; }
+.l-cabinet-text li img { flex-shrink: 0; align-self: flex-start; margin-top: 2px; }
+.l-cabinet .login-card { align-self: stretch; width: auto; margin: 0; gap: 16px; padding: 34px 36px; border-radius: 36px; color: var(--text); }
+.l-cabinet .login-card h3 { font-size: min(52px, 3.6vw); line-height: 0.9; }
+.l-cabinet .login-card .btn { padding-block: 14px; }
+.l-new { display: flex; flex-direction: column; align-items: flex-start; gap: 14px; padding: 30px 32px; border-radius: 36px; background: var(--primary-light); color: var(--primary-dark); }
+.l-new > img { width: 84px; height: 84px; border: 4px solid var(--surface); border-radius: 999px; object-fit: cover; }
+.l-new h3 { font-size: min(44px, 3vw); line-height: 0.9; }
+.l-new p { font-size: 15px; font-weight: 600; line-height: 1.45; }
+.l-new .btn { align-self: stretch; margin-top: auto; padding-block: 14px; }
+/* на темному фоні рамка фокуса світла */
+.l-cabinet .l-new:focus-visible { outline-color: var(--surface); }
+
+/* ---- контакти й підвал ---- */
+.l-contacts { display: grid; grid-template-columns: minmax(0, 612fr) minmax(0, 620fr); gap: 48px; padding-block: 80px 56px; }
+.l-contacts h2 { margin: 20px 0; font-size: 60px; }
+.l-contacts ul { display: grid; gap: 20px; }
+.l-contacts li { display: flex; align-items: center; gap: 16px; color: var(--text-muted); font-size: 14px; font-weight: 600; line-height: 19px; }
+.l-contacts .l-tile { background: var(--bg); }
+.l-contacts strong { display: block; color: var(--text); font-size: 18px; font-weight: 900; line-height: 27px; }
+.l-contacts li a:hover { color: var(--primary); }
+.l-map { position: relative; display: grid; place-items: center; min-height: 320px; overflow: hidden; border-radius: 32px; background: var(--bg); }
+.l-map svg { position: absolute; inset: 0; width: 100%; height: 100%; fill: var(--surface); }
+.l-pin { position: relative; display: grid; justify-items: center; gap: 6px; color: var(--primary-dark); font-size: 14px; line-height: 19px; }
+.l-pin span { display: grid; place-items: center; width: 52px; height: 52px; border-radius: 999px; background: var(--accent); }
+.l-pin b { padding: 6px 14px; border-radius: 999px; background: var(--surface); font-weight: 900; }
+.l-map .btn { position: absolute; right: 16px; bottom: 16px; padding: 8px 18px; font-size: 14px; }
+.l-map .btn:hover { background: var(--surface); }
+.l-footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 32px; padding: 22px var(--side); background: var(--primary); color: var(--primary-light); font-size: 14px; font-weight: 600; line-height: 19px; }
+.l-footer a { text-decoration: underline; text-underline-offset: 2px; }
+.l-footer a:hover { color: var(--surface); }
+
+/* ---- 768–1279px ---- */
+@media (max-width: 1279.98px) {
+  .landing { --side: 40px; }
+  .landing section { scroll-margin-top: 84px; }
+  .l-header { gap: 12px; min-height: 76px; padding-block: 14px; }
+  .l-logo { margin-right: auto; }
+  .l-phone { display: none; }
+  .l-menu { display: grid; }
+  .l-nav { display: none; position: absolute; top: 100%; left: 0; right: 0; flex-direction: column; gap: 0; padding: 8px var(--side) 16px; border-bottom: 1px solid var(--border); background: var(--surface); }
+  .l-nav.open { display: flex; }
+  .l-nav a { padding: 12px 0; }
+  .only-menu:not(.only-phone) { display: block; color: var(--primary-dark); }
+
+  .l-hero { display: flex; flex-direction: column-reverse; gap: 32px; padding-block: 48px 40px; }
+  .l-hero h1 { font-size: clamp(38px, 8.4vw, 96px); }
+  .l-photo { position: relative; }
+  .l-photo::before { display: none; }
+  .l-photo > img { position: static; display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; border-radius: 32px; object-position: 70% 50%; }
+  .l-telegram { right: 24px; bottom: 24px; }
+
+  .l-section { padding-block: 72px; }
+  .l-section h2 { font-size: clamp(40px, 7vw, 64px); }
+  .l-steps, .l-vets, .l-services { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .l-service { gap: 12px; padding-inline: 16px; }
+  .l-service h3 { font-size: 16px; }
+  .l-service b { font-size: 28px; }
+  .l-owners { grid-template-columns: minmax(0, 1fr); gap: 48px; }
+  .l-demo { width: 100%; max-width: 560px; justify-self: center; }
+  .l-cabinet { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); }
+  .l-cabinet-text { grid-column: 1 / -1; padding: 0 0 16px; }
+  .l-cabinet .login-card { padding: 30px 28px; }
+  .l-cabinet .login-card h3, .l-new h3 { font-size: clamp(38px, 4.6vw, 48px); }
+}
+
+/* ---- < 768px ---- */
+@media (max-width: 767.98px) {
+  .landing { --side: 16px; }
+  .l-header { gap: 8px; min-height: 68px; padding-block: 12px; }
+  .l-header .logo-text, .landing .l-enter { display: none; }
+  .l-call { display: grid; }
+  .only-menu.only-phone { display: block; color: var(--primary-dark); }
+  .only-menu:not(.only-phone) { display: none; }
+
+  .l-hero { gap: 28px; padding-block: 28px 24px; }
+  .l-hero-text { gap: 18px; }
+  .l-badge { border-radius: 20px; }
+  .l-hero h1 { font-size: clamp(38px, 12.6vw, 84px); white-space: normal; }
+  .l-lead { font-size: 17px; }
+  .l-stats { flex-wrap: nowrap; gap: 20px; }
+  .l-photo > img { aspect-ratio: 4 / 3; border-radius: 24px; }
+  /* картка — під фото з невеликим напуском, щоб не закривала тварин */
+  .l-telegram { position: relative; right: auto; bottom: auto; width: auto; margin: -28px 12px 0; background: var(--surface); }
+
+  .l-section { padding-block: 56px; }
+  .l-section h2 { font-size: clamp(38px, 11vw, 60px); }
+  .l-head { margin-bottom: 28px; }
+  .l-note br, .l-owners h2 br { display: none; }
+  .l-steps, .l-vets, .l-services, .l-cabinet, .l-contacts { grid-template-columns: minmax(0, 1fr); }
+  .l-step { padding: 24px; }
+  .l-demo { gap: 12px; padding: 20px; border-radius: 28px; }
+  .l-demo-week { gap: 4px; }
+  .l-cabinet .login-card, .l-new { padding: 24px 20px; border-radius: 28px; }
+  .l-contacts { gap: 32px; }
+}

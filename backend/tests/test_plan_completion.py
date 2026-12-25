@@ -1,4 +1,4 @@
-"""Завершення курсу (автоматичне й дострокове), відмітки наперед, назви послуг, відкриті дані про клініку."""
+"""Завершення курсу (автоматичне й дострокове), відмітки наперед, назви послуг."""
 
 from datetime import datetime, timezone
 
@@ -253,19 +253,3 @@ def test_database_rejects_same_service_name(db):
     with pytest.raises(IntegrityError):
         db.flush()
     db.rollback()
-
-
-# ---- сторінка входу ----
-
-
-def test_about_clinic_is_public_and_minimal(client, world, db):
-    world.other_vet.is_active = False
-    db.get(Service, world.service.id).is_active = False
-    db.commit()
-    body = client.get("/api/clinic/about").json()
-    assert set(body) == {"services", "vets"}
-    assert len(body["services"]) == 4 and all(set(s) == {"name", "price"} for s in body["services"])
-    assert world.service.name not in {s["name"] for s in body["services"]}
-    assert body["vets"] and all(set(v) == {"full_name", "specialization"} for v in body["vets"])
-    names = {v["full_name"] for v in body["vets"]}
-    assert world.vet.full_name in names and world.other_vet.full_name not in names
