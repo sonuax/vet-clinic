@@ -4,13 +4,19 @@ from fastapi import APIRouter, Depends
 
 from app.core.deps import AdminUser, DbSession, PageParams, PathId, require_roles
 from app.models import User, UserRole
-from app.schemas.closure import AbsenceCreate, AbsenceRead, AffectedAppointment, ClosureCreate, ClosureRead
+from app.schemas.closure import AbsenceCreate, AbsenceRead, AffectedAppointment, ClinicAbout, ClosureCreate, ClosureRead
 from app.schemas.common import Page
-from app.services import closures
+from app.services import catalog, closures, users
 
 router = APIRouter(prefix="/clinic", tags=["clinic schedule"])
 
 StaffUser = Annotated[User, Depends(require_roles(UserRole.ADMIN, UserRole.VET))]
+
+
+@router.get("/about", response_model=ClinicAbout)
+def about(db: DbSession):
+    """Для сторінки входу, без токена: лише послуги з цінами, імена й спеціалізації лікарів."""
+    return {"services": catalog.popular_services(db), "vets": users.public_vets(db)}
 
 
 @router.get("/closures", response_model=Page[ClosureRead])

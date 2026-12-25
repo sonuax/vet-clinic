@@ -148,6 +148,7 @@
 .now-panel .form-actions .btn { flex: 1 1 auto; }
 .record-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
 .plan-close { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
+.early-finish { display: grid; gap: 12px; width: 100%; max-width: 560px; }
 .place-row .row-body > * { display: block; }
 @media (max-width: 599.98px) {
   .needs-actions { flex-direction: column-reverse; align-items: stretch; gap: 2px; }
@@ -175,3 +176,6 @@
 .mark-legend div { display: inline-flex; align-items: center; gap: 8px; }
 .mark-legend dt { margin: 0; }
 .mark-legend img { width: 16px; height: 16px; }
+
+/* «Завершити зараз?»: минуло менше половини тривалості послуги */
+.early-visit { display: grid; gap: 12px; padding: 16px; border-radius: 16px; background: color-mix(in srgb, var(--accent) 6%, transparent); }

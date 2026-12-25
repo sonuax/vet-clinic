@@ -96,3 +96,5 @@ class ReminderKind(StrEnum):
     # повідомлення одразу: клініка скасувала прийом або передала іншому лікарю
     VISIT_CANCELLED = "VISIT_CANCELLED"
     VISIT_MOVED = "VISIT_MOVED"
+    # одразу: курс лікування завершено (усі процедури відмічено або лікар завершив достроково)
+    PLAN_COMPLETED = "PLAN_COMPLETED"

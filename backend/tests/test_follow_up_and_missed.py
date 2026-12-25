@@ -162,12 +162,13 @@ def test_first_dose_cannot_be_in_the_past(client, clinical, travel):
     assert client.patch(item, json={"interval_hours": 24, "first_dose_at": FIRST}, headers=vet).status_code == 200
 
 
-def test_missed_dose_is_appended_and_removed(client, clinical, db):
+def test_missed_dose_is_appended_and_removed(client, clinical, db, travel):
     world = clinical
     plan = create(client, world, rx(dose_mg_per_kg=10)).json()
     assert plan["prescriptions"][0]["on_missed"] == "APPEND"
     base = ["10 08", "10 20", "11 08", "11 20"]
     assert times(client, world) == base
+    travel("2027-01-10T07:00:00")
     first, second = procedures(client, world)[:2]
     for _ in range(2):  # повторна відмітка другої процедури не додає
         assert mark(client, world, first, "SKIPPED").status_code == 200
@@ -188,12 +189,14 @@ def test_missed_dose_is_appended_and_removed(client, clinical, db):
     assert times(client, world) == base
 
 
-def test_marked_extra_blocks_undo(client, clinical):
+def test_marked_extra_blocks_undo(client, clinical, travel):
     world = clinical
     create(client, world, rx())
-    first = procedures(client, world)[0]
+    first = procedures(client, world)[-1]  # 11.01: 12.01 ще можна змінити
+    travel("2027-01-11T20:05:00")
     mark(client, world, first, "SKIPPED")
     extra = procedures(client, world)[-1]
+    travel("2027-01-12T08:05:00")
     assert mark(client, world, extra, "DONE").status_code == 200
     assert mark(client, world, first, "PLANNED").status_code == 409
     assert next(p for p in procedures(client, world) if p["id"] == first["id"])["status"] == "SKIPPED"
@@ -202,12 +205,13 @@ def test_marked_extra_blocks_undo(client, clinical):
     assert len(procedures(client, world)) == 4
 
 
-def test_missed_dose_default_adds_nothing(client, clinical):
+def test_missed_dose_default_adds_nothing(client, clinical, travel):
     world = clinical
     item = rx()
     del item["on_missed"]
     assert create(client, world, item).json()["prescriptions"][0]["on_missed"] == "NONE"
-    mark(client, world, procedures(client, world)[0], "SKIPPED")
+    travel("2027-01-10T07:00:00")
+    assert mark(client, world, procedures(client, world)[0], "SKIPPED").status_code == 200
     assert len(procedures(client, world)) == 4
 
 
@@ -228,22 +232,24 @@ def test_late_mark_never_appends_into_the_past(client, clinical, travel):
     assert times(client, world)[-1] == "12 20"
 
 
-def test_regenerate_keeps_appended_dose(client, clinical):
+def test_regenerate_keeps_appended_dose(client, clinical, travel):
     world = clinical
     plan = create(client, world, rx()).json()
+    travel("2027-01-10T07:00:00")
     mark(client, world, procedures(client, world)[0], "SKIPPED")
     url = f"/api/treatment-plans/{plan['id']}/prescriptions/{plan['prescriptions'][0]['id']}"
     assert client.patch(url, json={"duration_days": 1}, headers=world.auth["vet"]).status_code == 200
     assert times(client, world) == ["10 08", "10 20", "11 08"]
 
 
-def test_cancel_and_delete_plan(client, clinical, db):
+def test_cancel_and_delete_plan(client, clinical, db, travel):
     world, vet = clinical, clinical.auth["vet"]
     clean = create(client, world, rx()).json()
     assert client.delete(f"/api/treatment-plans/{clean['id']}", headers=vet).status_code == 204
     plan = create(client, world, rx()).json()
     url = f"/api/treatment-plans/{plan['id']}"
     first, second = procedures(client, world)[:2]
+    travel("2027-01-10T07:00:00")
     mark(client, world, first, "DONE")
     assert client.delete(url, headers=vet).status_code == 409
     assert client.patch(url, json={"status": "CANCELLED"}, headers=vet).json()["status"] == "CANCELLED"

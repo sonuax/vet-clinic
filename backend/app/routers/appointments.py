@@ -73,7 +73,7 @@ def update_appointment(
     appointment = appointments.update_appointment(db, actor, appointment_id, data)
     db.commit()
     # після commit: власник отримує звістку про скасування чи передачу одразу, а не за розкладом
-    reminders.send_notices(db, appointment.id)
+    reminders.send_notices(db, appointment_id=appointment.id)
     return appointment
 
 

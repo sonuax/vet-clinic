@@ -85,7 +85,7 @@ def test_record_completes_appointment_and_updates_weight(client, world, clinical
     assert saved["status"] == "COMPLETED"
     assert client.get(f"/api/pets/{world.pet.id}", headers=headers).json()["weight_kg"] == "6.00"
     doses = client.get("/api/treatment-procedures", headers=headers).json()["items"]
-    assert {dose["dose_mg"] for dose in doses} == {"60.0"}
+    assert {dose["dose_mg"] for dose in doses} == {"60.00"}
 
 
 def test_record_needs_started_and_not_cancelled_appointment(client, world, appointment, clock):

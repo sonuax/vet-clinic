@@ -10,8 +10,10 @@ from app.models.enums import ReminderChannel, ReminderKind, ReminderStatus
 class Reminder(Base):
     __tablename__ = "reminders"
     __table_args__ = (
-        # нагадування стосується або прийому, або процедури, або нічого (довільне)
-        CheckConstraint("num_nonnulls(appointment_id, procedure_id, medical_record_id) <= 1", name="single_source"),
+        # нагадування стосується одного: прийому, процедури, медичного запису або плану лікування
+        CheckConstraint(
+            "num_nonnulls(appointment_id, procedure_id, medical_record_id, plan_id) <= 1", name="single_source"
+        ),
         Index("ix_reminders_status_remind_at", "status", "remind_at"),
         Index("ix_reminders_user_id_channel_status", "user_id", "channel", "status"),
     )
@@ -26,6 +28,9 @@ class Reminder(Base):
     )
     medical_record_id: Mapped[int | None] = mapped_column(
         ForeignKey("medical_records.id", ondelete="CASCADE"), index=True
+    )
+    plan_id: Mapped[int | None] = mapped_column(
+        ForeignKey("treatment_plans.id", ondelete="CASCADE"), index=True
     )
     kind: Mapped[ReminderKind] = mapped_column(str_enum(ReminderKind))
     message: Mapped[str] = mapped_column(String(500))
@@ -51,3 +56,4 @@ class Reminder(Base):
     appointment: Mapped["Appointment | None"] = relationship()
     procedure: Mapped["TreatmentProcedure | None"] = relationship()
     medical_record: Mapped["MedicalRecord | None"] = relationship()
+    plan: Mapped["TreatmentPlan | None"] = relationship()

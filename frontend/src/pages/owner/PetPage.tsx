@@ -18,7 +18,7 @@ import '../../styles/owner.css'
 import '../../styles/pages.css'
 import { PetPhoto } from './PetPhoto'
 import {
-  addDays, courseProgress, dayKey, dayLabel, fromKey, fullDate, longDate, markedBy, monday, number, shortDate, timeLabel, weekdayLabel, followUpUrl, visitSummary, visitStatus, intervalLabel,
+  addDays, courseProgress, dayKey, dayLabel, fromKey, fullDate, longDate, markedBy, monday, number, shortDate, timeLabel, weekdayLabel, followUpUrl, visitSummary, visitStatus, intervalLabel, canChangeMark,
 } from './schedule'
 import { MarkIcon } from '../../components/owner/MarkIcon'
 import { MarkChange } from '../../components/owner/MarkChange'
@@ -42,7 +42,12 @@ export default function PetPage() {
   // ключ форми: кожне відкриття починається з чистого стану
   const [formVersion, setFormVersion] = useState(0)
   const navigate = useNavigate()
-  const { procedures, setProcedures, saving, markError, complete } = useMarkDone([], () => api.fetchPetProcedures(petId))
+  const { procedures, setProcedures, saving, markError, complete } = useMarkDone([], async () => {
+    // остання відмітка завершує план, скасована — знову відкриває
+    const [doses, plans] = await Promise.all([api.fetchPetProcedures(petId), api.fetchPlans()])
+    setData((current) => current && { ...current, plans: plans.filter((plan) => plan.pet_id === petId) })
+    return doses
+  })
 
   useEffect(() => {
     let cancelled = false
@@ -73,8 +78,12 @@ export default function PetPage() {
   if (!data || data.pet.id !== petId) return <p className="muted">Завантаження…</p>
 
   const { pet, plans, vets } = data
-  const active = plans.filter((plan) => plan.status === 'ACTIVE' && plan.prescriptions.some((item) => item.kind !== 'VACCINATION'))
-  const finished = plans.filter((plan) => plan.status !== 'ACTIVE')
+  // щойно завершений курс лишається на місці, поки його відмітки ще можна виправити
+  const shown = (plan: api.TreatmentPlan) =>
+    plan.status === 'ACTIVE' ||
+    (plan.status === 'COMPLETED' && procedures.some((dose) => dose.plan_id === plan.id && canChangeMark(dose)))
+  const active = plans.filter((plan) => shown(plan) && plan.prescriptions.some((item) => item.kind !== 'VACCINATION'))
+  const finished = plans.filter((plan) => plan.status !== 'ACTIVE' && !active.includes(plan))
   // останній огляд чи процедура задає повторний огляд: новіший запис без дати знімає рекомендацію
   const latest = data.records
     .filter((record) => record.record_type === 'EXAM' || record.follow_up_date)
@@ -163,7 +172,7 @@ export default function PetPage() {
                 <li key={plan.id}>
                   <strong>{plan.title}</strong>
                   <p className="small muted">
-                    {vetName(plan.vet_id)} · з {longDate(fromKey(plan.start_date))} · {plan.status === 'COMPLETED' ? 'завершено' : 'скасовано'}
+                    {vetName(plan.vet_id)} · з {longDate(fromKey(plan.start_date))} · {plan.status === 'CANCELLED' ? 'скасовано' : plan.close_reason ? `завершено достроково: ${plan.close_reason}` : 'завершено'}
                   </p>
                 </li>
               ))}
@@ -228,6 +237,7 @@ function Course({ plan, vet, doses, saving, onDone }: CourseProps) {
         <h2 className="block-title">Курс лікування</h2>
         <span className="small muted">
           {plan.title} · {vet}
+          {plan.status === 'COMPLETED' && ' · курс завершено'}
           {progress && ` · ${longDate(fromKey(progress.start))} — ${longDate(fromKey(progress.end))}`}
         </span>
       </div>

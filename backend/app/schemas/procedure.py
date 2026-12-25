@@ -38,6 +38,8 @@ class ProcedureRead(Dose):
     # хто відмітив: ім'я й роль (власник чи лікар)
     completed_by_name: str | None
     completed_by_role: UserRole | None
+    # план скасовано або завершено достроково: відмітки вже не змінюються
+    plan_closed: bool
 
 
 class ProcedureMark(InputModel):

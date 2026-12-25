@@ -7,7 +7,7 @@ from app.core.deps import ClinicalUser, DbSession, PageParams, PathId, QueryId
 from app.models import TreatmentPlanStatus
 from app.schemas.common import Page
 from app.schemas.procedure import ProcedureMark, ProcedureRead
-from app.services import treatment_schedule
+from app.services import reminders, treatment_schedule
 
 router = APIRouter(prefix="/treatment-procedures", tags=["treatment-procedures"])
 
@@ -23,7 +23,7 @@ def list_procedures(
     day: Day = None,
     pet_id: QueryId = None,
     plan_id: QueryId = None,
-    plan_status: TreatmentPlanStatus | None = None,
+    plan_status: Annotated[list[TreatmentPlanStatus] | None, Query()] = None,
 ):
     return treatment_schedule.list_procedures(
         db,
@@ -43,4 +43,6 @@ def mark_procedure(
 ):
     procedure = treatment_schedule.mark(db, actor, procedure_id, data.status, data.completed_at)
     db.commit()
+    # остання відмітка завершує план: власник отримує звістку одразу
+    reminders.send_notices(db, plan_id=procedure.plan_id)
     return procedure

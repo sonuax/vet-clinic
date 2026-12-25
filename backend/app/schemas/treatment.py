@@ -85,6 +85,8 @@ class TreatmentPlanUpdate(PatchModel):
     start_date: date | None = None
     end_date: date | None = None
     status: TreatmentPlanStatus | None = None
+    # обов'язкова разом зі статусом COMPLETED (дострокове завершення)
+    close_reason: Str255 | None = None
 
 
 class TreatmentPlanRead(ORMModel):
@@ -97,4 +99,6 @@ class TreatmentPlanRead(ORMModel):
     start_date: date
     end_date: date | None
     status: TreatmentPlanStatus
+    # не порожня лише в плану, завершеного лікарем достроково
+    close_reason: str | None
     prescriptions: list[PrescriptionRead]

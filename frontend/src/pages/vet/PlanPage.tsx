@@ -21,7 +21,8 @@ export default function PlanPage() {
   const planId = Number(useParams().planId)
   const [data, setData] = useState<Data | null>(null)
   const [error, setError] = useState('')
-  const [asking, setAsking] = useState(false)
+  const [asking, setAsking] = useState<'close' | 'early' | null>(null)
+  const [reason, setReason] = useState('')
   const [busy, setBusy] = useState(false)
   const [actionError, setActionError] = useState('')
   const navigate = useNavigate()
@@ -47,26 +48,28 @@ export default function PlanPage() {
   // без відміток план можна видалити зовсім; з відмітками він лише скасовується й лишається в історії
   const removable = marked === 0
   const cancelled = plan.status === 'CANCELLED'
+  const early = plan.close_reason !== null
 
   async function refresh() {
     const [fresh, items] = await Promise.all([api.fetchPlan(planId), api.fetchPlanProcedures(planId)])
     setData((current) => current && { ...current, plan: fresh, procedures: items })
   }
 
-  async function finishPlan() {
+  async function closePlan() {
     setBusy(true)
     setActionError('')
     try {
-      if (removable) {
+      if (asking === 'close' && removable) {
         await api.deletePlan(plan.id)
         notifyAttentionChanged()
         navigate('/vet/plans', { replace: true })
         return
       }
-      await api.cancelPlan(plan.id)
+      if (asking === 'early') await api.finishPlanEarly(plan.id, reason.trim())
+      else await api.cancelPlan(plan.id)
       notifyAttentionChanged()
       await refresh()
-      setAsking(false)
+      setAsking(null)
     } catch (err) {
       setActionError(err instanceof Error ? err.message : 'Не вдалося змінити план')
     } finally {
@@ -93,11 +96,35 @@ export default function PlanPage() {
       </div>
       <p className="small muted">
         Відмічено {marked} з {procedures.length}.{' '}
-        {cancelled ? 'План скасовано: невідмічені процедури та їхні нагадування скасовано.' : 'Майбутні дні відмічати не можна. Процедури вдома відмічає власник, у клініці — лікар.'}
+        {cancelled
+          ? 'План скасовано: невідмічені процедури та їхні нагадування скасовано.'
+          : early
+            ? `План завершено достроково, причина: ${plan.close_reason}. Невідмічені процедури та їхні нагадування скасовано.`
+            : plan.status === 'COMPLETED'
+              ? 'Усі процедури відмічено, план завершено. Якщо скасувати відмітку, він знову стане активним.'
+              : 'Майбутні дні відмічати не можна. Процедури вдома відмічає власник, у клініці — лікар.'}
       </p>
       {(removable || plan.status === 'ACTIVE') && (
         <div className="plan-close">
-          {asking ? (
+          {asking === 'early' ? (
+            <form
+              className="early-finish"
+              onSubmit={(event) => {
+                event.preventDefault()
+                closePlan()
+              }}
+            >
+              <p>Завершити план достроково? Невідмічені процедури та їхні нагадування буде скасовано, змінити план уже не можна.</p>
+              <label className="field">
+                Причина (її побачить власник)
+                <input value={reason} onChange={(event) => setReason(event.target.value)} required maxLength={255} pattern=".*\S.*" autoFocus />
+              </label>
+              <span className="confirm">
+                <button className="btn btn-primary a-small" disabled={busy || !reason.trim()}>Так, завершити</button>
+                <button type="button" className="btn btn-secondary a-small" disabled={busy} onClick={() => setAsking(null)}>Ні</button>
+              </span>
+            </form>
+          ) : asking ? (
             <>
               <p>
                 {removable
@@ -105,12 +132,17 @@ export default function PlanPage() {
                   : 'Скасувати план? Невідмічені процедури та їхні нагадування буде скасовано, відмічені лишаться в історії. Відновити план не можна.'}
               </p>
               <span className="confirm">
-                <button className="btn btn-accent a-small" disabled={busy} onClick={finishPlan}>{removable ? 'Так, видалити' : 'Так, скасувати'}</button>
-                <button className="btn btn-secondary a-small" disabled={busy} onClick={() => setAsking(false)}>Ні</button>
+                <button className="btn btn-accent a-small" disabled={busy} onClick={closePlan}>{removable ? 'Так, видалити' : 'Так, скасувати'}</button>
+                <button className="btn btn-secondary a-small" disabled={busy} onClick={() => setAsking(null)}>Ні</button>
               </span>
             </>
           ) : (
-            <button className="btn btn-secondary a-small" onClick={() => setAsking(true)}>{removable ? 'Видалити план' : 'Скасувати план'}</button>
+            <span className="confirm">
+              {plan.status === 'ACTIVE' && (
+                <button className="btn btn-secondary a-small" onClick={() => setAsking('early')}>Завершити план достроково</button>
+              )}
+              <button className="btn btn-secondary a-small" onClick={() => setAsking('close')}>{removable ? 'Видалити план' : 'Скасувати план'}</button>
+            </span>
           )}
           {actionError && <p className="small error" role="alert">{actionError}</p>}
         </div>
@@ -122,7 +154,7 @@ export default function PlanPage() {
       />
       <ProcedureList
         procedures={procedures}
-        readOnly={cancelled}
+        readOnly={cancelled || early}
         onChange={(changed) => {
           setData({ ...data, procedures: procedures.map((item) => (item.id === changed.id ? changed : item)) })
           // пропуск міг додати процедуру в кінець курсу або прибрати додану

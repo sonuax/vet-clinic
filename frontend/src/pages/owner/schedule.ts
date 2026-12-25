@@ -135,8 +135,8 @@ export function fromClinicInput(value: string) {
 }
 
 /** Власник змінює свою відмітку до 23:59 наступного дня після `scheduled_at` за часом клініки (так само перевіряє бекенд) */
-export const canChangeMark = (item: Pick<Procedure, 'status' | 'scheduled_at' | 'place'>, now = new Date()) =>
-  item.place === 'HOME' && (item.status === 'DONE' || item.status === 'SKIPPED') && dayKey(now) <= addDays(dayKey(new Date(item.scheduled_at)), 1)
+export const canChangeMark = (item: Pick<Procedure, 'status' | 'scheduled_at' | 'place' | 'plan_closed'>, now = new Date()) =>
+  !item.plan_closed && item.place === 'HOME' && (item.status === 'DONE' || item.status === 'SKIPPED') && dayKey(now) <= addDays(dayKey(new Date(item.scheduled_at)), 1)
 
 /** «відмітка: Олена Коваль, 09:12» — хто й коли відмітив процедуру; для іншого дня додається дата */
 export function markedBy(item: Pick<Procedure, 'status' | 'completed_at' | 'completed_by_name'>) {

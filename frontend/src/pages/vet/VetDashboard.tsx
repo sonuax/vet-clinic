@@ -41,16 +41,16 @@ const minutes = (date: Date) => {
 /** Колір смужки за типом послуги, як у легенді макета */
 const kindOf = (service: string) => (/вакцин/i.test(service) ? 'vaccine' : /огляд|прийом/i.test(service) ? 'exam' : 'care')
 
-const CHANNEL: Record<remindersApi.ReminderChannel, string> = { IN_APP: 'на сайті', EMAIL: 'email', TELEGRAM: 'Telegram' }
+const CHANNEL: Record<remindersApi.ReminderChannel, string> = { IN_APP: 'на сайті', EMAIL: 'на email', TELEGRAM: 'в Telegram' }
 
 /** Стан одного нагадування власнику: «доставлено в Telegram 21.12 о 09:45», «не доставлено», «заплановано…» */
 function reminderState(item: remindersApi.Reminder) {
   const when = (iso: string) => `${shortDate(new Date(iso))} о ${timeLabel(new Date(iso))}`
   const channel = CHANNEL[item.channel]
-  if (item.status === 'SENT') return `доставлено ${item.channel === 'IN_APP' ? '' : 'в '}${channel} ${when(item.sent_at ?? item.remind_at)}`
-  if (item.status === 'FAILED') return `не доставлено (${channel})${item.error ? `: ${item.error}` : ''}`
-  if (item.status === 'CANCELLED') return `скасовано (${channel})`
-  return `заплановано в ${channel} на ${when(item.remind_at)}`
+  if (item.status === 'SENT') return `доставлено ${channel} ${when(item.sent_at ?? item.remind_at)}`
+  if (item.status === 'FAILED') return `не доставлено ${channel}${item.error ? `: ${item.error}` : ''}`
+  if (item.status === 'CANCELLED') return `скасовано (${{ IN_APP: 'сайт', EMAIL: 'email', TELEGRAM: 'Telegram' }[item.channel]})`
+  return `заплановано ${channel} на ${when(item.remind_at)}`
 }
 
 /** «Не з'явився» доступно через 15 хв після початку: тварина може запізнитися (так само перевіряє бекенд) */
