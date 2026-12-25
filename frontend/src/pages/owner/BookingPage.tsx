@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import * as api from '../../api/clinic'
 import confirmCheck from '../../assets/confirm-check.svg'
@@ -10,6 +10,7 @@ import summaryDate from '../../assets/summary-date.svg'
 import summaryService from '../../assets/summary-service.svg'
 import summaryVet from '../../assets/summary-vet.svg'
 import { inServiceOrder } from '../../components/clinicInfo'
+import { PetForm } from '../../components/owner/PetForm'
 import '../../styles/owner.css'
 import '../../styles/pages.css'
 import { PetPhoto } from './PetPhoto'
@@ -38,7 +39,49 @@ export default function BookingPage() {
 
   if (error) return <p className="error" role="alert">{error}</p>
   if (!data) return <p className="muted">Завантаження…</p>
+  if (!data.pets.length) return <FirstPet onAdded={(pet) => setData({ ...data, pets: [pet] })} />
   return <Booking data={data} />
+}
+
+/** Модальне вікно браузера: затемнення, Esc і фокус усередині */
+const openModal = (dialog: HTMLDialogElement | null) => {
+  if (dialog && !dialog.open) dialog.showModal()
+}
+
+/** Новий власник без тварин: додає її тут же, а обрані на лендингу послуга й лікар лишаються в адресі */
+function FirstPet({ onAdded }: { onAdded: (pet: api.Pet) => void }) {
+  const [params] = useSearchParams()
+  const [open, setOpen] = useState(false)
+  // форма запису відкривається після закриття панелі, щоб встигло завантажитися фото
+  const saved = useRef<api.Pet | null>(null)
+  // дані збережені, а фото ні: далі це редагування
+  const [edited, setEdited] = useState<api.Pet | null>(null)
+
+  function close() {
+    setOpen(false)
+    if (saved.current) onAdded(saved.current)
+  }
+
+  const chosen = params.has('service') ? 'Обрану послугу ми запам’ятали.' : params.has('vet') ? 'Обраного лікаря ми запам’ятали.' : ''
+  return (
+    <div className="first-pet">
+      <h1 className="display page-title">Запис на прийом</h1>
+      <p>Спочатку додайте тварину, а потім оберете зручний час. {chosen}</p>
+      <button className="btn btn-accent" onClick={() => setOpen(true)}>Додати тварину</button>
+      {open && (
+        <dialog className="drawer" ref={openModal} onClose={close} aria-label="Форма тварини">
+          <PetForm
+            pet={edited}
+            onSaved={(pet) => {
+              saved.current = pet
+            }}
+            onPhotoFailed={setEdited}
+            onClose={close}
+          />
+        </dialog>
+      )}
+    </div>
+  )
 }
 
 function Booking({ data }: { data: Data }) {
@@ -113,16 +156,7 @@ function Booking({ data }: { data: Data }) {
   const complaint = reason.trim()
   const described = !needsReason || complaint !== ''
 
-  if (!pet) {
-    return (
-      <div>
-        <h1 className="display page-title">Запис на прийом</h1>
-        <p className="muted">
-          Спочатку <Link className="inline-link" to="/owner/pets">додайте тварину</Link>.
-        </p>
-      </div>
-    )
-  }
+  if (!pet) return null
 
   function choose(change: () => void) {
     change()

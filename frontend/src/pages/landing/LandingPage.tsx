@@ -1,7 +1,6 @@
-import { useEffect, useLayoutEffect, useState, type ReactNode } from 'react'
-import { Link, Navigate } from 'react-router-dom'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type Ref } from 'react'
+import { Link, Navigate, useLocation } from 'react-router-dom'
 import { fetchAbout, type ClinicAbout } from '../../api/clinic'
-import cabCheck from '../../assets/landing/cab-check.svg'
 import conBell from '../../assets/landing/con-bell.svg'
 import conClock from '../../assets/landing/con-clock.svg'
 import conHome from '../../assets/landing/con-home.svg'
@@ -10,8 +9,6 @@ import demoCheck from '../../assets/landing/demo-check.svg'
 import demoClock from '../../assets/landing/demo-clock.svg'
 import demoSteth from '../../assets/landing/demo-steth.svg'
 import heroCalendar from '../../assets/landing/hero-calendar.svg'
-import heroDot from '../../assets/landing/hero-dot.svg'
-import heroSend from '../../assets/landing/hero-send.svg'
 import ownCheck from '../../assets/landing/own-check.svg'
 import ownClipboard from '../../assets/landing/own-clipboard.svg'
 import ownPill from '../../assets/landing/own-pill.svg'
@@ -29,19 +26,17 @@ import stepBell from '../../assets/landing/step-bell.svg'
 import stepCalendar from '../../assets/landing/step-calendar.svg'
 import stepPaw from '../../assets/landing/step-paw.svg'
 import cat from '../../assets/pet-cat.png'
-import dog from '../../assets/pet-dog.png'
 import photo from '../../assets/photo-cat-dog.webp'
 import { ADDRESS, EMAIL, HOURS, inServiceOrder, MAP_URL, PHONE, PHONE_HREF } from '../../components/clinicInfo'
 import { LoginForm } from '../../components/LoginForm'
 import { Logo } from '../../components/Logo'
-import { bookingLogin } from '../../components/next'
-import { HOME_BY_ROLE } from '../../components/roles'
+import { afterLogin, bookingLogin, CABINET, cabinetParams, nextPath, REGISTER } from '../../components/next'
 import { useAuth } from '../../context/AuthContext'
 import '../../styles/landing.css'
 import '../../styles/layout.css'
+import { Footer } from './Footer'
 import { addDays, dayKey, initials, longDate, plural, price, timeLabel } from '../owner/schedule'
 
-const REGISTER = '/login?mode=register'
 const ANCHORS = [
   ['#steps', 'Як це працює'],
   ['#services', 'Послуги й ціни'],
@@ -77,14 +72,57 @@ const listNames = (names: string[]) =>
 /** Публічна сторінка клініки (макет «Лендинг клініки»). Користувача з сесією одразу веде в його кабінет. */
 export default function LandingPage() {
   const { user, loading } = useAuth()
+  const params = cabinetParams(useLocation().hash)
+  // обрану послугу чи сторінку пам'ятаємо, навіть якщо до входу ще погортали розділи (якір змінився)
+  const [wanted, setWanted] = useState<string | null>(null)
+  const next = (params && nextPath(params)) ?? wanted
+  if (next !== wanted) setWanted(next)
+
   if (loading) return <p className="center">Завантаження…</p>
-  if (user) return <Navigate to={HOME_BY_ROLE[user.role]} replace />
+  if (user) return <Navigate to={afterLogin(user.role, next)} replace />
   return <Landing />
 }
 
 function Landing() {
   const [about, setAbout] = useState<ClinicAbout | null>(null)
   const [failed, setFailed] = useState(false)
+  const [registering, setRegistering] = useState(false)
+  const location = useLocation()
+  const email = useRef<HTMLInputElement>(null)
+  const loaded = about !== null || failed
+
+  /** Прокручує до розділу з адреси; для блоку входу ще й ставить фокус у поле email */
+  const goTo = useCallback((hash: string, behavior: ScrollBehavior) => {
+    if (hash.length < 2) return
+    document.getElementById(hash.slice(1).split('?')[0])?.scrollIntoView({ behavior })
+    if (cabinetParams(hash) && !email.current?.form?.contains(document.activeElement)) email.current?.focus({ preventScroll: true })
+  }, [])
+
+  // під час першого відкриття — одразу, далі — плавно (`auto` бере scroll-behavior зі стилів)
+  const settled = useRef(false)
+  useEffect(() => {
+    const params = cabinetParams(location.hash)
+    if (params) setRegistering(params.get('mode') === 'register')
+    goTo(location.hash, settled.current ? 'auto' : 'instant')
+  }, [location, goTo])
+
+  // Дані, шрифти й фото розсувають сторінку, а Safari після завантаження скидає фокус, тож перший перехід повторюємо
+  useEffect(() => {
+    if (!loaded || settled.current) return
+    let active = true
+    const complete = new Promise<void>((resolve) => {
+      if (document.readyState === 'complete') resolve()
+      else window.addEventListener('load', () => resolve(), { once: true })
+    })
+    Promise.all([complete, document.fonts?.ready]).then(() => setTimeout(() => {
+      if (!active || settled.current) return
+      settled.current = true
+      goTo(window.location.hash, 'instant')
+    }))
+    return () => {
+      active = false
+    }
+  }, [loaded, goTo])
 
   useEffect(() => {
     fetchAbout().then(setAbout).catch(() => setFailed(true))
@@ -102,15 +140,10 @@ function Landing() {
         <Owners />
         <Services about={about} failed={failed} />
         <Vets about={about} failed={failed} />
-        <Cabinet />
+        <Cabinet registering={registering} onRegistering={setRegistering} emailRef={email} />
         <Contacts />
       </main>
-      <footer className="l-footer">
-        <span>© 2027 VetConnect · ветеринарна клініка</span>
-        <span>
-          Політика конфіденційності · <Link to="/login">Для лікарів — вхід у той самий кабінет</Link>
-        </span>
-      </footer>
+      <Footer />
     </div>
   )
 }
@@ -118,6 +151,8 @@ function Landing() {
 function Header() {
   const [scrolled, setScrolled] = useState(false)
   const [open, setOpen] = useState(false)
+  const header = useRef<HTMLElement>(null)
+  const button = useRef<HTMLButtonElement>(null)
 
   useEffect(() => {
     const update = () => setScrolled(window.scrollY > 8)
@@ -128,20 +163,34 @@ function Header() {
 
   useEffect(() => {
     if (!open) return
-    const close = (event: KeyboardEvent) => event.key === 'Escape' && setOpen(false)
-    window.addEventListener('keydown', close)
-    return () => window.removeEventListener('keydown', close)
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return
+      setOpen(false)
+      button.current?.focus()
+    }
+    const onPointer = (event: PointerEvent) => {
+      if (!header.current?.contains(event.target as Node)) setOpen(false)
+    }
+    document.addEventListener('keydown', onKey)
+    document.addEventListener('pointerdown', onPointer)
+    return () => {
+      document.removeEventListener('keydown', onKey)
+      document.removeEventListener('pointerdown', onPointer)
+    }
   }, [open])
 
   return (
-    <header className={`l-header${scrolled || open ? ' solid' : ''}`}>
+    <header ref={header} className={`l-header${scrolled || open ? ' solid' : ''}`}>
       <a href="#top" className="l-logo" aria-label="VetConnect: на початок сторінки"><Logo accent /></a>
       <nav id="landing-menu" className={open ? 'l-nav open' : 'l-nav'} aria-label="Розділи сторінки">
         {ANCHORS.map(([href, label]) => (
           <a key={href} href={href} onClick={() => setOpen(false)}>{label}</a>
         ))}
-        <a className="only-menu" href={PHONE_HREF}>{PHONE}</a>
-        <Link className="only-menu only-phone" to="/login">Увійти</Link>
+        <a className="only-menu" href={PHONE_HREF} onClick={() => setOpen(false)}>{PHONE}</a>
+        <span className="only-menu l-nav-actions">
+          <Link className="btn l-outline" to={CABINET} onClick={() => setOpen(false)}>Увійти</Link>
+          <Link className="btn btn-accent" to={bookingLogin()} onClick={() => setOpen(false)}>Записатися</Link>
+        </span>
       </nav>
       <a className="l-phone" href={PHONE_HREF}>{PHONE}</a>
       <a className="l-round l-call" href={PHONE_HREF} aria-label={`Зателефонувати: ${PHONE}`}>
@@ -149,9 +198,9 @@ function Header() {
           <path d="M7 3.5h2.6l1.5 4-2 1.6a12 12 0 0 0 5.8 5.8l1.6-2 4 1.5V17a3 3 0 0 1-3.2 3A15.8 15.8 0 0 1 4 6.7A3 3 0 0 1 7 3.5Z" />
         </svg>
       </a>
-      <Link className="btn l-outline l-enter" to="/login">Увійти</Link>
-      <Link className="btn btn-accent" to={bookingLogin()}>Записатися</Link>
-      <button type="button" className="l-round l-menu" aria-expanded={open} aria-controls="landing-menu" aria-label={open ? 'Закрити меню' : 'Меню'} onClick={() => setOpen(!open)}>
+      <Link className="btn l-outline l-enter" to={CABINET} onClick={() => setOpen(false)}>Увійти</Link>
+      <Link className="btn btn-accent" to={bookingLogin()} onClick={() => setOpen(false)}>Записатися</Link>
+      <button ref={button} type="button" className="l-round l-menu" aria-expanded={open} aria-controls="landing-menu" aria-label={open ? 'Закрити меню' : 'Меню'} onClick={() => setOpen(!open)}>
         <svg viewBox="0 0 24 24" aria-hidden>
           <path d={open ? 'M6 6l12 12M18 6L6 18' : 'M4 7h16M4 12h16M4 17h16'} />
         </svg>
@@ -160,6 +209,8 @@ function Header() {
   )
 }
 
+const EMPTY_IMAGE = 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw=='
+
 function Hero({ about }: { about: ClinicAbout | null }) {
   const vets = about?.vets.length ?? 0
   const services = about?.services.length ?? 0
@@ -167,25 +218,17 @@ function Hero({ about }: { about: ClinicAbout | null }) {
   return (
     <section className="l-hero" id="top">
       <div className="l-photo">
-        <img src={photo} alt="Рудий кіт і цуценя золотистого ретривера" />
-        <div className="l-telegram" role="img" aria-label="Приклад нагадування в Telegram: через 30 хвилин Мелоксикам 0,27 мг для Барсика, кнопки «Виконано» і «Пропущено»">
-          <span className="l-telegram-head">
-            <span><img src={heroSend} alt="" /></span>
-            VetConnect · Telegram
-          </span>
-          <strong>Через 30 хв: Мелоксикам 0,27 мг для Барсика</strong>
-          <span className="l-telegram-actions">
-            <span>✓ Виконано</span>
-            <span>Пропущено</span>
-          </span>
-        </div>
+        {/* на телефоні фото приховане, тож замість нього порожній піксель, а не велике зображення */}
+        <picture>
+          <source media="(min-width: 768px)" srcSet={photo} />
+          <img src={EMPTY_IMAGE} alt="Рудий кіт і цуценя золотистого ретривера" />
+        </picture>
       </div>
       <div className="l-hero-text">
-        <p className="l-badge">
-          <img className={about && !about.open_until ? 'closed' : undefined} src={heroDot} alt="" />
+        <p className={about && !about.open_until ? 'l-badge closed' : 'l-badge'}>
           <span>Ветеринарна клініка у Львові{about && ` · ${openingLabel(about)}`}</span>
         </p>
-        <h1 className="display">Турбота про хвостатих <br />без клопотів</h1>
+        <h1 className="display">Турбота <br />про хвостатих <br />без клопотів</h1>
         <p className="l-lead">
           Записуйтеся до лікаря онлайн, тримайте медкартку улюбленця під рукою й отримуйте нагадування про ліки та щеплення в Telegram або на пошту.
         </p>
@@ -356,31 +399,21 @@ function Vets({ about, failed }: { about: ClinicAbout | null; failed: boolean })
   )
 }
 
-const ROLES = ['Власники: записи, медкартки, лікування, нагадування', 'Лікарі: розклад, пацієнти, плани лікування', 'Адміністратор: послуги, розклад клініки, звіти']
-
-function Cabinet() {
+function Cabinet({ registering, onRegistering, emailRef }: { registering: boolean; onRegistering: (registering: boolean) => void; emailRef: Ref<HTMLInputElement> }) {
   return (
-    <section className="l-section l-cabinet" id="cabinet">
+    <section className="l-section l-cabinet" id="kabinet">
       <div className="l-cabinet-text">
         <p className="l-label">Кабінет</p>
         <h2 className="display">Ваш кабінет <br />вже чекає</h2>
-        <p>Один вхід для власників тварин, лікарів і адміністратора клініки — кожен бачить своє.</p>
-        <ul>
-          {ROLES.map((role) => (
-            <li key={role}><img src={cabCheck} alt="" />{role}</li>
-          ))}
-        </ul>
+        <p>Записуйтеся до лікаря, тримайте медкартку улюбленця під рукою й отримуйте нагадування про ліки, щеплення та прийоми.</p>
+        <p className="small muted">Лікарі й адміністратор клініки входять через цю ж форму</p>
       </div>
-      <LoginForm className="lift lift--static">
-        <h3 className="display">Вітаємо знову!</h3>
-        <p className="small muted">Увійдіть, щоб керувати записами та лікуванням</p>
+      <LoginForm className="lift lift--static" registering={registering} onRegistering={onRegistering} emailRef={emailRef}>
+        <h3 className="display">{registering ? 'Реєстрація' : 'Вітаємо знову!'}</h3>
+        <p className="small muted">
+          {registering ? 'Створіть кабінет власника, щоб записувати улюбленців на прийом' : 'Увійдіть, щоб керувати записами та лікуванням'}
+        </p>
       </LoginForm>
-      <Link className="lift l-new" to={REGISTER}>
-        <img src={dog} alt="" />
-        <h3 className="display">Вперше тут?</h3>
-        <p>Реєстрація займає хвилину. Додайте улюбленця — і можна записуватись.</p>
-        <span className="btn btn-accent">Зареєструватися</span>
-      </Link>
     </section>
   )
 }
@@ -406,22 +439,23 @@ function Contacts() {
           </li>
         </ul>
       </div>
-      <div className="l-map">
-        {/* схематичні вулиці з макета, не справжня карта */}
+      <a className="l-map" href={MAP_URL} target="_blank" rel="noopener">
+        {/* схематичні вулиці й парк, не справжня карта */}
         <svg viewBox="0 0 620 320" preserveAspectRatio="xMidYMid slice" aria-hidden>
-          {[0, 1, 2, 3, 4].map((step) => (
-            <rect key={step} x="-450" y="-7" width="900" height="14" transform={`translate(${288.700 + step * 60} ${100.400 + step * 80}) rotate(12)`} />
-          ))}
-          {[0, 1, 2, 3].map((step) => (
-            <rect key={step} x="-450" y="-7" width="900" height="14" transform={`translate(${280.600 + step * 60} ${-165.100 + step * 80}) rotate(-28)`} />
-          ))}
+          <ellipse className="park" cx="150" cy="86" rx="104" ry="54" transform="rotate(-14 150 86)" />
+          <ellipse className="park" cx="478" cy="236" rx="84" ry="46" transform="rotate(12 478 236)" />
+          <path d="M-20 214C120 186 220 224 330 206S520 128 640 142" />
+          <path d="M236 -20C250 80 214 150 262 224S300 300 296 340" />
+          <path className="lane" d="M-20 128C90 140 160 130 238 116S430 60 640 52" />
+          <path className="lane" d="M430 -20C424 60 452 110 440 164S404 270 412 340" />
+          <path className="lane" d="M92 340C104 290 96 246 110 202" />
+          <path className="lane" d="M262 224C340 262 470 290 640 276" />
         </svg>
-        <span className="l-pin">
-          <span><img src={conPaw} alt="" /></span>
-          <b>VetConnect</b>
-        </span>
-        <a className="btn btn-secondary" href={MAP_URL} target="_blank" rel="noreferrer">Відкрити на мапі</a>
-      </div>
+        <span className="l-pin"><img src={conPaw} alt="" /></span>
+        <b className="l-pin-name">VetConnect</b>
+        <span className="btn btn-secondary">Відкрити на мапі</span>
+        <span className="sr-only">{ADDRESS}, у новій вкладці</span>
+      </a>
     </section>
   )
 }
