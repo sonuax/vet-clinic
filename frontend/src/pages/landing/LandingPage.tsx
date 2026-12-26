@@ -434,17 +434,6 @@ function Contacts() {
         </ul>
       </div>
       <a className="l-map" href={MAP_URL} target="_blank" rel="noopener">
-        {/* схематичні вулиці й парк, не справжня карта */}
-        <svg viewBox="0 0 620 320" preserveAspectRatio="xMidYMid slice" aria-hidden>
-          <ellipse className="park" cx="150" cy="86" rx="104" ry="54" transform="rotate(-14 150 86)" />
-          <ellipse className="park" cx="478" cy="236" rx="84" ry="46" transform="rotate(12 478 236)" />
-          <path d="M-20 214C120 186 220 224 330 206S520 128 640 142" />
-          <path d="M236 -20C250 80 214 150 262 224S300 300 296 340" />
-          <path className="lane" d="M-20 128C90 140 160 130 238 116S430 60 640 52" />
-          <path className="lane" d="M430 -20C424 60 452 110 440 164S404 270 412 340" />
-          <path className="lane" d="M92 340C104 290 96 246 110 202" />
-          <path className="lane" d="M262 224C340 262 470 290 640 276" />
-        </svg>
         <span className="l-pin"><img src={conPaw} alt="" /></span>
         <b className="l-pin-name">VetConnect</b>
         <span className="btn btn-secondary">Відкрити на мапі</span>
