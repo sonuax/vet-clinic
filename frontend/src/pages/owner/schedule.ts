@@ -123,6 +123,11 @@ export function courseProgress(prescriptions: Prescription[]) {
   return { start, end, day, total, current: day >= 1 && day <= total }
 }
 
+/** Статус курсу в картці тварини: «день 3 з 7»; курс, довший за 30 днів, — «до 25 червня» */
+export function courseStatus(progress: { day: number; total: number; end: string }) {
+  return progress.total > 30 ? `На лікуванні · до ${longDate(fromKey(progress.end))}` : `На лікуванні · день ${progress.day} з ${progress.total}`
+}
+
 /** ISO з UTC → значення datetime-local за часом клініки */
 export const toClinicInput = (iso: string) => `${dayKey(new Date(iso))}T${timeLabel(new Date(iso))}`
 

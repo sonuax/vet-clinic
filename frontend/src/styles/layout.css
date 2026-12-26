@@ -17,7 +17,7 @@
 .tab:nth-child(even) { background: var(--soft); color: #064a59; } /* контраст 5,5:1 на бузковому */
 .tab:hover { height: 54px; }
 .tab.active { height: 60px; background: var(--surface); color: var(--primary); font-weight: 900; }
-.tab img { width: 20px; height: 20px; }
+.tab .icon svg { width: 20px; height: 20px; }
 .tab-icon { display: grid; place-items: center; }
 .tab-short { display: none; }
 
@@ -51,6 +51,7 @@ h1.page-title + p { margin-top: 14px; }
 }
 
 .icon-button { position: relative; }
+.icon-button > .icon { color: var(--primary-dark); }
 .bell-badge { position: absolute; top: -2px; right: -2px; display: grid; place-items: center; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 999px; background: var(--accent); color: var(--surface); font-size: 11px; font-weight: 900; line-height: 1; }
 
 /* лічильник незакритих прийомів на вкладці «Розклад» */

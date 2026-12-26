@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { acknowledgeCancelled } from '../api/clinic'
-import bell from '../assets/tab-bell.svg'
+import bell from '../assets/tab-bell.svg?raw'
 import { dayKey, shortDate, timeLabel } from '../pages/owner/schedule'
 import { notifyAttentionChanged, useAttention, useAttentionItems } from './useAttention'
+import { Icon } from './Icon'
 
 /**
  * Дзвіночок лікаря: рахує незакриті прийоми, пацієнтів без плану, пропущені процедури й прийоми, скасовані через деактивацію акаунта;
@@ -34,7 +35,7 @@ export function AttentionBell() {
   return (
     <div className="bell-box" ref={box}>
       <button className="icon-button" aria-label={label} aria-expanded={open} aria-haspopup="true" title={label} onClick={() => setOpen(!open)}>
-        <img src={bell} alt="" width={20} height={20} />
+        <Icon svg={bell} />
         {attention.total > 0 && <span className="bell-badge">{attention.total > 99 ? '99+' : attention.total}</span>}
       </button>
       {open && (

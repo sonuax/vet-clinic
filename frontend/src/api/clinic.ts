@@ -294,6 +294,8 @@ export interface ClinicAbout {
   open_until: string | null
   /** зачинено — коли відчиниться */
   opens_at: string | null
+  /** найраніший вільний слот для запису на 14 днів уперед; null — немає */
+  next_free_at: string | null
 }
 /** Відкриті дані для лендингу (без токена) */
 export const fetchAbout = () => request<ClinicAbout>('/clinic/about')

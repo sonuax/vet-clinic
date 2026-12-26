@@ -23,7 +23,7 @@ function session(role: Role | null, about: object = {}) {
     '/api/auth/me': { id: 1, email: 'a@example.com', full_name: 'Олена Коваль', role, phone: null, specialization: null },
     '/api/auth/login': { access_token: 'test' },
     '/api/auth/register': {},
-    '/api/clinic/about': { services: [], vets: [], open_until: null, opens_at: null, ...about },
+    '/api/clinic/about': { services: [], vets: [], open_until: null, opens_at: null, next_free_at: null, ...about },
   }
   vi.stubGlobal('fetch', (url: string) =>
     url in answers ? Promise.resolve(new Response(JSON.stringify(answers[url]))) : new Promise(() => {}),
@@ -66,7 +66,8 @@ test('гість бачить лендинг, невідома адреса ве
   open('/nowhere')
   expect(address()).toBe('/')
   expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1)
-  await screen.findByText(/Пн–Сб 9:00–18:00/, { selector: '.l-badge span' })
+  // вільного часу немає (next_free_at: null) — лише назва клініки
+  await waitFor(() => expect(document.querySelector('.l-badge span')!.textContent).toBe('Ветеринарна клініка у Львові'))
 })
 
 const logIn = () => {
@@ -171,6 +172,21 @@ test('числа вгорі збігаються зі списками, екзо
   session(null, { services, vets: [vet, { ...vet, id: 2, specialization: 'Екзотолог' }] })
   open('/')
   await waitFor(() => expect(stats()).toContain('2лікарі, зокрема екзотолог'))
+})
+
+test('рядок над заголовком: найближчий вільний час з API або лише назва клініки', async () => {
+  const badge = () => document.querySelector('.l-badge')!
+  const soon = new Date(Date.now() + 26 * 3_600_000).toISOString()
+  session(null, { services: [{ id: 1, name: 'Огляд', price: '100.00', duration_minutes: 20 }], next_free_at: soon })
+  open('/')
+  await waitFor(() => expect(badge().textContent).toMatch(/^Ветеринарна клініка у Львові · найближчий вільний час: .+ з \d{1,2}:\d{2}$/))
+  expect(badge().textContent).not.toContain('наступний прийом')
+  cleanup()
+  session(null, { services: [{ id: 1, name: 'Огляд', price: '100.00', duration_minutes: 20 }], next_free_at: null })
+  open('/')
+  await screen.findByText('Огляд', { selector: 'h3' })
+  expect(badge().textContent).toBe('Ветеринарна клініка у Львові')
+  expect(badge().classList.contains('closed')).toBe(true)
 })
 
 test('меню закривається по Esc, кліку поза ним і після вибору пункту', () => {

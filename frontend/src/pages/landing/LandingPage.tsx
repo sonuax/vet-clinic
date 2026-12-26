@@ -36,7 +36,8 @@ import '../../styles/lift.css'
 import '../../styles/landing.css'
 import '../../styles/layout.css'
 import { Footer } from './Footer'
-import { addDays, dayKey, initials, longDate, plural, price, timeLabel } from '../owner/schedule'
+import { initials, plural, price } from '../owner/schedule'
+import { freeTimeLabel } from './freeTime'
 
 const ANCHORS = [
   ['#steps', 'Як це працює'],
@@ -55,16 +56,6 @@ const SERVICE_ICONS: [RegExp, string][] = [
   [/паразит|грумінг|стрижк/i, srvPaw],
 ]
 const serviceIcon = (name: string) => SERVICE_ICONS.find(([pattern]) => pattern.test(name))?.[1] ?? srvSteth
-
-/** «приймаємо сьогодні до 18:00» або «наступний прийом: завтра з 9:00» */
-function openingLabel({ open_until, opens_at }: ClinicAbout) {
-  const clock = (iso: string) => timeLabel(new Date(iso)).replace(/^0/, '')
-  if (open_until) return `приймаємо сьогодні до ${clock(open_until)}`
-  if (!opens_at) return HOURS
-  const [day, today] = [dayKey(new Date(opens_at)), dayKey(new Date())]
-  const when = day === today ? 'сьогодні' : day === addDays(today, 1) ? 'завтра' : longDate(new Date(opens_at))
-  return `наступний прийом: ${when} з ${clock(opens_at)}`
-}
 
 /** «Профілактичний огляд, вакцинація, УЗД»: з малої літери всі, крім першої та абревіатур */
 const listNames = (names: string[]) =>
@@ -213,6 +204,7 @@ function Header() {
 const EMPTY_IMAGE = 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw=='
 
 function Hero({ about }: { about: ClinicAbout | null }) {
+  const free = freeTimeLabel(about?.next_free_at ?? null)
   const vets = about?.vets.length ?? 0
   const services = about?.services.length ?? 0
   const exotic = about?.vets.some((vet) => /екзот/i.test(vet.specialization ?? ''))
@@ -226,8 +218,9 @@ function Hero({ about }: { about: ClinicAbout | null }) {
         </picture>
       </div>
       <div className="l-hero-text">
-        <p className={about && !about.open_until ? 'l-badge closed' : 'l-badge'}>
-          <span>Ветеринарна клініка у Львові{about && ` · ${openingLabel(about)}`}</span>
+        {/* зелена крапка — вільний час є вже сьогодні; без вільного часу на 14 днів — лише назва */}
+        <p className={free && free.startsWith('сьогодні') ? 'l-badge' : 'l-badge closed'}>
+          <span>Ветеринарна клініка у Львові{free && ` · найближчий вільний час: ${free}`}</span>
         </p>
         <h1 className="display">Турбота <br />про хвостатих <br />без клопотів</h1>
         <p className="l-lead">

@@ -3,12 +3,13 @@ import { LEAD, type ReminderChannel, type ReminderEvent, type ReminderKind } fro
 import bell from '../../assets/ch-bell.svg'
 import mail from '../../assets/ch-mail.svg'
 import send from '../../assets/ch-send.svg'
-import clock from '../../assets/meta-clock.svg'
+import clock from '../../assets/meta-clock.svg?raw'
 import calendarIcon from '../../assets/rem-calendar.svg'
 import pillIcon from '../../assets/rem-pill.svg'
 import syringe from '../../assets/rem-syringe.svg'
 import { PetPhoto } from '../../pages/owner/PetPhoto'
 import { addDays, dayKey, longDate, shortDate, timeLabel } from '../../pages/owner/schedule'
+import { Icon } from '../Icon'
 
 const KIND_ICON: Record<ReminderKind, string> = {
   APPOINTMENT_24H: calendarIcon,
@@ -102,7 +103,7 @@ export function ReminderGroups({
                     </span>
                     <span className="reminder-lead small" title="Коли або чому надходить нагадування">{LEAD[event.kind]}</span>
                     <span className="send-time small muted">
-                      <img src={clock} alt="" />
+                      <Icon svg={clock} />
                       {withDate && `${shortDate(event.at)} · `}
                       {timeLabel(event.at)}
                     </span>

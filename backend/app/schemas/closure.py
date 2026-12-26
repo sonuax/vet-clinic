@@ -94,3 +94,5 @@ class ClinicAbout(BaseModel):
     open_until: dt.datetime | None
     # клініка зараз зачинена — коли відчиниться; None, якщо працює або закрита надовго
     opens_at: dt.datetime | None
+    # найраніший вільний слот для запису на 14 днів уперед; None — вільного часу немає
+    next_free_at: dt.datetime | None

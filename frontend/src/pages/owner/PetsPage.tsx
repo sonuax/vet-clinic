@@ -12,7 +12,7 @@ import { PetForm } from '../../components/owner/PetForm'
 import '../../styles/owner.css'
 import '../../styles/pages.css'
 import { PetPhoto } from './PetPhoto'
-import { age, courseProgress, dayKey, daysBetween, inDays, joinFilled, number, plural } from './schedule'
+import { age, courseProgress, courseStatus, dayKey, daysBetween, inDays, joinFilled, number, plural } from './schedule'
 
 const SEX = { MALE: 'Самець', FEMALE: 'Самка', UNKNOWN: null }
 
@@ -26,7 +26,7 @@ function status(pet: api.Pet, plans: api.TreatmentPlan[]) {
     .sort((a, b) => a.getTime() - b.getTime())[0]
   if (vaccination) return { icon: syringe, text: `Щеплення ${inDays(vaccination)}`, urgent: true }
   const course = courseProgress(items.filter((item) => item.kind !== 'VACCINATION'))
-  if (course?.current) return { icon: pill, text: `На лікуванні · день ${course.day} з ${course.total}`, urgent: false }
+  if (course?.current) return { icon: pill, text: courseStatus(course), urgent: false }
   return { icon: check, text: 'Без активного лікування', urgent: false }
 }
 
@@ -97,9 +97,8 @@ export default function PetsPage() {
               <li key={pet.id} className="pet-card tap">
                 <PetPhoto pet={pet} size={220} radius={24} />
                 <div className="pet-name">
-                  <Link className="tap-link" to={`/owner/pets/${pet.id}`}>
-                    {pet.name}
-                    <span className="chev" aria-hidden="true">›</span>
+                  <Link className="tap-link" to={`/owner/pets/${pet.id}`} title={pet.name}>
+                    <PetName name={pet.name} />
                   </Link>
                   <button className="text-button" aria-label={`Редагувати: ${pet.name}`} onClick={() => open(pet.id)}>
                     Редагувати
@@ -153,5 +152,20 @@ export default function PetsPage() {
         </dialog>
       )}
     </div>
+  )
+}
+
+/** Ім'я переноситься цілими словами; останнє слово й «›» нерозривні, задовге слово обрізається з «…» */
+function PetName({ name }: { name: string }) {
+  const words = name.trim().split(/\s+/)
+  const last = words.pop()
+  return (
+    <>
+      {words.length > 0 && `${words.join(' ')} `}
+      <span className="name-tail">
+        <span className="name-last">{last}</span>
+        <span className="chev" aria-hidden="true">›</span>
+      </span>
+    </>
   )
 }

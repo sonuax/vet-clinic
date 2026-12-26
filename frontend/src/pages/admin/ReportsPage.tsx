@@ -64,9 +64,19 @@ export default function ReportsPage() {
     <div className="page">
       <div className="block-head">
         <h1 className="display page-title">Звіти</h1>
-        <button className="btn btn-primary" disabled={!valid || exporting} onClick={exportCsv}>
-          {exporting ? 'Формую файл…' : 'Завантажити CSV'}
-        </button>
+        <div className="a-head-actions">
+          <button className="btn btn-primary" disabled={!valid || exporting} onClick={exportCsv}>
+            {exporting ? 'Формую файл…' : 'Завантажити CSV'}
+          </button>
+          {/* rel="opener": нова вкладка отримує копію sessionStorage, тож вхід без «Запам'ятати» теж працює */}
+          {valid ? (
+            <a className="btn btn-secondary" href={`/admin/reports/print?from=${from}&to=${to}`} target="_blank" rel="opener">
+              Завантажити PDF
+            </a>
+          ) : (
+            <button className="btn btn-secondary" disabled>Завантажити PDF</button>
+          )}
+        </div>
       </div>
       <div className="a-filters">
         <label className="field">

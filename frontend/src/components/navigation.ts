@@ -1,14 +1,14 @@
 import type { Role } from '../api/auth'
-import bell from '../assets/tab-bell.svg'
-import calendar from '../assets/tab-calendar.svg'
-import clock from '../assets/clock.svg'
-import chart from '../assets/tab-chart.svg'
-import clipboard from '../assets/tab-clipboard.svg'
-import home from '../assets/tab-home.svg'
-import paw from '../assets/tab-paw.svg'
-import pill from '../assets/tab-pill.svg'
-import tag from '../assets/tab-tag.svg'
-import users from '../assets/tab-users.svg'
+import bell from '../assets/tab-bell.svg?raw'
+import calendar from '../assets/tab-calendar.svg?raw'
+import clock from '../assets/tab-clock.svg?raw'
+import chart from '../assets/tab-chart.svg?raw'
+import clipboard from '../assets/tab-clipboard.svg?raw'
+import home from '../assets/tab-home.svg?raw'
+import paw from '../assets/tab-paw.svg?raw'
+import pill from '../assets/tab-pill.svg?raw'
+import tag from '../assets/tab-tag.svg?raw'
+import users from '../assets/tab-users.svg?raw'
 import { HOME_BY_ROLE } from './roles'
 
 export interface Tab {
@@ -17,6 +17,7 @@ export interface Tab {
   label: string
   /** підпис у нижній панелі телефона, якщо повний задовгий */
   short?: string
+  /** розмітка SVG (`?raw`), малюється через `Icon` кольором тексту вкладки */
   icon: string
 }
 

@@ -1,0 +1,87 @@
+/* друкований звіт адміністратора (`ReportPrintPage`): аркуш A4, поля 14 мм дає `@page` → ширина вмісту 182 мм.
+   Правило `@page` додає сам компонент (лише поки відкрито звіт), див. `PAGE_RULE` у ReportPrintPage.tsx. */
+body:has(.r-page) { background: #fff; }
+.r-page {
+  display: flex; flex-direction: column; gap: 14px;
+  width: 182mm; margin: 24px auto 40px;
+  background: #fff; color: var(--text);
+  -webkit-print-color-adjust: exact; print-color-adjust: exact;
+}
+.r-page * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.r-page > * { min-width: 0; }
+.r-message { padding: 40px; text-align: center; }
+.r-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px 16px; }
+.r-screen-hint { margin-top: -6px; text-align: right; } /* лише на екрані, у друці схована */
+
+/* шапка — як блок «Кабінет» лендингу (`.l-cabinet` у landing.css): той самий фон, рубрика й заголовок */
+.r-head {
+  display: flex; flex-direction: column; gap: 10px;
+  padding: 20px 24px; border-radius: 16px;
+  background: linear-gradient(90deg, var(--primary-light), color-mix(in srgb, var(--primary-light) 35%, var(--surface)));
+}
+.r-label {
+  display: flex; align-items: center; gap: 10px;
+  color: color-mix(in srgb, var(--accent) 88%, #000); /* як `.l-cabinet .l-label` */
+  font-size: 12px; font-weight: 900; letter-spacing: 0.12em; line-height: 16px; text-transform: uppercase;
+}
+.r-mark { width: 26px; height: 26px; border-radius: 8px; }
+.r-mark img { width: 16px; height: 16px; }
+.r-title { font-size: 40px; overflow-wrap: break-word; }
+.r-meta { display: flex; flex-wrap: wrap; gap: 2px 18px; margin: 0; font-size: 12px; color: var(--text); }
+.r-meta div { display: flex; gap: 5px; }
+.r-meta dt { font-weight: 700; color: var(--text-muted); }
+.r-meta dt::after { content: ':'; }
+.r-meta dd { margin: 0; font-weight: 900; }
+
+.r-kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.r-card { display: flex; flex-direction: column; gap: 4px; padding: 12px 14px; border: 1.5px solid var(--border); border-radius: 14px; }
+.r-card-value { font-size: 30px; color: var(--text); overflow-wrap: break-word; }
+.r-card-value.accent { color: var(--accent); }
+.r-up { color: #217a52; font-weight: 900; } /* контраст 5,4:1 на білому */
+.r-down { color: var(--accent); font-weight: 900; }
+.r-compare { margin-top: -6px; }
+
+.r-block { display: flex; flex-direction: column; gap: 10px; padding: 14px 16px; border: 1.5px solid var(--border); border-radius: 14px; }
+.r-block h2 { font-size: 16px; font-weight: 900; }
+/* блоки з таблицями — без рамки */
+.r-block.r-plain { padding: 4px 0 0; border: 0; border-radius: 0; }
+.r-block-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; }
+.r-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+
+/* графіки дашборда, але фіксованого розміру під A4, а не на ширину вікна */
+.r-page .a-bars { height: 170px; gap: 3px; }
+.r-page .a-bar-col { gap: 4px; }
+.r-page .a-bar-col b { font-size: 11px; color: var(--text); }
+.r-page .a-share { color: var(--text); }
+.r-page .a-bar-label { font-size: 10px; }
+.r-page .a-bar { border-radius: 6px 6px 2px 2px; }
+.r-page .a-meter-line { font-size: 12px; }
+.r-page .a-avatar { width: 28px; height: 28px; font-size: 11px; }
+.r-page .a-vet { gap: 8px; }
+.a-empty { padding: 8px 0; }
+
+.r-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+.r-table th, .r-table td { padding: 6px 8px; border-bottom: 1px solid var(--border); text-align: right; }
+.r-table th:first-child, .r-table td:first-child { text-align: left; }
+.r-table th { color: var(--text-muted); font-weight: 800; background: var(--bg); }
+.r-table .r-total td { font-weight: 900; border-bottom: 0; }
+.r-table td.r-empty { padding: 14px 8px; text-align: center; }
+.r-foot { padding-top: 6px; border-top: 1px solid var(--border); text-align: center; }
+
+@media print {
+  html, body { background: #fff; }
+  /* у друці — звичайний блоковий потік: WebKit не виконує break-inside для елементів flex-контейнера */
+  .r-page, .r-block.r-plain { display: block; margin: 0; }
+  .r-page > * + * { margin-top: 10px; }
+  .r-page > .r-head { margin-top: 0; } /* перед ним лише сховані панель і підказка */
+  .r-page > .r-compare { margin-top: 4px; }
+  .r-block.r-plain > * + * { margin-top: 10px; }
+  .r-toolbar, .r-screen-hint, .r-page button { display: none; }
+  /* блок з таблицею («Лікарі», «Послуги», «Підсумки») не розривається: заголовок не відривається від таблиці,
+     а блок, що не вміщується, цілком переходить на наступну сторінку. Довша за сторінку таблиця все одно
+     розірветься — тоді повторюється thead */
+  .r-head, .r-card, .r-block, .r-two, .r-table tr, .r-compare { break-inside: avoid; }
+  .r-block h2 { break-after: avoid; }
+  .r-table thead { display: table-header-group; }
+  .r-foot { break-inside: avoid; }
+}

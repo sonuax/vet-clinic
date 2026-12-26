@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import * as api from '../../api/clinic'
-import clock from '../../assets/meta-clock.svg'
+import clock from '../../assets/meta-clock.svg?raw'
 import stethoscope from '../../assets/meta-steth.svg'
 import bell from '../../assets/panel-bell.svg'
 import plus from '../../assets/plus.svg'
@@ -14,6 +14,7 @@ import '../../styles/owner.css'
 import '../../styles/pages.css'
 import { PetPhoto } from './PetPhoto'
 import { dayLabel, inDays, joinFilled, longDate, monthLabel, price, timeLabel, visitStatus, visitSummary, bookAgainUrl, weekdayLabel } from './schedule'
+import { Icon } from '../../components/Icon'
 
 interface Data {
   pets: api.Pet[]
@@ -93,7 +94,7 @@ export default function AppointmentsPage() {
           <span className="meta small muted">
             <span>{pet.name}</span>
             <span><img src={stethoscope} alt="" />{vetName(item.vet_id)}</span>
-            <span><img src={clock} alt="" />{timeLabel(start)} – {timeLabel(new Date(item.ends_at))}</span>
+            <span><Icon svg={clock} />{timeLabel(start)} – {timeLabel(new Date(item.ends_at))}</span>
           </span>
         </span>
         <span className="visit-side">
@@ -187,11 +188,11 @@ export default function AppointmentsPage() {
             <div className="summary-pet">
               <PetPhoto pet={petOf(next)} size={56} radius={16} />
               <span className="row-body">
-                <strong>
-                  {petOf(next).name} · {serviceOf(next)?.name ?? 'Прийом'}
-                </strong>
+                <strong>{serviceOf(next)?.name ?? 'Прийом'}</strong>
+                {/* частини рядка не розриваються всередині: «Луна ·», «пн, 28 грудня ·», «17:15» */}
                 <span className="small muted">
-                  {weekdayLabel(new Date(next.starts_at))}, {longDate(new Date(next.starts_at))} · {timeLabel(new Date(next.starts_at))}
+                  <span>{petOf(next).name} ·</span> <span>{weekdayLabel(new Date(next.starts_at))}, {longDate(new Date(next.starts_at))} ·</span>{' '}
+                  <span>{timeLabel(new Date(next.starts_at))}</span>
                 </span>
               </span>
             </div>

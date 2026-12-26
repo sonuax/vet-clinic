@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import * as api from '../../api/clinic'
 import confirmCheck from '../../assets/confirm-check.svg'
-import slotsClock from '../../assets/slots-clock.svg'
+import slotsClock from '../../assets/slots-clock.svg?raw'
 import stepCheck from '../../assets/step-check.svg'
 import summaryBell from '../../assets/summary-bell.svg'
 import summaryComplaint from '../../assets/summary-complaint.svg'
@@ -17,6 +17,7 @@ import '../../styles/owner.css'
 import '../../styles/pages.css'
 import { PetPhoto } from './PetPhoto'
 import { addDays, dayKey, dayLabel, fromKey, initials, isSunday, joinFilled, longDate, number, orDash, price, timeLabel, weekdayLabel } from './schedule'
+import { Icon } from '../../components/Icon'
 
 interface Data {
   pets: api.Pet[]
@@ -285,7 +286,7 @@ function Booking({ data }: { data: Data }) {
           </div>
         )}
         <p className="hint small muted">
-          <img src={slotsClock} alt="" />
+          <Icon svg={slotsClock} />
           Слоти рахуються з урахуванням тривалості послуги{service && `: ${service.name} — ${service.duration_minutes} хв`}
         </p>
           </>

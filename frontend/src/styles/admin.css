@@ -101,3 +101,6 @@
 /* група галочок у формі лікаря */
 .a-group { display: grid; font-size: 13px; font-weight: 700; gap: 8px; margin: 0; padding: 0; border: 0; min-width: 0; }
 .a-group legend { padding: 0; margin-bottom: 6px; font-size: 13px; font-weight: 700; }
+
+/* «Звіти»: CSV і PDF поруч, на вузькому екрані переносяться */
+.a-head-actions { display: flex; flex-wrap: wrap; gap: 10px; }

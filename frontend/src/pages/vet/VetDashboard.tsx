@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import * as api from '../../api/clinic'
 import planIcon from '../../assets/course-pill.svg'
-import clockIcon from '../../assets/meta-clock.svg'
+import clockIcon from '../../assets/meta-clock.svg?raw'
 import check from '../../assets/confirm-check.svg'
 import missed from '../../assets/dose-alert.svg'
 import alert from '../../assets/health-alert.svg'
@@ -23,6 +23,7 @@ import '../../styles/admin.css'
 import '../../styles/schedule.css'
 import { PetPhoto } from '../owner/PetPhoto'
 import { addDays, age, dayKey, dayLabel, fromKey, isSunday, longDate, monday, number, plural, shortDate, timeLabel, weekdayLabel } from '../owner/schedule'
+import { Icon } from '../../components/Icon'
 
 interface Data {
   pets: api.Pet[]
@@ -207,7 +208,7 @@ export default function VetDashboard() {
             <ul>
               {unclosed.map((item) => (
                 <li key={item.id} className="needs-row">
-                  <img src={clockIcon} alt="" />
+                  <Icon svg={clockIcon} className="needs-clock" />
                   <span className="needs-text small">
                     <strong>{petOf(item)?.name}</strong>
                     <span className="muted">прийом не закрито · {shortDate(new Date(item.starts_at))} {timeLabel(new Date(item.starts_at))} · {serviceOf(item)}</span>

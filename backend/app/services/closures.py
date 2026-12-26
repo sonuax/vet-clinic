@@ -44,6 +44,45 @@ def opening(db: Session, days: int = 60) -> tuple[datetime | None, datetime | No
     return None, None
 
 
+def next_free_slot(db: Session, days: int = 14) -> datetime | None:
+    """Найраніший вільний час для запису: будь-який активний лікар і будь-яка його активна послуга.
+
+    Ті самі правила, що й у формі запису (`scheduling.available_slots`): робочі години, постійні вихідні,
+    закриті дати, відсутність лікаря, зайнятий час і минулий час. None — вільного часу на `days` днів немає.
+    """
+    current, today = scheduling.now(), _today()
+    step = timedelta(minutes=scheduling.get_settings().slot_step_minutes)
+    vets = [
+        (vet.id, sorted({timedelta(minutes=service.duration_minutes) for service in vet.provided_services if service.is_active}))
+        for vet in db.scalars(
+            select(User).where(User.role == UserRole.VET, User.is_active).options(selectinload(User.provided_services))
+        )
+    ]
+    vets = [(vet_id, durations) for vet_id, durations in vets if durations]
+    closed = set(db.scalars(select(ClinicClosure.date).where(ClinicClosure.date >= today)))
+    for offset in range(days):
+        day = today + timedelta(days=offset)
+        if scheduling.is_day_off(day) or day in closed:
+            continue
+        opens, closes = scheduling.working_day(day)
+        found = []
+        for vet_id, durations in vets:
+            if scheduling.is_absent(db, vet_id, day):
+                continue
+            busy = scheduling.busy_intervals(db, Appointment.vet_id, vet_id, opens, closes)
+            # найкоротша послуга вміщається найраніше
+            duration, start = durations[0], opens
+            while start + duration <= closes:
+                end = start + duration
+                if start > current and not any(s < end and e > start for s, e in busy):
+                    found.append(start)
+                    break
+                start += step
+        if found:
+            return min(found)
+    return None
+
+
 # ---- закриті дати ----
 
 

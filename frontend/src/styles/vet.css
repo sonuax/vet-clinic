@@ -138,6 +138,9 @@
 .needs-row:last-child { padding-bottom: 0; }
 .needs-row + .needs-row { border-top: 1px solid color-mix(in srgb, var(--accent) 14%, transparent); }
 .needs-row > img { flex-shrink: 0; width: 20px; height: 20px; }
+.needs-row > .icon svg { width: 20px; height: 20px; }
+/* годинник незакритого прийому — колір причини поруч («прийом не закрито · …») */
+.needs-clock { color: var(--text-muted); }
 .needs-text { flex: 1 1 auto; min-width: 0; overflow-wrap: break-word; }
 .needs-text > * { display: block; }
 .needs-actions { display: flex; flex-shrink: 0; align-items: center; gap: 8px; }

@@ -15,6 +15,7 @@ import ProfilePage from './pages/owner/ProfilePage'
 import RemindersPage from './pages/owner/RemindersPage'
 import AdminAppointmentsPage from './pages/admin/AdminAppointmentsPage'
 import AdminDashboard from './pages/admin/AdminDashboard'
+import ReportPrintPage from './pages/admin/ReportPrintPage'
 import ReportsPage from './pages/admin/ReportsPage'
 import SchedulePage from './pages/admin/SchedulePage'
 import ServicesPage from './pages/admin/ServicesPage'
@@ -54,6 +55,8 @@ export default function App() {
       <Route path="/login" element={<LoginRedirect />} />
       {(Object.keys(TABS) as Role[]).map((role) => (
         <Route key={role} element={<ProtectedRoute role={role} />}>
+          {/* друкований звіт — без шапки й вкладок кабінету */}
+          {role === 'ADMIN' && <Route path="/admin/reports/print" element={<ReportPrintPage />} />}
           <Route element={<AppLayout />}>
             {role === 'OWNER' && (
               <>

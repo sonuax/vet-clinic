@@ -41,6 +41,20 @@
 .delete-zone .text-button { justify-self: start; }
 .add-tile { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; width: 100%; height: 260px; border: 2px dashed var(--primary-light); border-radius: 24px; background: none; color: var(--primary-dark); font-size: 13px; font-weight: 900; }
 .add-tile span { display: grid; place-items: center; width: 48px; height: 48px; border-radius: 999px; background: var(--primary-light); }
+/* «Додати тварину»: суцільна рамка, фон --bg, кружечок --primary з білим плюсом */
+.add-tile, .add-tile span { transition: border-color 150ms, background-color 150ms; }
+.add-tile img { transition: filter 150ms; }
+.add-tile:focus-visible { border: 2px solid var(--primary); background: var(--bg); outline: none; }
+.add-tile:focus-visible span { background: var(--primary); }
+.add-tile:focus-visible img { filter: brightness(0) invert(1); }
+@media (hover: hover) {
+  .add-tile:hover { border-style: solid; border-color: var(--primary); background: var(--bg); }
+  .add-tile:hover span { background: var(--primary); }
+  .add-tile:hover img { filter: brightness(0) invert(1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .add-tile, .add-tile span, .add-tile img { transition: none; }
+}
 
 .drawer { position: fixed; inset: 0 0 0 auto; width: min(500px, 100%); height: 100%; max-width: 100%; max-height: 100%; margin: 0; padding: 0; overflow-y: auto; border: 0; border-radius: 32px 0 0 32px; background: var(--surface); color: var(--text); box-shadow: -8px 0 32px #001a1a2e; }
 .drawer::backdrop { background: #00250059; }
@@ -153,6 +167,15 @@
 .past-list { display: flex; flex-direction: column; gap: 14px; margin: 0; padding: 0; list-style: none; }
 .visits-page .past { display: flex; flex-direction: column; gap: 14px; }
 .visit-result { display: block; }
+/* картка запису — сітка «дата | фото | вміст»: ціна, статус і дії лежать у колонці вмісту під метаданими,
+   тож вирівнюються з назвою послуги й не з'їжджають до лівого краю картки */
+.row.visit { display: grid; grid-template-columns: auto auto minmax(0, 1fr); gap: 8px 14px; }
+.row.visit > :nth-child(-n + 2) { grid-row: 1 / span 2; }
+.row.visit > .row-body, .row.visit > .visit-side { grid-column: 3; }
+.visit-side { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.visit-side > :last-child { margin-left: auto; }
+.past-list .row { display: grid; grid-template-columns: auto auto minmax(0, 1fr) auto; gap: 8px 14px; }
+.summary-pet .row-body > .small > span { white-space: nowrap; }
 .conclusion { margin: 8px 0 0 80px; padding-left: 14px; border-left: 3px solid var(--primary-light); white-space: pre-line; }
 .notice { padding: 10px 14px; border-radius: 14px; background: var(--bg); color: var(--primary-dark); }
 .next-visit .display { font-size: 56px; color: var(--surface); }
@@ -274,7 +297,7 @@
 .record-link { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; }
 .record-link > span:nth-of-type(1) > * , .record-link strong + span { display: block; }
 
-.visit-side, .reminder-side { display: contents; }
+.reminder-side { display: contents; }
 .card-head address { min-width: 0; max-width: 100%; }
 .pet-profile-main { min-width: 0; }
 .record-link > span:nth-of-type(1) { flex: 1 1 auto; min-width: 0; overflow-wrap: break-word; }
@@ -286,10 +309,8 @@
 }
 /* поруч із панеллю список вузький: рядок запису у два поверхи, як на телефоні, щоб назва не ламалась */
 @media (min-width: 1024px) and (max-width: 1279.98px) {
-  .visits-page .row.visit { display: grid; grid-template-columns: auto auto minmax(0, 1fr); gap: 10px 14px; }
-  .visits-page .visit-side { display: flex; grid-column: 1 / -1; flex-wrap: wrap; align-items: center; gap: 10px; }
-  .visits-page .visit-side > :last-child { margin-left: auto; }
-  .visits-page .past-list .row { flex-wrap: wrap; }
+  .past-list .row > :is(button, .text-button) { grid-column: 3; grid-row: 2; justify-self: end; }
+  .past-list .row:has(> :nth-child(4)) > :nth-child(-n + 2) { grid-row: 1 / span 2; }
 }
 @media (max-width: 1150px) {
   .split.pet-details { grid-template-columns: minmax(0, 1fr); gap: 28px; }
@@ -318,12 +339,11 @@
 
 /* телефон: рядки списків стають картками у два рядки */
 @media (max-width: 719.98px) {
-  .row.visit { display: grid; grid-template-columns: auto auto minmax(0, 1fr); gap: 10px; }
-  .visit-side, .reminder-side { display: flex; grid-column: 1 / -1; flex-wrap: wrap; align-items: center; gap: 10px; }
-  .visit-side > :last-child { margin-left: auto; }
+  .row.visit, .past-list .row { column-gap: 10px; }
+  .reminder-side { display: flex; grid-column: 1 / -1; flex-wrap: wrap; align-items: center; gap: 10px; }
   .visit .date-chip { width: 56px; height: 64px; }
-  .past-list .row { display: grid; grid-template-columns: auto auto minmax(0, 1fr); gap: 10px; }
-  .past-list .row > :is(button, .text-button) { grid-column: 1 / -1; justify-self: end; }
+  .past-list .row > :is(button, .text-button) { grid-column: 3; grid-row: 2; justify-self: end; }
+  .past-list .row:has(> :nth-child(4)) > :nth-child(-n + 2) { grid-row: 1 / span 2; }
   .row.reminder { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px 12px; }
   .reminder-side { justify-content: flex-start; }
   .vaccines li { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2px 12px; }
@@ -391,6 +411,12 @@
 .tap.plan-row, .tap.record-link { padding: 12px; margin-inline: -12px; }
 .record-chevron { margin-left: auto; }
 .pet-name .chev { margin-left: 6px; }
+/* заголовок картки: «Редагувати» праворуч у першому рядку імені; ім'я — цілими словами, «›» не відривається */
+.pet-card .pet-name { align-items: baseline; overflow-wrap: normal; }
+.pet-card .pet-name .tap-link { flex: 1 1 auto; min-width: 0; hyphens: manual; }
+.pet-card .pet-name .text-button { flex-shrink: 0; white-space: nowrap; }
+.name-tail { display: inline-flex; max-width: 100%; white-space: nowrap; }
+.name-last { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 
 /* Смуга характеристик (варіант B макета «05»): підпис 13px над значенням 17px, лінії 1px × 40px між колонками */
 .fact-strip { display: flex; align-items: center; margin: 0; }

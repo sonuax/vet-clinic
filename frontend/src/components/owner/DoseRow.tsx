@@ -1,8 +1,8 @@
 import type { Procedure } from '../../api/clinic'
-import clockNow from '../../assets/clock-now.svg'
-import clock from '../../assets/clock.svg'
+import clock from '../../assets/clock.svg?raw'
 import { MarkChange } from './MarkChange'
 import { markedBy, timeLabel } from '../../pages/owner/schedule'
+import { Icon } from '../Icon'
 
 interface Props {
   dose: Procedure
@@ -18,7 +18,7 @@ export function DoseRow({ dose, isNext, petName, saving, onDone }: Props) {
   const state = isNext ? 'next' : dose.status !== 'PLANNED' || time < new Date() ? 'past' : ''
   return (
     <li className={`dose ${state}`}>
-      <span className="dose-mark">{dose.status === 'DONE' ? '✓' : <img src={isNext ? clockNow : clock} alt="" />}</span>
+      <span className="dose-mark">{dose.status === 'DONE' ? '✓' : <Icon svg={clock} />}</span>
       <span className="dose-time">{timeLabel(time)}</span>
       <span className="dose-name">
         {dose.name} {dose.dosage}

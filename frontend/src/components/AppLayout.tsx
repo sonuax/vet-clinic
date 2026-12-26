@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import type { Role } from '../api/auth'
-import bell from '../assets/tab-bell.svg'
+import bell from '../assets/tab-bell.svg?raw'
 import { useAuth } from '../context/AuthContext'
 import '../styles/layout.css'
 import { AttentionBell } from './AttentionBell'
@@ -10,6 +10,7 @@ import { useAttention } from './useAttention'
 import { useAffectedCount } from './useAffectedCount'
 import { useUnread } from './useUnread'
 import { TABS, tabUrl } from './navigation'
+import { Icon } from './Icon'
 
 const ROLE_LABEL: Record<Role, string | null> = { OWNER: null, VET: 'Лікар', ADMIN: 'Адміністратор' }
 
@@ -48,7 +49,7 @@ export function AppLayout() {
             to={unread ? `${tabUrl(user.role, reminders.path)}?tab=sent` : tabUrl(user.role, reminders.path)}
             aria-label={unread ? `Нагадування, непрочитаних: ${unread}` : 'Нагадування'}
           >
-            <img src={bell} alt="" width={20} height={20} />
+            <Icon svg={bell} />
             {unread > 0 && <span className="bell-badge">{unread > 99 ? '99+' : unread}</span>}
           </Link>
         )}
@@ -75,7 +76,7 @@ export function AppLayout() {
       <nav className="tabs">
         {tabs.map((tab) => (
           <NavLink key={tab.path} className="tab" to={tabUrl(user.role, tab.path)} end={!tab.path} title={tab.label}>
-            <span className="tab-icon"><img src={tab.icon} alt="" /></span>
+            <span className="tab-icon"><Icon svg={tab.icon} /></span>
             <span className="tab-label">{tab.label}</span>
             {/* назва вкладки для екранних читачів — завжди повна tab-label (вона лише ховається з очей), коротка — декоративна */}
             <span className="tab-short" aria-hidden="true">{tab.short ?? tab.label}</span>

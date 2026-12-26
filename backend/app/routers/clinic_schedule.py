@@ -22,6 +22,7 @@ def about(db: DbSession):
         "vets": users.public_vets(db),
         "open_until": open_until,
         "opens_at": opens_at,
+        "next_free_at": closures.next_free_slot(db),
     }
 
 
