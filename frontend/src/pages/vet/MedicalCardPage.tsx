@@ -9,6 +9,7 @@ import { PetFacts } from '../../components/PetFacts'
 import { FinishedCourses, isCourse } from '../../components/courses/FinishedCourses'
 import { Vaccinations } from '../../components/Vaccinations'
 import { RecordForm } from '../../components/vet/RecordForm'
+import { WeightChart } from '../../components/vet/WeightChart'
 import { useAuth } from '../../context/AuthContext'
 import '../../styles/owner.css'
 import '../../styles/pages.css'
@@ -147,6 +148,8 @@ export default function MedicalCardPage() {
             <p><strong>Хронічні захворювання:</strong> {pet.chronic_conditions || 'не вказані'}</p>
             <p><strong>Особливості:</strong> {pet.notes || 'не вказані'}</p>
           </section>
+          {/* уся історія з вагою: фільтр «Історії звернень» на графік не впливає */}
+          <WeightChart records={records} />
           {/* лише для читання: процедури «у клініці» лікар відмічає на сторінці плану */}
           <FinishedCourses
             plans={plans}

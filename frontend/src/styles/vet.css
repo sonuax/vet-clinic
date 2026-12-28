@@ -178,3 +178,18 @@
 
 /* «Завершити зараз?»: минуло менше половини тривалості послуги */
 .early-visit { display: grid; gap: 12px; padding: 16px; border-radius: 16px; background: color-mix(in srgb, var(--accent) 6%, transparent); }
+
+/* «Динаміка ваги» в медкартці (components/vet/WeightChart): лінія — SVG без збереження пропорцій, точки й підписи — HTML, щоб текст не масштабувався */
+.weight-now { display: flex; align-items: baseline; gap: 8px; margin: 0; font-size: 18px; }
+.weight-change { color: var(--text-muted); font-weight: 700; }
+.weight-change.up, .weight-change.down { color: var(--primary-dark); }
+.weight-chart { display: grid; grid-template-columns: auto 1fr; grid-template-rows: 160px auto; gap: 6px 10px; margin: 12px 0 0; }
+.weight-axis { position: relative; min-width: 2.2em; color: var(--text-muted); font-size: 12px; text-align: right; }
+.weight-axis span { position: absolute; right: 0; transform: translateY(-50%); }
+.weight-plot { position: relative; }
+.weight-plot svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.weight-grid { stroke: var(--border); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.weight-line { fill: none; stroke: var(--primary); stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.weight-dot { position: absolute; width: 10px; height: 10px; border: 2px solid var(--surface); border-radius: 999px; background: var(--primary-dark); transform: translate(-50%, -50%); }
+.weight-dates { grid-column: 2; display: flex; justify-content: space-between; color: var(--text-muted); font-size: 12px; }
+.weight-dates span:only-child { margin-inline: auto; }
