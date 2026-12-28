@@ -1,7 +1,7 @@
 """Спільні типи для вхідних даних і пагінації."""
 
 from decimal import Decimal
-from typing import Annotated, ClassVar, Generic, TypeVar
+from typing import Annotated, ClassVar, Generic, Literal, TypeVar
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
@@ -16,6 +16,11 @@ Str100 = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, m
 Str255 = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=255)]
 Str500 = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=500)]
 Text = Annotated[str, StringConstraints(strip_whitespace=True, max_length=5000)]
+
+# сортування списків адміністратора: лише ці колонки, інше значення → 422
+SortOrder = Literal["asc", "desc"]
+UserSort = Literal["name", "phone", "role", "access"]
+AppointmentSort = Literal["date", "pet", "owner", "vet", "service", "status"]
 
 
 def two_places(value: Decimal) -> Decimal:

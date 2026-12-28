@@ -4,8 +4,7 @@ from fastapi import APIRouter, Query
 
 from app.core.deps import AdminUser, CurrentUser, DbSession, PageParams, PathId, Search
 from app.models import UserRole
-from app.schemas.common import MAX_ID
-from app.schemas.common import Page
+from app.schemas.common import MAX_ID, Page, SortOrder, UserSort
 from app.schemas.user import UserCreate, UserRead, UserUpdate, VetRead
 from app.services import users
 
@@ -33,6 +32,8 @@ def list_users(
     role: UserRole | None = None,
     is_active: bool | None = None,
     search: Search = None,
+    sort: UserSort | None = None,
+    order: SortOrder = "asc",
 ):
     return users.list_users(
         db,
@@ -41,6 +42,8 @@ def list_users(
         search=search,
         limit=page.limit,
         offset=page.offset,
+        sort=sort,
+        order=order,
     )
 
 

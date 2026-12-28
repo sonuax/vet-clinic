@@ -2,12 +2,26 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import * as api from '../../api/admin'
 import { RECORD_TYPES, type RecordType } from '../../api/clinic'
 import { Drawer } from '../../components/admin/Drawer'
+import { SortHeader, type SortColumn } from '../../components/admin/SortHeader'
+import { sortRows, type Sort } from '../../components/admin/sorting'
 import '../../styles/admin.css'
 import '../../styles/owner.css'
 import '../../styles/pages.css'
 import { plural, price } from '../owner/schedule'
 
 const COLUMNS = { '--cols': 'minmax(0,2fr) 120px 110px minmax(0,1fr) 230px' } as React.CSSProperties
+type Key = 'name' | 'price' | 'duration' | 'status'
+const SORT_COLUMNS: SortColumn<Key>[] = [
+  { key: 'name', label: 'Назва' },
+  { key: 'price', label: 'Ціна' },
+  { key: 'duration', label: 'Тривалість' },
+  { key: 'status', label: 'Статус' },
+  { label: '' },
+]
+const statusLabel = (service: api.AdminService) => (service.is_active ? 'Активна' : 'Вимкнена')
+/** список невеликий і приходить увесь, тож сортуємо на клієнті */
+const sortValue = (service: api.AdminService, key: Key) =>
+  key === 'name' ? service.name : key === 'price' ? Number(service.price) : key === 'duration' ? service.duration_minutes : statusLabel(service)
 
 /** «Послуги»: створення, ціна й тривалість, вимкнення без видалення. */
 export default function ServicesPage() {
@@ -15,6 +29,7 @@ export default function ServicesPage() {
   const [error, setError] = useState('')
   const [editing, setEditing] = useState<api.AdminService | 'new' | null>(null)
   const [busy, setBusy] = useState<number | null>(null)
+  const [sort, setSort] = useState<Sort<Key> | null>(null)
 
   const load = useCallback(
     () =>
@@ -55,22 +70,16 @@ export default function ServicesPage() {
       </p>
       {error && <p className="small error" role="alert">{error}</p>}
       <div>
-        <div className="a-row a-head small muted" style={COLUMNS} aria-hidden="true">
-          <span>Назва</span>
-          <span>Ціна</span>
-          <span>Тривалість</span>
-          <span>Статус</span>
-          <span />
-        </div>
+        <SortHeader columns={SORT_COLUMNS} sort={sort} onSort={setSort} style={COLUMNS} />
         <ul className="lined">
-          {items.map((service) => (
+          {sortRows(items, sort, sortValue).map((service) => (
             <li key={service.id} className={service.is_active ? undefined : 'a-off'}>
               <div className="a-row" style={COLUMNS}>
                 <strong>{service.name}</strong>
                 <span data-label="Ціна"><strong>{price(service.price)}</strong></span>
                 <span className="small" data-label="Тривалість">{service.duration_minutes} хв</span>
                 <span className="a-tags">
-                  <span className={`status-tag ${service.is_active ? 'st-COMPLETED' : 'st-CANCELLED'}`}>{service.is_active ? 'Активна' : 'Вимкнена'}</span>
+                  <span className={`status-tag ${service.is_active ? 'st-COMPLETED' : 'st-CANCELLED'}`}>{statusLabel(service)}</span>
                   <span className="status-tag">{RECORD_TYPES.find(([value]) => value === service.record_type)?.[1]}</span>
                   {service.requires_reason && <span className="status-tag">Потрібен опис</span>}
                 </span>

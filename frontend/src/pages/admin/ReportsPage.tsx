@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import * as api from '../../api/admin'
+import { SortHeader, type SortColumn } from '../../components/admin/SortHeader'
+import { sortRows, type Sort } from '../../components/admin/sorting'
 import '../../styles/admin.css'
 import '../../styles/owner.css'
 import '../../styles/pages.css'
@@ -8,6 +10,24 @@ import { addDays, dayKey, fromKey, number, plural, price } from '../owner/schedu
 
 const VET_COLUMNS = { '--cols': 'minmax(0,2fr) repeat(3, minmax(0,1fr)) minmax(0,1.2fr)' } as React.CSSProperties
 const SERVICE_COLUMNS = { '--cols': 'minmax(0,2fr) repeat(3, minmax(0,1fr))' } as React.CSSProperties
+type VetKey = 'name' | 'appointments' | 'completed' | 'no_show' | 'revenue'
+type ServiceKey = 'name' | 'appointments' | 'share' | 'revenue'
+const VET_SORT: SortColumn<VetKey>[] = [
+  { key: 'name', label: 'Лікар' },
+  { key: 'appointments', label: 'Прийоми' },
+  { key: 'completed', label: 'Завершено' },
+  { key: 'no_show', label: 'Неявки' },
+  { key: 'revenue', label: 'Дохід' },
+]
+const SERVICE_SORT: SortColumn<ServiceKey>[] = [
+  { key: 'name', label: 'Послуга' },
+  { key: 'appointments', label: 'Прийоми' },
+  { key: 'share', label: 'Частка' },
+  { key: 'revenue', label: 'Дохід' },
+]
+const vetValue = (vet: api.VetRow, key: VetKey) => (key === 'name' ? vet.full_name : key === 'revenue' ? Number(vet.revenue) : vet[key])
+const serviceValue = (service: api.ServiceRow, key: ServiceKey) =>
+  key === 'name' ? service.name : key === 'revenue' ? Number(service.revenue) : service[key]
 const percent = (value: number | null) => (value === null ? '—' : `${value.toLocaleString('uk-UA')}%`)
 
 const PRESETS = (today: string): [string, string, string][] => {
@@ -29,6 +49,8 @@ export default function ReportsPage() {
   const [data, setData] = useState<api.Summary | null>(null)
   const [error, setError] = useState('')
   const [exporting, setExporting] = useState(false)
+  const [vetSort, setVetSort] = useState<Sort<VetKey> | null>(null)
+  const [serviceSort, setServiceSort] = useState<Sort<ServiceKey> | null>(null)
   const valid = /^\d{4}-\d{2}-\d{2}$/.test(from) && /^\d{4}-\d{2}-\d{2}$/.test(to) && from <= to
 
   useEffect(() => {
@@ -112,15 +134,9 @@ export default function ReportsPage() {
           </div>
           <section>
             <h2 className="block-title">Лікарі</h2>
-            <div className="a-row a-head small muted" style={VET_COLUMNS} aria-hidden="true">
-              <span>Лікар</span>
-              <span>Прийоми</span>
-              <span>Завершено</span>
-              <span>Неявки</span>
-              <span>Дохід</span>
-            </div>
+            <SortHeader columns={VET_SORT} sort={vetSort} onSort={setVetSort} style={VET_COLUMNS} />
             <ul className="lined">
-              {data.vets.map((vet) => (
+              {sortRows(data.vets, vetSort, vetValue).map((vet) => (
                 <li key={vet.vet_id}>
                   <div className="a-row" style={VET_COLUMNS}>
                     <strong>{vet.full_name}</strong>
@@ -136,14 +152,9 @@ export default function ReportsPage() {
           </section>
           <section>
             <h2 className="block-title">Послуги</h2>
-            <div className="a-row a-head small muted" style={SERVICE_COLUMNS} aria-hidden="true">
-              <span>Послуга</span>
-              <span>Прийоми</span>
-              <span>Частка</span>
-              <span>Дохід</span>
-            </div>
+            <SortHeader columns={SERVICE_SORT} sort={serviceSort} onSort={setServiceSort} style={SERVICE_COLUMNS} />
             <ul className="lined">
-              {data.services.map((service) => (
+              {sortRows(data.services, serviceSort, serviceValue).map((service) => (
                 <li key={service.service_id ?? 'none'}>
                   <div className="a-row" style={SERVICE_COLUMNS}>
                     <strong>{service.name}</strong>

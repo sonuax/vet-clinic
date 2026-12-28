@@ -48,6 +48,13 @@
 .a-row { display: grid; grid-template-columns: var(--cols); align-items: center; gap: 12px; padding: 0 12px; }
 .a-row > * { min-width: 0; overflow-wrap: break-word; }
 .a-head { padding-block: 10px; border-radius: 12px; background: var(--bg); font-weight: 900; }
+/* назва колонки — кнопка сортування (`components/admin/SortHeader`) */
+.a-sort { display: inline-flex; align-items: center; gap: 4px; max-width: 100%; padding: 2px 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.a-sort:hover { color: var(--primary-dark); }
+.a-sort:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; border-radius: 4px; }
+.a-sort-arrow { min-width: 0.8em; color: var(--primary-dark); font-size: 10px; }
+/* «Сортувати за» — лише там, де рядок заголовків схований */
+.a-sort-select { display: none; }
 /* вимкнений рядок: приглушений колір замість прозорості, щоб текст і позначки читались (5,6:1) */
 .a-off .a-row > :not(.a-actions) { color: var(--text-muted); }
 .a-off .a-row .avatar { color: var(--text); }
@@ -84,6 +91,7 @@
   /* рядок таблиці стає карткою: перший стовпець — заголовок, решта — з підписами */
   .a-row { display: flex; flex-wrap: wrap; gap: 4px 14px; padding: 0; }
   .a-row.a-head { display: none; }
+  .a-sort-select { display: grid; gap: 6px; max-width: 360px; margin-bottom: 12px; font-size: 13px; font-weight: 700; }
   .a-row > :first-child { flex: 1 1 100%; }
   .a-row > [data-label]::before { content: attr(data-label) ': '; color: var(--text-muted); }
   .a-row > .a-actions { flex: 1 1 100%; justify-content: flex-start; margin-top: 6px; }

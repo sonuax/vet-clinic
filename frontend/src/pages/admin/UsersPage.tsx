@@ -8,6 +8,8 @@ import { BlockedVetVisits } from '../../components/admin/BlockedVetVisits'
 import { DeletionRequests } from '../../components/admin/DeletionRequests'
 import { Drawer } from '../../components/admin/Drawer'
 import { Pager } from '../../components/admin/Pager'
+import { SortHeader, type SortColumn } from '../../components/admin/SortHeader'
+import { sortQuery, type Sort } from '../../components/admin/sorting'
 import { notifyAffectedChanged } from '../../components/useAffectedCount'
 import '../../styles/admin.css'
 import '../../styles/owner.css'
@@ -23,6 +25,14 @@ const ROLES: [Role | '', string][] = [
   ['VET', 'Лікарі'],
   ['ADMIN', 'Адміністратори'],
 ]
+const COLUMNS = { '--cols': 'minmax(0,2fr) minmax(0,1fr) 130px 190px 150px' } as React.CSSProperties
+const SORT_COLUMNS: SortColumn<api.UserSort>[] = [
+  { key: 'name', label: 'Користувач' },
+  { key: 'phone', label: 'Телефон' },
+  { key: 'role', label: 'Роль' },
+  { key: 'access', label: 'Доступ' },
+  { label: '' },
+]
 const ROLE_LABEL: Record<Role, string> = { OWNER: 'Власник', VET: 'Лікар', ADMIN: 'Адміністратор' }
 
 /** Стан доступу: сам власник деактивував, дані стерто чи заблокував адміністратор */
@@ -34,6 +44,7 @@ export default function UsersPage() {
   const [search, setSearch] = useState('')
   const [role, setRole] = useState<Role | ''>('')
   const [page, setPage] = useState(0)
+  const [sort, setSort] = useState<Sort<api.UserSort> | null>(null)
   const [data, setData] = useState<{ items: User[]; total: number } | null>(null)
   const [error, setError] = useState('')
   const [editing, setEditing] = useState<User | 'new' | null>(null)
@@ -49,10 +60,10 @@ export default function UsersPage() {
 
   const load = useCallback(() => {
     return api
-      .fetchUsers({ search: search.trim(), role, limit: PAGE, offset: page * PAGE })
+      .fetchUsers({ search: search.trim(), role, limit: PAGE, offset: page * PAGE, ...sortQuery(sort) })
       .then((result) => (setData(result), setError('')))
       .catch((err) => setError(err.message))
-  }, [search, role, page])
+  }, [search, role, page, sort])
 
   useEffect(() => {
     // пауза, щоб не слати запит на кожну літеру
@@ -112,17 +123,12 @@ export default function UsersPage() {
       </div>
       {error && <p className="small error" role="alert">{error}</p>}
       <div>
-        <div className="a-row a-head small muted" style={{ '--cols': 'minmax(0,2fr) minmax(0,1fr) 130px 190px 150px' } as React.CSSProperties} aria-hidden="true">
-          <span>Користувач</span>
-          <span>Телефон</span>
-          <span>Роль</span>
-          <span>Доступ</span>
-          <span />
-        </div>
+        {/* нове сортування — з першої сторінки, пошук і роль лишаються */}
+        <SortHeader columns={SORT_COLUMNS} sort={sort} onSort={(next) => (setSort(next), setPage(0))} style={COLUMNS} />
         <ul className="lined">
           {data.items.map((user) => (
             <li key={user.id} className={user.is_active ? undefined : 'a-off'}>
-              <div className="a-row" style={{ '--cols': 'minmax(0,2fr) minmax(0,1fr) 130px 190px 150px' } as React.CSSProperties}>
+              <div className="a-row" style={COLUMNS}>
                 <span className="a-person">
                   <span className="avatar">{initials(user.full_name)}</span>
                   <span>

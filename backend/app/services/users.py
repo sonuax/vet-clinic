@@ -1,11 +1,11 @@
-from sqlalchemy import or_, select
+from sqlalchemy import case, or_, select
 from sqlalchemy.orm import Session, selectinload
 
 from app.core.security import hash_password
 from app.models import User, UserRole
 from app.schemas.user import RegisterRequest, UserCreate, UserUpdate
 from app.services import pets, reminders, specialization
-from app.services.common import paginate
+from app.services.common import UK, paginate, sort_by
 from app.services.errors import ConflictError, InvalidDataError, NotFoundError
 
 
@@ -32,6 +32,8 @@ def list_users(
     search: str | None,
     limit: int,
     offset: int,
+    sort: str | None = None,
+    order: str = "asc",
 ):
     query = select(User).order_by(User.id)
     if role is not None:
@@ -45,7 +47,27 @@ def list_users(
                 User.email.icontains(search, autoescape=True),
             )
         )
+    if sort is not None:
+        key, nulls_last = _user_sort_key(sort)
+        query = sort_by(query, key, order, User.id, nulls_last=nulls_last)
     return paginate(db, query, limit, offset)
+
+
+def _user_sort_key(sort: str):
+    """Ключ і чи ставити порожні в кінець. Роль і доступ — за українською назвою, як в інтерфейсі."""
+    if sort == "name":
+        return User.full_name.collate(UK), False
+    if sort == "phone":
+        return User.phone, True
+    if sort == "role":  # Адміністратор, Власник, Лікар
+        return case((User.role == UserRole.ADMIN, 0), (User.role == UserRole.OWNER, 1), else_=2), False
+    # Активний, Деактивовано власником, Заблокований, Знеособлений
+    return case(
+        (User.anonymized_at.is_not(None), 3),
+        (User.deactivated_at.is_not(None), 1),
+        (User.is_active, 0),
+        else_=2,
+    ), False
 
 
 def list_vets(

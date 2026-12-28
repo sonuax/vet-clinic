@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react'
 import * as api from '../../api/admin'
 import { fetchVetNames } from '../../api/clinic'
 import { Pager } from '../../components/admin/Pager'
+import { SortHeader, type SortColumn } from '../../components/admin/SortHeader'
+import { sortQuery, type Sort } from '../../components/admin/sorting'
 import { StatusTag, STATUS_LABEL } from '../../components/admin/StatusTag'
 import '../../styles/admin.css'
 import '../../styles/owner.css'
@@ -10,12 +12,21 @@ import { fullDate, timeLabel } from '../owner/schedule'
 
 const PAGE = 15
 const COLUMNS = { '--cols': '150px minmax(0,1fr) minmax(0,1.2fr) minmax(0,1.2fr) minmax(0,1.2fr) 130px' } as React.CSSProperties
+const SORT_COLUMNS: SortColumn<api.AppointmentSort>[] = [
+  { key: 'date', label: 'Дата і час' },
+  { key: 'pet', label: 'Тварина' },
+  { key: 'owner', label: 'Власник' },
+  { key: 'vet', label: 'Лікар' },
+  { key: 'service', label: 'Послуга' },
+  { key: 'status', label: 'Статус' },
+]
 const EMPTY: api.AppointmentFilters = { date_from: '', date_to: '', vet_id: '', status: '' }
 
 /** «Прийоми»: усі прийоми клініки з фільтрами за датою, лікарем і статусом. */
 export default function AdminAppointmentsPage() {
   const [filters, setFilters] = useState(EMPTY)
   const [page, setPage] = useState(0)
+  const [sort, setSort] = useState<Sort<api.AppointmentSort> | null>(null)
   const [data, setData] = useState<{ items: api.AdminAppointment[]; total: number } | null>(null)
   const [vets, setVets] = useState<{ id: number; full_name: string }[]>([])
   const [error, setError] = useState('')
@@ -30,13 +41,13 @@ export default function AdminAppointmentsPage() {
     if (wrongRange) return
     let cancelled = false
     api
-      .fetchAppointments(filters, PAGE, page * PAGE)
+      .fetchAppointments(filters, PAGE, page * PAGE, sortQuery(sort))
       .then((result) => !cancelled && (setData(result), setError('')))
       .catch((err) => !cancelled && setError(err.message))
     return () => {
       cancelled = true
     }
-  }, [filters, page, wrongRange])
+  }, [filters, page, sort, wrongRange])
 
   const change = (patch: Partial<api.AppointmentFilters>) => (setFilters({ ...filters, ...patch }), setPage(0))
   const dirty = Object.values(filters).some(Boolean)
@@ -81,14 +92,8 @@ export default function AdminAppointmentsPage() {
       {wrongRange && <p className="small error" role="alert">Кінець періоду раніше за початок.</p>}
       {error && <p className="small error" role="alert">{error}</p>}
       <div>
-        <div className="a-row a-head small muted" style={COLUMNS} aria-hidden="true">
-          <span>Дата і час</span>
-          <span>Тварина</span>
-          <span>Власник</span>
-          <span>Лікар</span>
-          <span>Послуга</span>
-          <span>Статус</span>
-        </div>
+        {/* нове сортування — з першої сторінки, фільтри лишаються */}
+        <SortHeader columns={SORT_COLUMNS} sort={sort} onSort={(next) => (setSort(next), setPage(0))} style={COLUMNS} />
         <ul className="lined">
           {data.items.map((item) => {
             const start = new Date(item.starts_at)

@@ -96,10 +96,15 @@ export const fetchSummary = (from: string, to: string) =>
   request<Summary>(`/reports/summary?${query({ date_from: from, date_to: to })}`)
 export const downloadSummary = (from: string, to: string) =>
   download(`/reports/summary.csv?${query({ date_from: from, date_to: to })}`, `report-${from}-${to}.csv`)
-export const fetchAppointments = (filters: AppointmentFilters, limit: number, offset: number) =>
-  request<Page<AdminAppointment>>(`/reports/appointments?${query({ ...filters, limit, offset })}`)
+export type AppointmentSort = 'date' | 'pet' | 'owner' | 'vet' | 'service' | 'status'
+export type UserSort = 'name' | 'phone' | 'role' | 'access'
+/** `sort` і `order` — з `sortQuery`; порожні — порядок за замовчуванням */
+type SortParams = { sort: string; order: string }
 
-export const fetchUsers = (params: { search: string; role: Role | ''; limit: number; offset: number }) =>
+export const fetchAppointments = (filters: AppointmentFilters, limit: number, offset: number, sort: SortParams = { sort: '', order: '' }) =>
+  request<Page<AdminAppointment>>(`/reports/appointments?${query({ ...filters, ...sort, limit, offset })}`)
+
+export const fetchUsers = (params: { search: string; role: Role | ''; limit: number; offset: number } & Partial<SortParams>) =>
   request<Page<User>>(`/users?${query(params)}`)
 /** Спеціалізація лікаря: послуги, які він надає, і види тварин (порожньо — усі види) */
 export type VetProfile = { specialization: string | null; service_ids: number[]; vet_species: string[] }

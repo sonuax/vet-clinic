@@ -6,6 +6,7 @@ from fastapi.responses import Response
 
 from app.core.deps import AdminUser, DbSession, PageParams, QueryId
 from app.models import AppointmentStatus
+from app.schemas.common import AppointmentSort, SortOrder
 from app.schemas.report import AppointmentPage, Dashboard, ReportSummary
 from app.services import reports
 
@@ -47,6 +48,8 @@ def appointments(
     date_to: OptionalDay = None,
     vet_id: QueryId = None,
     status: AppointmentStatus | None = None,
+    sort: AppointmentSort | None = None,
+    order: SortOrder = "asc",
 ):
     return reports.list_appointments(
         db,
@@ -56,4 +59,6 @@ def appointments(
         status=status,
         limit=page.limit,
         offset=page.offset,
+        sort=sort,
+        order=order,
     )

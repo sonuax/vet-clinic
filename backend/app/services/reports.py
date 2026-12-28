@@ -7,11 +7,12 @@ from datetime import date, datetime, time, timedelta, timezone
 from decimal import Decimal
 from typing import Any
 
-from sqlalchemy import Date, cast, func, select
+from sqlalchemy import Date, case, cast, func, select
 from sqlalchemy.orm import Session, aliased
 
 from app.models import CANCELLED_STATUSES, Appointment, AppointmentStatus, Pet, Reminder, ReminderStatus, Service, User, UserRole
 from app.services import scheduling
+from app.services.common import UK, sort_by
 from app.services.errors import InvalidDataError
 
 ZERO = Decimal("0.00")
@@ -133,6 +134,16 @@ def summary(db: Session, date_from: date, date_to: date) -> dict[str, Any]:
     }
 
 
+# статус — за українською назвою, як в інтерфейсі: Завершено, Заплановано, Неявка, Скасовано, Скасовано клінікою
+_STATUS_ORDER = case(
+    (Appointment.status == AppointmentStatus.COMPLETED, 0),
+    (Appointment.status == AppointmentStatus.SCHEDULED, 1),
+    (Appointment.status == AppointmentStatus.NO_SHOW, 2),
+    (Appointment.status == AppointmentStatus.CANCELLED, 3),
+    else_=4,
+)
+
+
 def list_appointments(
     db: Session,
     *,
@@ -143,8 +154,10 @@ def list_appointments(
     before: datetime | None = None,
     limit: int,
     offset: int,
+    sort: str | None = None,
+    order: str = "asc",
 ) -> dict[str, Any]:
-    """Усі прийоми з іменами тварини, власника, лікаря й послуги; новіші першими."""
+    """Усі прийоми з іменами тварини, власника, лікаря й послуги; без `sort` — новіші першими (так і на дашборді)."""
     if date_from and date_to:
         bounds(date_from, date_to)  # лише перевірка, що початок не пізніше за кінець
     owner = aliased(User)
@@ -173,6 +186,16 @@ def list_appointments(
         query = query.where(Appointment.status == status)
     if before is not None:
         query = query.where(Appointment.starts_at < before)
+    if sort is not None:
+        key, nulls_last = {
+            "date": (Appointment.starts_at, False),
+            "pet": (Pet.name.collate(UK), False),
+            "owner": (owner.full_name.collate(UK), False),
+            "vet": (vet.full_name.collate(UK), False),
+            "service": (Service.name.collate(UK), True),  # прийом без послуги — у кінці
+            "status": (_STATUS_ORDER, False),
+        }[sort]
+        query = sort_by(query, key, order, Appointment.id, nulls_last=nulls_last)
     total = db.scalar(select(func.count()).select_from(query.order_by(None).subquery()))
     items = [
         {
