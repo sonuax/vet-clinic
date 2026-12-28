@@ -6,7 +6,7 @@ from fastapi.security import OAuth2PasswordRequestForm
 from app.core.deps import CurrentUser, DbSession, require_roles
 from app.core.security import create_access_token
 from app.models import User, UserRole
-from app.schemas.account import PasswordConfirm
+from app.schemas.account import PasswordChange, PasswordConfirm
 from app.schemas.auth import Token
 from app.schemas.reminder import NotificationSettings, TelegramLink
 from app.schemas.user import RegisterRequest, UserRead
@@ -39,6 +39,14 @@ def login(form: Annotated[OAuth2PasswordRequestForm, Depends()], db: DbSession) 
 @router.get("/me", response_model=UserRead)
 def me(user: CurrentUser) -> User:
     return user
+
+
+@router.post("/me/password", response_model=Token)
+def change_password(data: PasswordChange, db: DbSession, user: CurrentUser) -> Token:
+    """Зміна пароля (усі ролі): інші сесії завершено, у відповіді новий токен для цієї."""
+    accounts.change_password(db, user, data.current_password, data.new_password)
+    db.commit()
+    return Token(access_token=create_access_token(user.id, user.token_version))
 
 
 OwnerUser = Annotated[User, Depends(require_roles(UserRole.OWNER))]

@@ -12,3 +12,10 @@
 @media (max-width: 719.98px) {
   .account-row { flex-direction: column; align-items: stretch; }
 }
+
+/* зміна пароля (усі ролі) */
+.account-form { display: grid; gap: 14px; max-width: 420px; margin-top: 8px; }
+.account-field { display: grid; gap: 6px; font-size: 13px; font-weight: 700; }
+.account-field input { width: 100%; font-weight: 400; }
+.account-form .form-actions .btn-primary { flex: 0 0 auto; }
+.account-done { color: var(--primary-dark); font-weight: 700; }

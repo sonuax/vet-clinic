@@ -7,6 +7,8 @@ export const tokenStorage = {
     tokenStorage.clear()
     ;(remember ? localStorage : sessionStorage).setItem(TOKEN_KEY, token)
   },
+  /** новий токен (після зміни пароля) — у те саме сховище, де лежав старий */
+  replace: (token: string) => tokenStorage.set(token, sessionStorage.getItem(TOKEN_KEY) === null && localStorage.getItem(TOKEN_KEY) !== null),
   clear: () => {
     sessionStorage.removeItem(TOKEN_KEY)
     localStorage.removeItem(TOKEN_KEY)

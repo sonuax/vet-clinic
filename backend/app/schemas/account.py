@@ -4,11 +4,16 @@ from typing import Annotated
 from pydantic import BaseModel, Field
 
 from app.schemas.common import InputModel, Str255
-from app.schemas.user import UserRead
+from app.schemas.user import Password, UserRead
 
 
 class PasswordConfirm(InputModel):
     password: Annotated[str, Field(min_length=1, max_length=1000)]
+
+
+class PasswordChange(InputModel):
+    current_password: Annotated[str, Field(min_length=1, max_length=1000)]
+    new_password: Password
 
 
 class AnonymizeConfirm(InputModel):

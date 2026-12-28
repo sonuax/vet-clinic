@@ -64,7 +64,7 @@ export function AppLayout() {
             <div className="user-popup">
               <span className="small">{user.full_name}</span>
               <span className="small muted">{user.email}</span>
-              {user.role === 'OWNER' && <Link className="btn btn-secondary" to="/owner/profile" onClick={() => setMenuOpen(false)}>Профіль</Link>}
+              <Link className="btn btn-secondary" to={tabUrl(user.role, 'profile')} onClick={() => setMenuOpen(false)}>Профіль</Link>
               <button className="btn btn-secondary" onClick={logout}>
                 Вийти
               </button>

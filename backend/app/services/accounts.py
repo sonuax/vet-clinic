@@ -27,6 +27,16 @@ def _check_password(user: User, password: str) -> None:
         raise InvalidDataError("Неправильний пароль")
 
 
+def change_password(db: Session, user: User, current: str, new: str) -> None:
+    """Зміна пароля будь-якою роллю: старі токени (й інші пристрої) стають недійсними."""
+    _check_password(user, current)
+    if verify_password(new, user.hashed_password):
+        raise InvalidDataError("Новий пароль має відрізнятися від поточного")
+    user.hashed_password = hash_password(new)
+    user.token_version += 1
+    db.flush()
+
+
 def _future_visits(user_id):
     return (
         Appointment.pet_id.in_(select(Pet.id).where(Pet.owner_id == user_id)),

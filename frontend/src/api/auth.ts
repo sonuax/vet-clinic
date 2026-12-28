@@ -56,6 +56,10 @@ export const telegramDisconnect = () => request<User>('/auth/me/telegram', { met
 
 const post = (body: unknown) => ({ ...patch(body), method: 'POST' })
 
+/** Зміна пароля (усі ролі); повертає новий токен: старі (й інші пристрої) після зміни недійсні */
+export const changePassword = (current_password: string, new_password: string) =>
+  request<{ access_token: string }>('/auth/me/password', post({ current_password, new_password }))
+
 /** Закриває акаунт власника; усі токени стають недійсними */
 export const deactivate = (password: string) => requestVoid('/auth/me/deactivate', post({ password }))
 export const requestDeletion = (password: string) => request<User>('/auth/me/deletion-request', post({ password }))
