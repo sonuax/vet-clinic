@@ -1,16 +1,17 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, status
 from fastapi.security import OAuth2PasswordRequestForm
 
+from app.core.config import get_settings
 from app.core.deps import CurrentUser, DbSession, require_roles
 from app.core.security import create_access_token
 from app.models import User, UserRole
-from app.schemas.account import PasswordChange, PasswordConfirm
+from app.schemas.account import PasswordChange, PasswordConfirm, PasswordResetConfirm, PasswordResetRequest
 from app.schemas.auth import Token
 from app.schemas.reminder import NotificationSettings, TelegramLink
 from app.schemas.user import RegisterRequest, UserRead
-from app.services import accounts, auth, reminders, telegram, users
+from app.services import accounts, auth, password_reset, reminders, telegram, users
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
@@ -34,6 +35,24 @@ def login(form: Annotated[OAuth2PasswordRequestForm, Depends()], db: DbSession) 
             headers={"WWW-Authenticate": "Bearer"},
         )
     return Token(access_token=create_access_token(user.id, user.token_version))
+
+
+@router.post("/password-reset/request", status_code=202)
+def request_password_reset(data: PasswordResetRequest, db: DbSession, background: BackgroundTasks) -> dict:
+    """Лист із посиланням для нового пароля. Відповідь однакова, є такий акаунт чи ні."""
+    letter = password_reset.request(db, data.email)
+    db.commit()
+    if letter is not None:
+        background.add_task(password_reset.send, letter)
+    minutes = get_settings().password_reset_minutes
+    return {"detail": f"Якщо такий акаунт є, ми надіслали лист. Посилання діє {minutes} хвилин"}
+
+
+@router.post("/password-reset/confirm", status_code=204)
+def confirm_password_reset(data: PasswordResetConfirm, db: DbSession) -> None:
+    """Новий пароль за одноразовим посиланням; усі сесії завершено, далі — звичайний вхід."""
+    password_reset.confirm(db, data.token, data.new_password)
+    db.commit()
 
 
 @router.get("/me", response_model=UserRead)

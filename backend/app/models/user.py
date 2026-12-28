@@ -41,6 +41,9 @@ class User(Base):
     # одноразовий код підключення Telegram (зберігається лише хеш) і його строк
     telegram_link_hash: Mapped[str | None] = mapped_column(String(64), unique=True)
     telegram_link_expires_at: Mapped[datetime | None] = mapped_column(TZDateTime)
+    # одноразове посилання для відновлення пароля (зберігається лише SHA-256) і його строк
+    password_reset_hash: Mapped[str | None] = mapped_column(String(64), unique=True)
+    password_reset_expires_at: Mapped[datetime | None] = mapped_column(TZDateTime)
     role: Mapped[UserRole] = mapped_column(str_enum(UserRole))
     is_active: Mapped[bool] = mapped_column(server_default=true())
     created_at: Mapped[datetime] = mapped_column(TZDateTime, server_default=func.now())

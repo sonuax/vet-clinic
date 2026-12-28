@@ -12,6 +12,7 @@ import PetsPage from './pages/owner/PetsPage'
 import BookingPage from './pages/owner/BookingPage'
 import PetPage from './pages/owner/PetPage'
 import ProfilePage from './pages/ProfilePage'
+import ResetPasswordPage from './pages/ResetPasswordPage'
 import RemindersPage from './pages/owner/RemindersPage'
 import AdminAppointmentsPage from './pages/admin/AdminAppointmentsPage'
 import AdminDashboard from './pages/admin/AdminDashboard'
@@ -52,6 +53,7 @@ export default function App() {
     <Routes>
       <Route path="/" element={<LandingPage />} />
       <Route path="/privacy" element={<PrivacyPage />} />
+      <Route path="/reset-password" element={<ResetPasswordPage />} />
       <Route path="/login" element={<LoginRedirect />} />
       {(Object.keys(TABS) as Role[]).map((role) => (
         <Route key={role} element={<ProtectedRoute role={role} />}>

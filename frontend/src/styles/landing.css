@@ -229,3 +229,8 @@ html:has(.landing) { scroll-behavior: smooth; }
 .landing .l-privacy ul { display: grid; gap: 8px; padding-left: 22px; list-style: disc; }
 .l-privacy p a, .l-privacy li a { color: var(--primary-dark); font-weight: 700; text-decoration: underline; text-underline-offset: 2px; }
 @media (max-width: 767.98px) { .l-privacy { padding: 32px 16px 48px; font-size: 16px; } }
+
+/* сторінка нового пароля за посиланням з листа (pages/ResetPasswordPage) */
+.l-reset { display: grid; place-items: start center; min-height: 60vh; padding: 56px 16px 72px; background: var(--primary-light); }
+.l-reset .login-card { width: min(100%, 460px); }
+.l-reset-title { font-size: 26px; font-weight: 900; line-height: 1.2; }

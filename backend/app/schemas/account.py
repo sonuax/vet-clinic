@@ -16,6 +16,16 @@ class PasswordChange(InputModel):
     new_password: Password
 
 
+class PasswordResetRequest(InputModel):
+    # не EmailStr: на будь-яку адресу відповідь однакова (202)
+    email: Str255
+
+
+class PasswordResetConfirm(InputModel):
+    token: Annotated[str, Field(min_length=1, max_length=200)]
+    new_password: Password
+
+
 class AnonymizeConfirm(InputModel):
     # друге підтвердження: адміністратор вводить email власника
     email: Str255

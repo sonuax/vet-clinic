@@ -1,8 +1,11 @@
 import { useEffect, useId, useState, type InputHTMLAttributes, type ReactNode, type Ref, type SubmitEvent } from 'react'
+import { createPortal } from 'react-dom'
 import * as authApi from '../api/auth'
 import { ApiError } from '../api/client'
 import dog from '../assets/pet-dog.png'
 import { useAuth } from '../context/AuthContext'
+import { Drawer } from './admin/Drawer'
+import { ForgotPassword } from './ForgotPassword'
 import '../styles/login.css'
 
 interface Props {
@@ -67,7 +70,7 @@ export function LoginForm({ registering, onRegistering, emailRef, className = ''
   const [password, setPassword] = useState('')
   const [remember, setRemember] = useState(true)
   const [errors, setErrors] = useState<Errors>({})
-  const [hint, setHint] = useState('')
+  const [forgot, setForgot] = useState(false)
   const [submitting, setSubmitting] = useState(false)
 
   // помилка входу не стосується реєстрації й навпаки
@@ -96,6 +99,7 @@ export function LoginForm({ registering, onRegistering, emailRef, className = ''
   }
 
   return (
+    <>
     <form noValidate className={`login-card ${className}`} onSubmit={handleSubmit}>
       {children}
       {registering && (
@@ -118,12 +122,11 @@ export function LoginForm({ registering, onRegistering, emailRef, className = ''
           Запам’ятати мене
         </label>
         {!registering && (
-          <button type="button" className="link-button" onClick={() => setHint('Щоб відновити пароль, зверніться до адміністратора клініки.')}>
+          <button type="button" className="link-button" aria-haspopup="dialog" onClick={() => setForgot(true)}>
             Забули пароль?
           </button>
         )}
       </div>
-      {hint && !registering && <p className="small muted">{hint}</p>}
       {errors.form && <p className="small error" role="alert">{errors.form}</p>}
       <button type="submit" className="btn btn-primary" disabled={submitting}>
         {submitting ? 'Зачекайте…' : registering ? 'Створити кабінет' : 'Увійти'}
@@ -139,5 +142,13 @@ export function LoginForm({ registering, onRegistering, emailRef, className = ''
         </button>
       </div>
     </form>
+    {/* у body: поза формою входу (інакше форма листа вкладена) і поза стилями секцій лендингу */}
+    {forgot && createPortal(
+      <Drawer title="Відновлення пароля" onClose={() => setForgot(false)}>
+        {(close) => <ForgotPassword initialEmail={email} onDone={close} />}
+      </Drawer>,
+      document.body,
+    )}
+    </>
   )
 }

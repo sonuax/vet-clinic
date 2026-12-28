@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { checkPasswordChange, newPasswordError, serverPasswordError } from './passwordRules'
+import { checkPasswordChange, newPasswordError, serverPasswordError, tokenFromHash } from './passwordRules'
 
 describe('newPasswordError', () => {
   it('порожній, короткий і задовгий пароль', () => {
@@ -38,5 +38,14 @@ describe('serverPasswordError', () => {
     expect(serverPasswordError('Неправильний пароль')).toEqual({ current: 'Неправильний поточний пароль' })
     expect(serverPasswordError('Новий пароль має відрізнятися від поточного')).toEqual({ next: 'Новий пароль має відрізнятися від поточного' })
     expect(serverPasswordError('Сервер недоступний')).toEqual({ form: 'Сервер недоступний' })
+  })
+})
+
+describe('tokenFromHash', () => {
+  it('токен із фрагмента посилання', () => {
+    expect(tokenFromHash('#token=abc-DEF_123')).toBe('abc-DEF_123')
+    expect(tokenFromHash('token=abc')).toBe('abc')
+    expect(tokenFromHash('')).toBe('')
+    expect(tokenFromHash('#other=1')).toBe('')
   })
 })

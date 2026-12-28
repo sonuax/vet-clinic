@@ -46,6 +46,8 @@ class Settings(BaseSettings):
     # якщо не задано, ім'я бота береться з Telegram (getMe)
     telegram_bot_username: str = ""
     telegram_link_minutes: int = Field(default=15, ge=1, le=1440)
+    # скільки діє посилання для відновлення пароля з листа
+    password_reset_minutes: int = Field(default=30, ge=5, le=1440)
 
     # адреса сайту для посилань у листах і Telegram
     site_url: str = "http://localhost:5173"

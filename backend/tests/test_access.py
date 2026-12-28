@@ -6,7 +6,15 @@ import pytest
 
 from app.main import app
 
-PUBLIC = {"/api/health", "/api/auth/login", "/api/auth/register", "/api/clinic/about"}
+PUBLIC = {
+    "/api/health",
+    "/api/auth/login",
+    "/api/auth/register",
+    "/api/clinic/about",
+    # відновлення пароля — для тих, хто не може увійти (захист: однакова відповідь, одноразовий токен)
+    "/api/auth/password-reset/request",
+    "/api/auth/password-reset/confirm",
+}
 
 
 def operations():

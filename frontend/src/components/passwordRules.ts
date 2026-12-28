@@ -36,3 +36,8 @@ export function serverPasswordError(message: string): PasswordErrors {
   if (message.startsWith('Новий пароль')) return { next: message }
   return { form: message }
 }
+
+/** Токен з посилання в листі (`/reset-password#token=…`): у фрагменті він не йде на сервер і в Referer */
+export function tokenFromHash(hash: string): string {
+  return new URLSearchParams(hash.replace(/^#/, '')).get('token')?.trim() ?? ''
+}

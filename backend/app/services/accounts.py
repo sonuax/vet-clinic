@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session, joinedload
 
 from app.core.security import hash_password, verify_password
 from app.models import Appointment, AppointmentStatus, DeletionRequest, Pet, Reminder, User, UserRole
-from app.services import reminders, scheduling, telegram
+from app.services import password_reset, reminders, scheduling, telegram
 from app.services.common import paginate
 from app.services.errors import ConflictError, ForbiddenError, InvalidDataError, NotFoundError
 
@@ -34,6 +34,7 @@ def change_password(db: Session, user: User, current: str, new: str) -> None:
         raise InvalidDataError("Новий пароль має відрізнятися від поточного")
     user.hashed_password = hash_password(new)
     user.token_version += 1
+    password_reset.clear(user)
     db.flush()
 
 
@@ -46,9 +47,10 @@ def _future_visits(user_id):
 
 
 def _close_access(db: Session, user: User) -> None:
-    """Вхід закрито, усі токени недійсні (і після відновлення), Telegram відв'язано, нагадування скасовано."""
+    """Вхід закрито, усі токени й посилання для відновлення пароля недійсні, Telegram відв'язано, нагадування скасовано."""
     user.is_active = False
     user.token_version += 1
+    password_reset.clear(user)
     telegram.disconnect(db, user)
     reminders.sync_owner(db, user)
 

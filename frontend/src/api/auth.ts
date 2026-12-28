@@ -56,6 +56,12 @@ export const telegramDisconnect = () => request<User>('/auth/me/telegram', { met
 
 const post = (body: unknown) => ({ ...patch(body), method: 'POST' })
 
+/** Лист із посиланням для нового пароля; відповідь однакова, є такий акаунт чи ні */
+export const requestPasswordReset = (email: string) =>
+  request<{ detail: string }>('/auth/password-reset/request', post({ email }))
+export const confirmPasswordReset = (token: string, new_password: string) =>
+  requestVoid('/auth/password-reset/confirm', post({ token, new_password }))
+
 /** Зміна пароля (усі ролі); повертає новий токен: старі (й інші пристрої) після зміни недійсні */
 export const changePassword = (current_password: string, new_password: string) =>
   request<{ access_token: string }>('/auth/me/password', post({ current_password, new_password }))
