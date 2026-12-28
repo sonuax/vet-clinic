@@ -1,0 +1,29 @@
+// Стани процедури графіка лікування (treatment_procedures.status) — за кодом
+// backend/app/services/treatment_schedule.py і treatment_plans.py. Рендер: dot -Tsvg / -Tpng.
+digraph ProcedureStates {
+  graph [rankdir=LR, fontname="Liberation Sans", fontsize=12, nodesep=0.8, ranksep=1.4, pad=0.3,
+         label="Стани процедури. «Відмічає»: процедуру «вдома» — лише власник (змінити свою відмітку — до 23:59 наступного дня), «у клініці» — лише лікар, у якого тварина пацієнт; адміністратор лише переглядає.\nВідмітити не можна процедуру пізнішого дня, а також у скасованому чи достроково завершеному плані.",
+         labelloc=b];
+  node  [shape=box, style="rounded,filled", fillcolor="#d9e2f3", color="#333333", fontname="Liberation Sans", fontsize=12, margin="0.18,0.1"];
+  edge  [fontname="Liberation Sans", fontsize=9, color="#333333"];
+
+  start   [shape=circle, label="", width=0.22, style=filled, fillcolor="#333333"];
+  PLANNED   [label="PLANNED\nзаплановано"];
+  DONE      [label="DONE\nвиконано"];
+  SKIPPED   [label="SKIPPED\nпропущено"];
+  CANCELLED [label="CANCELLED\nскасовано", peripheries=2];
+  removed   [shape=doublecircle, label="", width=0.15, style=filled, fillcolor="#333333"];
+
+  start -> PLANNED [label="лікар: новий план чи призначення (generate),\nзміна призначення — нові майбутні (regenerate);\nсистема: пропуск із «додати в кінець курсу»\n→ одна нова процедура (append_missed)"];
+
+  PLANNED -> DONE    [label="відмічає: «Виконано»\n(mark)"];
+  PLANNED -> SKIPPED [label="відмічає: «Пропущено»\n(mark)"];
+  DONE -> SKIPPED    [dir=both, label=<<table border="0" cellpadding="2" bgcolor="white"><tr><td>виправлення відмітки<br/>(у DONE — якщо додану замість<br/>пропущеної ще не відмічено)</td></tr></table>>];
+  DONE -> PLANNED    [label="скасувати відмітку"];
+  SKIPPED -> PLANNED [label="скасувати відмітку\n(додана замість неї зникає)"];
+
+  PLANNED -> CANCELLED [label="лікар: план скасовано\nчи завершено достроково\n(cancel_unmarked)"];
+  PLANNED -> removed   [label="лікар: змінено призначення — майбутні PLANNED\nзамінюються (regenerate); видалено призначення\nчи план без відміток; знято пропуск → додана\nзникає (remove_appended)"];
+
+  { rank=same; DONE; SKIPPED; }
+}

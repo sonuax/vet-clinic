@@ -1,0 +1,56 @@
+# Діаграми станів
+
+- `appointment_states.dot` (`.svg`, `.png`) — стани прийому (`appointments.status`).
+- `procedure_states.dot` (`.svg`, `.png`) — стани процедури графіка лікування (`treatment_procedures.status`).
+
+Рендер (потрібен Graphviz):
+
+```
+dot -Tsvg appointment_states.dot -o appointment_states.svg
+dot -Tpng -Gdpi=150 appointment_states.dot -o appointment_states.png
+```
+
+Так само для `procedure_states.dot`.
+
+## Прийом: перехід → функція в коді
+
+Усі функції — у `backend/app/services/`. «UI» — є кнопка в інтерфейсі; «API» — лише прямий запит `PATCH /api/appointments/{id}` (на діаграмі пунктир).
+
+| Перехід | Хто й за якої умови | Де |
+|---|---|---|
+| → SCHEDULED | власник, лікар, адміністратор; вільний робочий час, лікар надає послугу | `appointments.create_appointment` (UI) |
+| SCHEDULED → SCHEDULED | адмін: передати іншому лікарю на той самий час (UI); лікар / адмін: інший час (API) | `appointments.update_appointment` |
+| SCHEDULED → COMPLETED | лікар цього прийому: медичний запис після початку (UI) | `medical_records.create_record` |
+| SCHEDULED → COMPLETED | лікар / адмін: статус після початку (API) | `appointments.update_appointment` |
+| SCHEDULED → NO_SHOW | лікар (UI), адмін (API): щонайменше 15 хв після початку (`NO_SHOW_AFTER`), медичного запису немає | `appointments.update_appointment` |
+| NO_SHOW → SCHEDULED | лікар: зняти помилкову неявку, лише в день прийому (UI) | `appointments.update_appointment` (`undo_no_show`) |
+| SCHEDULED → CANCELLED | власник: свій запланований прийом (UI) | `appointments.update_appointment` |
+| SCHEDULED → CANCELLED | система: власник деактивував акаунт — майбутні прийоми | `accounts.deactivate` |
+| SCHEDULED → CANCELLED | адмін (API) | `appointments.update_appointment` |
+| SCHEDULED → CANCELLED_BY_CLINIC | адмін — будь-який, лікар — свій; причина обов'язкова; лише до початку (UI) | `appointments._cancel_by_clinic` |
+| CANCELLED_BY_CLINIC → будь-що | заборонено (409 «створіть новий запис») | `appointments.update_appointment` |
+| CANCELLED → SCHEDULED | лікар / адмін: майбутній вільний час (API) | `appointments.update_appointment` (`revived`) |
+| NO_SHOW → COMPLETED | лікар / адмін (API) | `appointments.update_appointment` |
+| COMPLETED → NO_SHOW | лікар / адмін, якщо немає медичного запису (API) | `appointments.update_appointment` |
+| COMPLETED → SCHEDULED | лікар / адмін, лише з новим майбутнім часом (API) | `appointments.update_appointment` |
+| COMPLETED → CANCELLED, NO_SHOW → CANCELLED | адмін (API) | `appointments.update_appointment` |
+| CANCELLED → COMPLETED, CANCELLED → NO_SHOW | лікар / адмін, минулий прийом (API) | `appointments.update_appointment` |
+
+Лікар не може поставити `CANCELLED` (лише `CANCELLED_BY_CLINIC` з причиною), власник — нічого, крім `CANCELLED` для запланованого прийому.
+
+## Процедура: перехід → функція в коді
+
+«Відмічає» — процедуру «вдома» лише власник, «у клініці» лише лікар, у якого тварина пацієнт (адміністратор — 403). Процедуру пізнішого дня відмітити не можна; у скасованому чи достроково завершеному плані відмітки не змінюються (409). Власник змінює свою відмітку до 23:59 наступного дня після `scheduled_at`.
+
+| Перехід | Хто й за якої умови | Де |
+|---|---|---|
+| → PLANNED | лікар: новий план або призначення | `treatment_schedule.generate` (з `treatment_plans.create_plan`, `add_prescription`) |
+| → PLANNED | лікар змінив призначення: майбутні процедури заново | `treatment_schedule.regenerate` (з `treatment_plans.update_prescription`) |
+| → PLANNED | система: пропуск із «додати в кінець курсу» — одна нова процедура | `treatment_schedule.append_missed` (з `_sync_missed`) |
+| PLANNED → DONE, PLANNED → SKIPPED | відмічає | `treatment_schedule.mark` |
+| DONE ↔ SKIPPED | відмічає, виправлення; SKIPPED → DONE — лише якщо додану замість неї ще не відмічено | `treatment_schedule.mark` |
+| DONE → PLANNED, SKIPPED → PLANNED | відмічає: «скасувати відмітку»; додана замість пропущеної зникає | `treatment_schedule.mark`, `remove_appended` |
+| PLANNED → CANCELLED | лікар скасував план або завершив достроково | `treatment_schedule.cancel_unmarked` (з `treatment_plans.update_plan`) |
+| PLANNED → видалено | лікар змінив призначення (майбутні PLANNED замінюються); видалив призначення чи план без відміток; знято пропуск — додана процедура зникає | `treatment_schedule.regenerate`, `treatment_plans.delete_prescription`, `delete_plan`, `treatment_schedule.remove_appended` |
+
+Відмітки змінюють і стан плану: остання відмітка завершує план (`COMPLETED`), скасована — повертає його в `ACTIVE` (`treatment_schedule.sync_status`).

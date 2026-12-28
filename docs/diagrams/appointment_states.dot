@@ -1,0 +1,34 @@
+// Стани прийому (appointments.status) — за кодом backend/app/services/appointments.py
+// (update_appointment, _cancel_by_clinic), medical_records.py (create_record), accounts.py (deactivate).
+// Рендер: dot -Tsvg appointment_states.dot -o appointment_states.svg (так само -Tpng).
+digraph AppointmentStates {
+  graph [rankdir=LR, fontname="Liberation Sans", fontsize=12, nodesep=0.9, ranksep=1.6, pad=0.3, labelloc=b,
+         label="Стани прийому. Суцільна лінія — дія в інтерфейсі або автоматична; пунктир — дозволено лише прямим запитом PATCH /api/appointments/{id}."];
+  node  [shape=box, style="rounded,filled", fillcolor="#d9e2f3", color="#333333", fontname="Liberation Sans", fontsize=12, margin="0.18,0.1"];
+  edge  [fontname="Liberation Sans", fontsize=9, color="#333333"];
+
+  start [shape=circle, label="", width=0.22, style=filled, fillcolor="#333333"];
+  SCHEDULED           [label="SCHEDULED\nзаплановано"];
+  COMPLETED           [label="COMPLETED\nзавершено"];
+  NO_SHOW             [label="NO_SHOW\nне з'явився"];
+  CANCELLED           [label="CANCELLED\nскасовано"];
+  CANCELLED_BY_CLINIC [label="CANCELLED_BY_CLINIC\nскасовано клінікою\n(кінцевий)", peripheries=2];
+
+  start -> SCHEDULED [label="власник, лікар, адміністратор:\nзапис на вільний час\n(create_appointment)"];
+  SCHEDULED -> SCHEDULED [label=<<table border="0" cellpadding="2" bgcolor="white"><tr><td>адмін: передати іншому лікарю<br/>(API: лікар / адмін — новий час)</td></tr></table>>];
+  SCHEDULED -> COMPLETED [label="лікар прийому: медичний запис після початку\n(create_record; API: лікар / адмін — статус)"];
+  SCHEDULED -> NO_SHOW   [label="лікар (API: і адмін): «Не з'явився»,\nщонайменше 15 хв після початку, запису немає"];
+  NO_SHOW -> SCHEDULED   [label="лікар: зняти помилкову неявку\n(лише в день прийому)"];
+  SCHEDULED -> CANCELLED [label="власник: свій прийом; система: деактивація\nакаунта власника (accounts.deactivate);\nAPI: адмін"];
+  SCHEDULED -> CANCELLED_BY_CLINIC [label="адмін (будь-який) / лікар (свій):\nпричина обов'язкова, лише до початку\n(_cancel_by_clinic)"];
+
+  // загальна гілка update_appointment: перевіряє час, розклад і зайнятість, але не попередній статус
+  edge [style=dashed, color="#888888", fontcolor="#555555"];
+  CANCELLED -> SCHEDULED [label="лікар / адмін: відновити\nна майбутній вільний час"];
+  COMPLETED -> SCHEDULED [label="лікар / адмін:\nз новим майбутнім часом"];
+  COMPLETED -> NO_SHOW   [dir=both, label="лікар / адмін\n(у NO_SHOW — якщо немає медичного запису)"];
+  COMPLETED -> CANCELLED [dir=both, label="→ CANCELLED: адмін\n← COMPLETED: лікар / адмін, минулий прийом"];
+  NO_SHOW -> CANCELLED   [dir=both, label="→ CANCELLED: адмін\n← NO_SHOW: лікар / адмін, минулий прийом"];
+
+  { rank=same; CANCELLED; CANCELLED_BY_CLINIC; }
+}
