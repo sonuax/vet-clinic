@@ -79,6 +79,17 @@ export const visitStatus = (item: Pick<Appointment, 'status' | 'cancel_reason'>)
 export const bookAgainUrl = (petId: number, serviceId: number | null) =>
   `/owner/appointments/new?pet=${petId}${serviceId ? `&service=${serviceId}` : ''}`
 
+/** Найближчий запланований прийом тварини на цю послугу: щоб не записатися вдруге з посилання «Обрати інший час» */
+export const existingBooking = <T extends Pick<Appointment, 'pet_id' | 'service_id' | 'status' | 'starts_at'>>(
+  appointments: T[],
+  petId: number | undefined,
+  serviceId: number | null | undefined,
+  now = new Date(),
+) =>
+  appointments
+    .filter((item) => item.pet_id === petId && item.service_id === serviceId && item.status === 'SCHEDULED' && new Date(item.starts_at) > now)
+    .sort((a, b) => Date.parse(a.starts_at) - Date.parse(b.starts_at))[0]
+
 /** Форма запису на повторний огляд: тварина, «Профілактичний огляд» і той самий лікар */
 export const followUpUrl = (petId: number, vetId: number | null) =>
   `/owner/appointments/new?pet=${petId}&visit=follow-up${vetId ? `&vet=${vetId}` : ''}`

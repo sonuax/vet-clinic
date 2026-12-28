@@ -32,6 +32,8 @@ export interface Reminder {
   plan_id: number | null
   vet_id: number | null
   service_id: number | null
+  /** після скасування клінікою тварину вже записано на ту саму послугу */
+  rebooked: boolean
   procedure_place: 'HOME' | 'CLINIC' | null
   procedure_status: 'PLANNED' | 'DONE' | 'SKIPPED' | 'CANCELLED' | null
 }
@@ -100,6 +102,7 @@ export interface ReminderEvent {
   procedureId: number | null
   vetId: number | null
   serviceId: number | null
+  rebooked: boolean
   /** кнопки «Виконано» / «Пропущено»: у нагадуванні в момент процедури «вдома», поки її не відмічено */
   canMark: boolean
   channels: Reminder[]
@@ -129,6 +132,7 @@ export function groupEvents(items: Reminder[]): ReminderEvent[] {
       procedureId: item.procedure_id,
       vetId: item.vet_id,
       serviceId: item.service_id,
+      rebooked: item.rebooked,
       canMark: item.kind === 'PROCEDURE_DUE' && item.procedure_place === 'HOME' && item.procedure_status === 'PLANNED',
       channels: [item],
     })

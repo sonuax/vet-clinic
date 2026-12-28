@@ -16,13 +16,15 @@ import '../../styles/lift.css'
 import '../../styles/owner.css'
 import '../../styles/pages.css'
 import { PetPhoto } from './PetPhoto'
-import { addDays, dayKey, dayLabel, fromKey, initials, isSunday, joinFilled, longDate, number, orDash, price, timeLabel, weekdayLabel } from './schedule'
+import { addDays, dayKey, dayLabel, existingBooking, fromKey, initials, isSunday, joinFilled, longDate, number, orDash, price, timeLabel, weekdayLabel } from './schedule'
 import { Icon } from '../../components/Icon'
 
 interface Data {
   pets: api.Pet[]
   services: api.Service[]
   vets: api.Vet[]
+  /** заплановані прийоми власника: попередження, якщо тварину вже записано на цю послугу */
+  appointments: api.Appointment[]
 }
 
 const FOLLOW_UP_SERVICE = 'Профілактичний огляд'
@@ -35,8 +37,14 @@ export default function BookingPage() {
   const [error, setError] = useState('')
 
   useEffect(() => {
-    Promise.all([api.fetchPets(), api.fetchServices(), api.fetchVets()])
-      .then(([pets, services, vets]) => setData({ pets, services: inServiceOrder(services), vets }))
+    Promise.all([
+      api.fetchPets(),
+      api.fetchServices(),
+      api.fetchVets(),
+      // без цього списку форма працює, лише без попередження
+      api.fetchUpcomingAppointments(new Date()).catch(() => []),
+    ])
+      .then(([pets, services, vets, appointments]) => setData({ pets, services: inServiceOrder(services), vets, appointments }))
       .catch((err) => setError(message(err)))
   }, [])
 
@@ -113,6 +121,9 @@ function Booking({ data }: { data: Data }) {
   const [saving, setSaving] = useState(false)
   const [reason, setReason] = useState('')
   const [changingPet, setChangingPet] = useState(false)
+  // посилання «Обрати інший час» із листа чи Telegram не знає, що власник уже записався повторно
+  const fromCancelled = params.has('service') && !followUp
+  const already = fromCancelled ? existingBooking(data.appointments, petId, serviceId) : undefined
 
   const vetsKey = `${petId}-${serviceId}`
   const vets = eligible?.key === vetsKey ? eligible.vets : null
@@ -197,6 +208,17 @@ function Booking({ data }: { data: Data }) {
             <Step number={3} done={Boolean(selected)}>Час</Step>
           </ol>
         </div>
+        {already && (
+          <p className="notice small" role="status">
+            У тварини вже є запис на цю послугу:{' '}
+            {joinFilled([
+              data.pets.find((item) => item.id === already.pet_id)?.name,
+              `${weekdayLabel(new Date(already.starts_at))}, ${longDate(new Date(already.starts_at))}`,
+              timeLabel(new Date(already.starts_at)),
+            ])}
+            . Якщо прийом не потрібен вдруге, <Link className="inline-link" to="/owner/appointments">перегляньте записи</Link>.
+          </p>
+        )}
 
         <h2 className="block-title">Послуга</h2>
         <div className="services">

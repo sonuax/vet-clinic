@@ -174,9 +174,14 @@ export default function RemindersPage() {
                   {event.kind === 'FOLLOW_UP' && (
                     <Link className="btn btn-primary a-small" to={followUpUrl(event.petId, event.vetId)}>Записатися</Link>
                   )}
-                  {event.kind === 'VISIT_CANCELLED' && (
-                    <Link className="btn btn-primary a-small" to={bookAgainUrl(event.petId, event.serviceId)}>Обрати інший час</Link>
-                  )}
+                  {event.kind === 'VISIT_CANCELLED' &&
+                    (event.rebooked ? (
+                      <span className="small muted rebooked">
+                        Ви вже записалися · <Link className="inline-link" to="/owner/appointments">Записи</Link>
+                      </span>
+                    ) : (
+                      <Link className="btn btn-primary a-small" to={bookAgainUrl(event.petId, event.serviceId)}>Обрати інший час</Link>
+                    ))}
                   {mine && <button className="text-button small" disabled={busy} onClick={() => read(mine.id)}>Прочитано</button>}
                   {tab === 'sent' && event.canMark && event.procedureId !== null && (
                     <span className="mark-buttons">

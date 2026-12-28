@@ -13,7 +13,7 @@ import { visitReminderText } from '../../components/reminders/summary'
 import '../../styles/owner.css'
 import '../../styles/pages.css'
 import { PetPhoto } from './PetPhoto'
-import { dayLabel, inDays, joinFilled, longDate, monthLabel, price, timeLabel, visitStatus, visitSummary, bookAgainUrl, weekdayLabel } from './schedule'
+import { dayLabel, inDays, joinFilled, longDate, monthLabel, price, timeLabel, visitStatus, visitSummary, bookAgainUrl, existingBooking, weekdayLabel } from './schedule'
 import { Icon } from '../../components/Icon'
 
 interface Data {
@@ -128,9 +128,12 @@ export default function AppointmentsPage() {
             </span>
             <span className="visit-result">{record ? visitSummary(record) : visitStatus(item)}</span>
           </span>
-          {item.status === 'CANCELLED_BY_CLINIC' && (
-            <Link className="text-button" to={bookAgainUrl(item.pet_id, item.service_id)}>Обрати інший час</Link>
-          )}
+          {item.status === 'CANCELLED_BY_CLINIC' &&
+            (existingBooking(data.appointments, item.pet_id, item.service_id) ? (
+              <span className="small muted">Ви вже записалися</span>
+            ) : (
+              <Link className="text-button" to={bookAgainUrl(item.pet_id, item.service_id)}>Обрати інший час</Link>
+            ))}
           {record && (
             <button className="text-button link" aria-expanded={opened === item.id} onClick={() => setOpened(opened === item.id ? null : item.id)}>
               {record.record_type === 'EXAM' ? 'Висновок' : 'Деталі'}

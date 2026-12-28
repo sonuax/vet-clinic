@@ -19,6 +19,7 @@ from sqlalchemy.orm import Session, selectinload
 
 from app.core.config import get_settings
 from app.models import (
+    CANCELLED_STATUSES,
     Appointment,
     AppointmentStatus,
     MedicalRecord,
@@ -705,6 +706,7 @@ def list_reminders(
         )
     )
     pet_ids = {_pet_id(row) for row in rows}
+    rebooked = _rebooked(db, rows)
     pets = {
         pet.id: pet for pet in db.scalars(select(Pet).where(Pet.id.in_(pet_ids)).options(selectinload(Pet.owner)))
     }
@@ -737,11 +739,46 @@ def list_reminders(
                 "plan_id": row.plan_id,
                 "vet_id": _vet_id(row),
                 "service_id": row.appointment.service_id if row.appointment else None,
+                "rebooked": row.id in rebooked,
                 "procedure_place": row.procedure.place if row.procedure else None,
                 "procedure_status": row.procedure.status if row.procedure else None,
             }
         )
     return {"items": items, "total": total, "limit": limit, "offset": offset}
+
+
+def _rebooked(db: Session, rows: list[Reminder]) -> set[int]:
+    """Звістки про скасування клінікою, після яких власник уже записав ту саму тварину на ту саму послугу.
+
+    Момент скасування — коли створено звістку (`created_at`, годинник бази, як і в прийому).
+    Повторний запис рахується, поки його не скасовано; запис на іншу послугу не рахується.
+    """
+    cancelled = [
+        row
+        for row in rows
+        if row.kind == ReminderKind.VISIT_CANCELLED and row.appointment and row.appointment.service_id is not None
+    ]
+    if not cancelled:
+        return set()
+    visits = list(
+        db.scalars(
+            select(Appointment).where(
+                Appointment.pet_id.in_({row.appointment.pet_id for row in cancelled}),
+                Appointment.service_id.in_({row.appointment.service_id for row in cancelled}),
+                Appointment.status.not_in(CANCELLED_STATUSES),
+            )
+        )
+    )
+    return {
+        row.id
+        for row in cancelled
+        if any(
+            visit.id != row.appointment_id
+            and (visit.pet_id, visit.service_id) == (row.appointment.pet_id, row.appointment.service_id)
+            and visit.created_at > row.created_at
+            for visit in visits
+        )
+    }
 
 
 def _unread(actor: User):

@@ -32,6 +32,8 @@ class ReminderRead(BaseModel):
     vet_id: int | None = None
     # послуга прийому: для «Обрати інший час» після скасування клінікою
     service_id: int | None = None
+    # після скасування клінікою власник уже записав тварину на ту саму послугу: замість кнопки — «Ви вже записалися»
+    rebooked: bool = False
     # для нагадувань про процедуру: де виконується й чи вже відмічена (кнопки «Виконано» / «Пропущено»)
     procedure_place: TreatmentPlace | None = None
     procedure_status: ProcedureStatus | None = None
