@@ -99,6 +99,25 @@ def create_appointment(db: Session, actor: User, data: AppointmentCreate) -> App
     return appointment
 
 
+# переходи, які загальна гілка update_appointment дозволила б, але вони суперечать історії прийому
+FORBIDDEN_TRANSITIONS = {
+    (AppointmentStatus.COMPLETED, AppointmentStatus.CANCELLED): "Завершений прийом не можна скасувати",
+    (AppointmentStatus.COMPLETED, AppointmentStatus.CANCELLED_BY_CLINIC): "Завершений прийом не можна скасувати",
+    (AppointmentStatus.COMPLETED, AppointmentStatus.SCHEDULED): (
+        "Завершений прийом не можна повернути в заплановані: створіть новий запис"
+    ),
+    (AppointmentStatus.CANCELLED, AppointmentStatus.COMPLETED): (
+        "Скасований прийом не можна позначити завершеним"
+    ),
+}
+
+
+def _check_transition(current: AppointmentStatus, new: AppointmentStatus | None) -> None:
+    message = FORBIDDEN_TRANSITIONS.get((current, new))
+    if message is not None:
+        raise ConflictError(message)
+
+
 def _cancel_by_clinic(db: Session, actor: User, appointment: Appointment, data: AppointmentUpdate) -> Appointment:
     """Скасування клінікою: адміністратор — будь-який, лікар — лише свій прийом; причина обов'язкова."""
     if actor.role == UserRole.VET and appointment.vet_id != actor.id:
@@ -133,6 +152,7 @@ def update_appointment(
     if appointment.status == AppointmentStatus.CANCELLED_BY_CLINIC:
         # власника вже повідомлено: замість відновлення створюють новий прийом
         raise ConflictError("Прийом скасовано клінікою: створіть новий запис")
+    _check_transition(appointment.status, data.status)
     if data.status == AppointmentStatus.CANCELLED_BY_CLINIC or "cancel_reason" in data.model_fields_set:
         return _cancel_by_clinic(db, actor, appointment, data)
     if actor.role == UserRole.VET and data.status == AppointmentStatus.CANCELLED != appointment.status:

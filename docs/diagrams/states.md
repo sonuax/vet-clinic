@@ -14,7 +14,7 @@ dot -Tpng -Gdpi=150 appointment_states.dot -o appointment_states.png
 
 ## Прийом: перехід → функція в коді
 
-Усі функції — у `backend/app/services/`. «UI» — є кнопка в інтерфейсі; «API» — лише прямий запит `PATCH /api/appointments/{id}` (на діаграмі пунктир).
+Усі функції — у `backend/app/services/`. «UI» — є кнопка в інтерфейсі; «API» — лише прямий запит `PATCH /api/appointments/{id}` (на діаграмі «лише API»).
 
 | Перехід | Хто й за якої умови | Де |
 |---|---|---|
@@ -28,13 +28,23 @@ dot -Tpng -Gdpi=150 appointment_states.dot -o appointment_states.png
 | SCHEDULED → CANCELLED | система: власник деактивував акаунт — майбутні прийоми | `accounts.deactivate` |
 | SCHEDULED → CANCELLED | адмін (API) | `appointments.update_appointment` |
 | SCHEDULED → CANCELLED_BY_CLINIC | адмін — будь-який, лікар — свій; причина обов'язкова; лише до початку (UI) | `appointments._cancel_by_clinic` |
-| CANCELLED_BY_CLINIC → будь-що | заборонено (409 «створіть новий запис») | `appointments.update_appointment` |
 | CANCELLED → SCHEDULED | лікар / адмін: майбутній вільний час (API) | `appointments.update_appointment` (`revived`) |
 | NO_SHOW → COMPLETED | лікар / адмін (API) | `appointments.update_appointment` |
 | COMPLETED → NO_SHOW | лікар / адмін, якщо немає медичного запису (API) | `appointments.update_appointment` |
-| COMPLETED → SCHEDULED | лікар / адмін, лише з новим майбутнім часом (API) | `appointments.update_appointment` |
-| COMPLETED → CANCELLED, NO_SHOW → CANCELLED | адмін (API) | `appointments.update_appointment` |
-| CANCELLED → COMPLETED, CANCELLED → NO_SHOW | лікар / адмін, минулий прийом (API) | `appointments.update_appointment` |
+| NO_SHOW → CANCELLED | адмін (API) | `appointments.update_appointment` |
+| CANCELLED → NO_SHOW | лікар / адмін, минулий прийом (API) | `appointments.update_appointment` |
+
+### Заборонені переходи прийому
+
+| Перехід | Повідомлення | Де |
+|---|---|---|
+| COMPLETED → CANCELLED, COMPLETED → CANCELLED_BY_CLINIC | 409 «Завершений прийом не можна скасувати» | `appointments._check_transition` (`FORBIDDEN_TRANSITIONS`) |
+| COMPLETED → SCHEDULED (і з новим часом) | 409 «Завершений прийом не можна повернути в заплановані: створіть новий запис» | `appointments._check_transition` |
+| CANCELLED → COMPLETED | 409 «Скасований прийом не можна позначити завершеним» | `appointments._check_transition` |
+| CANCELLED_BY_CLINIC → будь-що | 409 «Прийом скасовано клінікою: створіть новий запис» | `appointments.update_appointment` |
+| SCHEDULED → CANCELLED_BY_CLINIC після початку | 422 «Прийом уже почався…» | `appointments._cancel_by_clinic` |
+
+Власник на будь-якому статусі, крім SCHEDULED, отримує 409 «Скасувати можна лише запланований прийом».
 
 Лікар не може поставити `CANCELLED` (лише `CANCELLED_BY_CLINIC` з причиною), власник — нічого, крім `CANCELLED` для запланованого прийому.
 

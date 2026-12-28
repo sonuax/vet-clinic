@@ -134,7 +134,8 @@ def test_past_appointment_can_still_be_completed(client, world, monkeypatch):
     monkeypatch.setattr(scheduling, "now", lambda: later)
     response = patch(client, world, first, {"status": "COMPLETED", "reason": "Виконано"})
     assert response.status_code == 200
-    assert patch(client, world, first, {"status": "SCHEDULED"}).status_code == 422
+    # завершений прийом не повертається в заплановані (409; раніше відхилявся як минулий час — 422)
+    assert patch(client, world, first, {"status": "SCHEDULED"}).status_code == 409
 
 
 def test_slots_of_empty_day(client, world):

@@ -224,10 +224,10 @@ def test_no_show_cannot_be_undone_after_the_day(client, world, db, monkeypatch):
 
 
 def test_past_scheduled_appointment_still_cannot_be_moved_to_the_past(client, world, db, monkeypatch):
-    """Зняття неявки не відкриває обхід перевірки: з COMPLETED у SCHEDULED для минулого часу — як і раніше 422."""
+    """Зняття неявки не відкриває обхід перевірки: з COMPLETED у SCHEDULED не можна взагалі (409, раніше — 422 за часом)."""
     item = add(db, world, AppointmentStatus.COMPLETED)
     monkeypatch.setattr(scheduling, "now", lambda: datetime(2027, 3, 1, 8, 10, tzinfo=timezone.utc))
-    assert set_status(client, world, item, "SCHEDULED").status_code == 422
+    assert set_status(client, world, item, "SCHEDULED").status_code == 409
 
 
 def test_disabled_service_disappears_from_booking(client, world, db):
