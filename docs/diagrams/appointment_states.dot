@@ -1,5 +1,6 @@
 // Стани прийому (appointments.status) — за кодом backend/app/services/appointments.py
-// (update_appointment, _check_transition, _cancel_by_clinic), medical_records.py (create_record), accounts.py (deactivate).
+// (update_appointment, _check_transition, _cancel_by_clinic), medical_records.py (create_record), accounts.py (deactivate);
+// примітка про повторний запис — reminders.py (_rebooked).
 // Рендер: dot -Tsvg appointment_states.dot -o appointment_states.svg (так само -Tpng).
 digraph AppointmentStates {
   graph [rankdir=LR, fontname="Liberation Sans", fontsize=12, nodesep=0.9, ranksep=1.6, pad=0.3, labelloc=b,
@@ -27,5 +28,10 @@ digraph AppointmentStates {
   COMPLETED -> NO_SHOW   [dir=both, label="лікар / адмін (лише API)\n(у NO_SHOW — якщо немає медичного запису)"];
   NO_SHOW -> CANCELLED   [dir=both, label="→ CANCELLED: адмін (лише API)\n← NO_SHOW: лікар / адмін, минулий прийом (лише API)"];
 
-  { rank=same; CANCELLED; CANCELLED_BY_CLINIC; }
+  // не перехід: новий запис — окремий прийом (start → SCHEDULED), старий лишається CANCELLED_BY_CLINIC
+  rebook [shape=note, style=filled, fillcolor="#fff7d6", fontsize=10, margin="0.15,0.08",
+          label="Власнику — сповіщення з «Обрати інший час»:\nновий запис — окремий прийом.\nЗаписався на ту саму послугу після скасування —\nзамість кнопки «Ви вже записалися» (rebooked)."];
+  CANCELLED_BY_CLINIC -> rebook [arrowhead=none, color="#999999"];
+
+  { rank=same; CANCELLED; CANCELLED_BY_CLINIC; rebook; }
 }
