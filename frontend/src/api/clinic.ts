@@ -278,7 +278,7 @@ export const fetchPlanProcedures = (planId: number) => list<Procedure>(`/treatme
 export const previewPlan = (petId: number, prescriptions: PrescriptionInput[]) =>
   request<Preview>('/treatment-plans/preview', json('POST', { pet_id: petId, prescriptions }))
 /** План створюється лише з медичного запису: тварина береться із запису */
-export const createPlan = (data: { medical_record_id: number; title: string; start_date: string; prescriptions: PrescriptionInput[] }) =>
+export const createPlan = (data: { medical_record_id: number; title: string; start_date: string; prescriptions: PrescriptionInput[]; composition_checked?: boolean }) =>
   request<TreatmentPlan>('/treatment-plans', json('POST', data))
 /** План без відміток видаляється, з відмітками — лише скасовується */
 export const deletePlan = (id: number) => requestVoid(`/treatment-plans/${id}`, { method: 'DELETE' })

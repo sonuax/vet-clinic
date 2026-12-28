@@ -35,6 +35,16 @@ class PrescriptionCreate(InputModel):
         return self
 
 
+# лікар підтверджує, що перевірив склад препаратів щодо алергій тварини; у базі не зберігається
+CompositionChecked = Annotated[bool, Field(description="Склад препаратів перевірено щодо алергій тварини")]
+
+
+class PrescriptionAdd(PrescriptionCreate):
+    """Призначення до наявного плану."""
+
+    composition_checked: CompositionChecked = False
+
+
 class PrescriptionUpdate(PatchModel):
     nullable: ClassVar[frozenset[str]] = frozenset(
         {"dosage", "dose_mg_per_kg", "interval_hours", "duration_days", "notes"}
@@ -50,6 +60,7 @@ class PrescriptionUpdate(PatchModel):
     first_dose_at: AwareDatetime | None = None
     on_missed: MissedPolicy | None = None
     notes: Text | None = None
+    composition_checked: CompositionChecked = False
 
 
 class PrescriptionRead(ORMModel):
@@ -75,6 +86,7 @@ class TreatmentPlanCreate(InputModel):
     start_date: date
     end_date: date | None = None
     prescriptions: list[PrescriptionCreate] = Field(default_factory=list, max_length=50)
+    composition_checked: CompositionChecked = False
 
 
 class TreatmentPlanUpdate(PatchModel):

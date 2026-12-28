@@ -23,7 +23,7 @@ def paginate(db: Session, query: Select, limit: int, offset: int) -> dict[str, A
     return {"items": items, "total": total, "limit": limit, "offset": offset}
 
 
-def apply_changes(obj: object, data: BaseModel) -> None:
-    """Записує в об'єкт лише поля, які клієнт передав явно."""
-    for name, value in data.model_dump(exclude_unset=True).items():
+def apply_changes(obj: object, data: BaseModel, exclude: set[str] | None = None) -> None:
+    """Записує в об'єкт лише поля, які клієнт передав явно (крім exclude — службових, без колонки в моделі)."""
+    for name, value in data.model_dump(exclude_unset=True, exclude=exclude).items():
         setattr(obj, name, value)

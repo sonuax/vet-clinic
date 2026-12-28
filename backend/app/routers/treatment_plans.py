@@ -12,7 +12,7 @@ from app.models import TreatmentPlanStatus
 from app.schemas.common import Page
 from app.schemas.procedure import PreviewRequest, PreviewResponse
 from app.schemas.treatment import (
-    PrescriptionCreate,
+    PrescriptionAdd,
     PrescriptionRead,
     PrescriptionUpdate,
     TreatmentPlanCreate,
@@ -76,7 +76,7 @@ def delete_plan(plan_id: PathId, db: DbSession, actor: VetUser) -> None:
 
 
 @router.post("/{plan_id}/prescriptions", response_model=PrescriptionRead, status_code=201)
-def add_prescription(plan_id: PathId, data: PrescriptionCreate, db: DbSession, actor: VetUser):
+def add_prescription(plan_id: PathId, data: PrescriptionAdd, db: DbSession, actor: VetUser):
     prescription = treatment_plans.add_prescription(db, actor, plan_id, data)
     db.commit()
     return prescription

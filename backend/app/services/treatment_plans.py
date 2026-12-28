@@ -7,7 +7,9 @@ from sqlalchemy.orm import Session, selectinload
 
 from app.models import (
     MedicalRecord,
+    Pet,
     Prescription,
+    PrescriptionKind,
     TreatmentPlan,
     TreatmentPlanStatus,
     TreatmentProcedure,
@@ -15,6 +17,7 @@ from app.models import (
     UserRole,
 )
 from app.schemas.treatment import (
+    PrescriptionAdd,
     PrescriptionCreate,
     PrescriptionUpdate,
     TreatmentPlanCreate,
@@ -87,6 +90,20 @@ def _open_plan(db: Session, actor: User, plan_id: int) -> TreatmentPlan:
     return plan
 
 
+# склад цих призначень лікар звіряє з алергіями тварини
+DRUG_KINDS = frozenset({PrescriptionKind.MEDICATION, PrescriptionKind.VACCINATION})
+CHECKED = {"composition_checked"}
+
+
+def _check_composition(pet: Pet, kinds, checked: bool) -> None:
+    """Тварина з алергіями й препарат чи вакцина в призначеннях: потрібне підтвердження перевірки складу."""
+    if pet.allergies and not checked and any(kind in DRUG_KINDS for kind in kinds):
+        raise InvalidDataError(
+            f"У тварини алергії: {', '.join(pet.allergies)}. "
+            "Підтвердьте, що перевірили склад призначених препаратів"
+        )
+
+
 def _check_new(prescription: PrescriptionCreate) -> None:
     treatment_schedule.check_first_dose(prescription.first_dose_at)
     treatment_schedule.check_prescription(prescription)
@@ -99,8 +116,9 @@ def create_plan(db: Session, actor: User, data: TreatmentPlanCreate) -> Treatmen
     _check_dates(data.start_date, data.end_date)
     for item in data.prescriptions:
         _check_new(item)
+    _check_composition(db.get(Pet, record.pet_id), (item.kind for item in data.prescriptions), data.composition_checked)
     plan = TreatmentPlan(
-        **data.model_dump(exclude={"prescriptions"}),
+        **data.model_dump(exclude={"prescriptions"} | CHECKED),
         pet_id=record.pet_id,
         vet_id=actor.id,
         prescriptions=[Prescription(**item.model_dump()) for item in data.prescriptions],
@@ -166,11 +184,12 @@ def _get_prescription(plan: TreatmentPlan, prescription_id: int) -> Prescription
 
 
 def add_prescription(
-    db: Session, actor: User, plan_id: int, data: PrescriptionCreate
+    db: Session, actor: User, plan_id: int, data: PrescriptionAdd
 ) -> Prescription:
     plan = _open_plan(db, actor, plan_id)
     _check_new(data)
-    prescription = Prescription(**data.model_dump())
+    _check_composition(db.get(Pet, plan.pet_id), [data.kind], data.composition_checked)
+    prescription = Prescription(**data.model_dump(exclude=CHECKED))
     plan.prescriptions.append(prescription)
     db.flush()
     treatment_schedule.generate(db, plan, prescription)
@@ -184,12 +203,17 @@ def update_prescription(
     prescription = _get_prescription(plan, prescription_id)
     if data.first_dose_at is not None and data.first_dose_at != prescription.first_dose_at:
         treatment_schedule.check_first_dose(data.first_dose_at)
+    # інший препарат чи тип — склад перевіряють заново (дозування, час тощо — ні)
+    renamed = data.name is not None and data.name != prescription.name
+    retyped = data.kind is not None and data.kind != prescription.kind
+    if renamed or retyped:
+        _check_composition(db.get(Pet, plan.pet_id), [data.kind or prescription.kind], data.composition_checked)
     moves = data.place is not None and data.place != prescription.place
     if moves and not treatment_schedule.has_unmarked_future(db, prescription):
         raise InvalidDataError(
             "Місце виконання змінити не можна: невідмічених майбутніх процедур немає"
         )
-    apply_changes(prescription, data)
+    apply_changes(prescription, data, exclude=CHECKED)
     treatment_schedule.check_prescription(prescription)
     db.flush()
     if data.model_fields_set & SCHEDULE_FIELDS:

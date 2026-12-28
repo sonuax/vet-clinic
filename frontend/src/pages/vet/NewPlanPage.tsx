@@ -7,6 +7,7 @@ import moon from '../../assets/plan-moon.svg'
 import save from '../../assets/plan-save.svg'
 import scale from '../../assets/plan-scale.svg'
 import { notifyAttentionChanged } from '../../components/useAttention'
+import { needsCompositionCheck } from '../../components/vet/composition'
 import '../../styles/owner.css'
 import '../../styles/pages.css'
 import '../../styles/vet.css'
@@ -86,6 +87,8 @@ export default function NewPlanPage() {
   const [week, setWeek] = useState(0)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  // «Я перевірив(ла) склад…»: будь-яка зміна призначень знімає позначку
+  const [checked, setChecked] = useState(false)
   const form = useRef<HTMLFormElement>(null)
 
   // план створюється лише з медичного запису: тварина береться із запису
@@ -145,6 +148,7 @@ export default function NewPlanPage() {
   function change(next: api.PrescriptionInput[]) {
     setItems(next)
     setPreview(null)
+    setChecked(false)
   }
 
   function editItem(index: number) {
@@ -181,6 +185,7 @@ export default function NewPlanPage() {
     const list = draft.name.trim() ? [...items, fromDraft()] : items
     if (draft.name.trim()) {
       setItems(list)
+      setChecked(false)
       setDraft(fresh())
     }
     show(list)
@@ -204,6 +209,7 @@ export default function NewPlanPage() {
         title: title.trim() || items.map((item) => item.name).join(', ').slice(0, 255),
         start_date: items.map((item) => dayKey(new Date(item.first_dose_at))).sort()[0],
         prescriptions: items,
+        ...(mustCheck && { composition_checked: checked }),
       })
       notifyAttentionChanged()
       navigate(`/vet/plans/${plan.id}`)
@@ -213,6 +219,10 @@ export default function NewPlanPage() {
     }
   }
 
+  const mustCheck = needsCompositionCheck(pet?.allergies, items)
+  const saveHint = !preview
+    ? 'Щоб зберегти план, спочатку перегляньте графік: натисніть «Попередній перегляд»'
+    : mustCheck && !checked ? 'Щоб зберегти план, підтвердьте, що перевірили склад препаратів: у тварини є алергії' : ''
   const allergies = [...new Set(preview?.warnings.filter((text) => text.startsWith('Алергія')))]
   const notes = [...new Set(preview?.warnings.filter((text) => !text.startsWith('Алергія')))]
   // перетини однієї пари призначень показуємо одним рядком
@@ -366,16 +376,22 @@ export default function NewPlanPage() {
               Додати до плану
             </button>
           </form>
+          {mustCheck && pet && (
+            <label className="composition-check">
+              <input type="checkbox" required checked={checked} onChange={(e) => setChecked(e.target.checked)} />
+              <span>Я перевірив(ла) склад призначених препаратів. <strong>Алергії тварини: {pet.allergies.join(', ')}</strong></span>
+            </label>
+          )}
           <div className="plan-actions">
             <button className="btn btn-accent" disabled={!pet || busy || (!items.length && !draft.name.trim())} onClick={showPreview}>
               <img src={add} alt="" />
               Попередній перегляд
             </button>
-            <button className="btn btn-primary" disabled={!preview || busy} aria-describedby={preview ? undefined : 'save-hint'} onClick={savePlan}>
+            <button className="btn btn-primary" disabled={Boolean(saveHint) || busy} aria-describedby={saveHint ? 'save-hint' : undefined} onClick={savePlan}>
               <img src={save} alt="" />
               Зберегти план
             </button>
-            {!preview && <span id="save-hint" className="save-hint small muted">Щоб зберегти план, спочатку перегляньте графік: натисніть «Попередній перегляд»</span>}
+            {saveHint && <span id="save-hint" className="save-hint small muted">{saveHint}</span>}
           </div>
           {error && <p className="error" role="alert">{error}</p>}
         </div>
