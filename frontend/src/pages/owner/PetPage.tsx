@@ -242,12 +242,15 @@ function Course({ plan, vet, doses, saving, onDone }: CourseProps) {
   )
 }
 
+const CANCELLED: api.Appointment['status'][] = ['CANCELLED', 'CANCELLED_BY_CLINIC']
+
 function Visits({ data }: { data: Data }) {
   const [open, setOpen] = useState('')
   const now = new Date()
   const linked = new Set<number>()
+  // візит — прийом, що відбувся або мав відбутися: скасовані не показуємо (вони в «Моїх записах»), неявки — так
   const visits = data.appointments
-    .filter((item) => item.status !== 'SCHEDULED' || new Date(item.starts_at) <= now)
+    .filter((item) => !CANCELLED.includes(item.status) && new Date(item.starts_at) <= now)
     .map((item) => {
       const record = data.records.find((entry) => entry.appointment_id === item.id)
       if (record) linked.add(record.id)
@@ -265,23 +268,32 @@ function Visits({ data }: { data: Data }) {
       <h2 className="block-title">Історія візитів</h2>
       {rows.length === 0 && <p className="muted">Візитів ще не було.</p>}
       <ul>
-        {rows.map((row) => (
-          <li key={row.key}>
-            <button aria-expanded={open === row.key} onClick={() => setOpen(open === row.key ? '' : row.key)}>
+        {rows.map((row) => {
+          const text = (
+            <>
               <span className="small muted">{shortDate(row.date)}</span>
               <span className="small">
                 <strong>{row.title}</strong>
                 <span className="muted">{row.record ? visitSummary(row.record) : row.status}</span>
               </span>
-              <img src={rowChevron} alt="" />
-            </button>
-            {open === row.key && (
-              <p className="small">
-                {fullDate(row.date)} · {row.record ? row.record.recommendations || row.record.notes || visitSummary(row.record) : row.status}
-              </p>
-            )}
-          </li>
-        ))}
+            </>
+          )
+          // без висновку розгортати нічого: рядок лише зі статусом
+          if (!row.record) return <li key={row.key}><div className="visit-row">{text}</div></li>
+          return (
+            <li key={row.key}>
+              <button aria-expanded={open === row.key} onClick={() => setOpen(open === row.key ? '' : row.key)}>
+                {text}
+                <img src={rowChevron} alt="" />
+              </button>
+              {open === row.key && (
+                <p className="small">
+                  {fullDate(row.date)} · {row.record.recommendations || row.record.notes || visitSummary(row.record)}
+                </p>
+              )}
+            </li>
+          )
+        })}
       </ul>
     </section>
   )

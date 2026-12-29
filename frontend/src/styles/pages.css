@@ -146,10 +146,10 @@
 .pet-details section { display: flex; flex-direction: column; gap: 14px; }
 .visits { padding-top: 16px; border-top: 1.5px solid var(--border); }
 .visits ul, .finished-courses ul { display: flex; flex-direction: column; gap: 14px; margin: 0; padding: 0; list-style: none; }
-.visits button, .finished-courses li > button { display: flex; align-items: center; gap: 12px; width: 100%; padding: 0; border: 0; background: none; color: var(--text); text-align: left; }
-.visits button > span:nth-child(2) { flex: 1 1 auto; min-width: 0; overflow-wrap: break-word; }
+.visits button, .visits .visit-row, .finished-courses li > button { display: flex; align-items: center; gap: 12px; width: 100%; padding: 0; border: 0; background: none; color: var(--text); text-align: left; }
+.visits button > span:nth-child(2), .visits .visit-row > span:nth-child(2) { flex: 1 1 auto; min-width: 0; overflow-wrap: break-word; }
 .finished-courses li > button > span { flex: 1 1 auto; min-width: 0; overflow-wrap: break-word; }
-.visits button > span > *, .finished-courses li > button > span > * { display: block; }
+.visits button > span > *, .visits .visit-row > span > *, .finished-courses li > button > span > * { display: block; }
 .visits button[aria-expanded='true'] img, .finished-courses li > button[aria-expanded='true'] > img { transform: rotate(90deg); }
 .finished-courses li > .course { margin-top: 14px; }
 .visits li > p { margin-top: 6px; white-space: pre-line; }
