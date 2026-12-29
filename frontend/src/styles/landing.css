@@ -231,6 +231,9 @@ html:has(.landing) { scroll-behavior: smooth; }
 @media (max-width: 767.98px) { .l-privacy { padding: 32px 16px 48px; font-size: 16px; } }
 
 /* сторінка нового пароля за посиланням з листа (pages/ResetPasswordPage) */
-.l-reset { display: grid; place-items: start center; min-height: 60vh; padding: 56px 16px 72px; background: var(--primary-light); }
+/* короткі сторінки (/reset-password, /privacy): підвал унизу вікна, вміст заповнює простір між шапкою й підвалом */
+.l-page { display: flex; flex-direction: column; min-height: 100vh; min-height: 100dvh; }
+.l-page > main { flex: 1 0 auto; }
+.l-reset { display: grid; place-items: start center; padding: 56px 16px 72px; background: var(--primary-light); }
 .l-reset .login-card { width: min(100%, 460px); }
 .l-reset-title { font-size: 26px; font-weight: 900; line-height: 1.2; }

@@ -23,7 +23,7 @@ export default function PrivacyPage() {
   }, [])
 
   return (
-    <div className="landing">
+    <div className="landing l-page">
       <header className="l-header solid">
         <Link className="l-logo" to="/" aria-label="VetConnect: на головну"><Logo accent /></Link>
         <Link className="btn l-outline l-home" to="/">На головну</Link>
