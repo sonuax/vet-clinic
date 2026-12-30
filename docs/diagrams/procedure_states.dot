@@ -16,8 +16,8 @@ digraph ProcedureStates {
 
   start -> PLANNED [label="лікар: новий план чи призначення (generate),\nзміна призначення — нові майбутні (regenerate);\nсистема: пропуск із «додати в кінець курсу»\n→ одна нова процедура (append_missed)"];
 
-  PLANNED -> DONE    [label="відмічає: «Виконано»\n(mark)"];
-  PLANNED -> SKIPPED [label="відмічає: «Пропущено»\n(mark)"];
+  PLANNED -> DONE    [label="відмічає: «Виконано»\n(mark; власник — і кнопкою в Telegram)"];
+  PLANNED -> SKIPPED [label="відмічає: «Пропущено»\n(mark; власник — і кнопкою в Telegram)"];
   DONE -> SKIPPED    [dir=both, label=<<table border="0" cellpadding="2" bgcolor="white"><tr><td>виправлення відмітки<br/>(у DONE — якщо додану замість<br/>пропущеної ще не відмічено)</td></tr></table>>];
   DONE -> PLANNED    [label="скасувати відмітку"];
   SKIPPED -> PLANNED [label="скасувати відмітку\n(додана замість неї зникає)"];
@@ -25,5 +25,11 @@ digraph ProcedureStates {
   PLANNED -> CANCELLED [label="лікар: план скасовано\nчи завершено достроково\n(cancel_unmarked)"];
   PLANNED -> removed   [label="лікар: змінено призначення — майбутні PLANNED\nзамінюються (regenerate); видалено призначення\nчи план без відміток; знято пропуск → додана\nзникає (remove_appended)"];
 
+  // не перехід: стан лишається PLANNED, але без відмітки система реагує
+  unmarked [shape=note, style=filled, fillcolor="#fff7d6", fontsize=10, margin="0.15,0.08",
+            label="Без відмітки (стан лишається PLANNED):\n«вдома», якщо правило ввімкнено, — через 3 год доза входить\nу серію невідмічених;\nсерія ≥ порогу правила призначення → нагадування власнику\nUNMARKED_DOSES з кнопками на кожну дозу (unmarked_alerts.run, раз на 15 хв);\nпісля кінця дня в плані — «не відмічено».\n«у клініці» — через 24 год у «Потребують дій» лікаря (patients._unmarked)."];
+  PLANNED -> unmarked [arrowhead=none, color="#999999"];
+
   { rank=same; DONE; SKIPPED; }
+  { rank=same; PLANNED; unmarked; }
 }

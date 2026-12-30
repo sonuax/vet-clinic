@@ -71,10 +71,22 @@ dot -Tpng -Gdpi=150 appointment_states.dot -o appointment_states.png
 | → PLANNED | лікар: новий план або призначення | `treatment_schedule.generate` (з `treatment_plans.create_plan`, `add_prescription`) |
 | → PLANNED | лікар змінив призначення: майбутні процедури заново | `treatment_schedule.regenerate` (з `treatment_plans.update_prescription`) |
 | → PLANNED | система: пропуск із «додати в кінець курсу» — одна нова процедура | `treatment_schedule.append_missed` (з `_sync_missed`) |
-| PLANNED → DONE, PLANNED → SKIPPED | відмічає | `treatment_schedule.mark` |
+| PLANNED → DONE, PLANNED → SKIPPED | відмічає: на сайті; власник — і кнопками в Telegram (нагадування `PROCEDURE_DUE` і `UNMARKED_DOSES`) | `treatment_schedule.mark` (з `telegram.handle_callback`) |
 | DONE ↔ SKIPPED | відмічає, виправлення; SKIPPED → DONE — лише якщо додану замість неї ще не відмічено | `treatment_schedule.mark` |
 | DONE → PLANNED, SKIPPED → PLANNED | відмічає: «скасувати відмітку»; додана замість пропущеної зникає | `treatment_schedule.mark`, `remove_appended` |
 | PLANNED → CANCELLED | лікар скасував план або завершив достроково | `treatment_schedule.cancel_unmarked` (з `treatment_plans.update_plan`) |
 | PLANNED → видалено | лікар змінив призначення (майбутні PLANNED замінюються); видалив призначення чи план без відміток; знято пропуск — додана процедура зникає | `treatment_schedule.regenerate`, `treatment_plans.delete_prescription`, `delete_plan`, `treatment_schedule.remove_appended` |
 
 Відмітки змінюють і стан плану: остання відмітка завершує план (`COMPLETED`), скасована — повертає його в `ACTIVE` (`treatment_schedule.sync_status`).
+
+### Процедура без відмітки
+
+Стан лишається `PLANNED`, переходу немає; на діаграмі — примітка біля стану.
+
+| Ситуація | Що відбувається | Де |
+|---|---|---|
+| «вдома», минуло 3 год (`UNMARKED_GRACE`), правило призначення ввімкнено | доза входить у серію невідмічених; DONE чи SKIPPED обриває серію, CANCELLED пропускається | `unmarked_alerts.series` |
+| серія ≥ порогу (`unmarked_threshold`, 1–3), про неї ще не сповіщали | одне нагадування `UNMARKED_DOSES` в увімкнені канали власника, банер на головній; `unmarked_alert_sent_for` — найновіша доза серії | `unmarked_alerts.run` (планувальник, раз на 15 хв) |
+| усі дози серії відмічено до надсилання | нагадування скасовується («Дози вже відмічено») | `reminders.deliver` |
+| «вдома», минув день | у плані лікування — «не відмічено»; у «Потребують дій» лікаря не потрапляє | `ProcedureList` (frontend) |
+| «у клініці», минуло 24 год | у «Потребують дій» і дзвіночку лікаря | `patients._unmarked` (`attention`, `attention_items`) |
