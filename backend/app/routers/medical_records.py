@@ -9,18 +9,26 @@ from app.core.deps import (
     Search,
     VetUser,
 )
+from app.models import MedicalRecord, User, UserRole
 from app.schemas.common import Page
 from app.schemas.medical_record import (
     MedicalRecordCreate,
     MedicalRecordRead,
     MedicalRecordUpdate,
+    OwnerMedicalRecordRead,
 )
 from app.services import medical_records
 
 router = APIRouter(prefix="/medical-records", tags=["medical-records"])
 
 
-@router.get("", response_model=Page[MedicalRecordRead])
+def _shown(actor: User, record: MedicalRecord) -> MedicalRecordRead | OwnerMedicalRecordRead:
+    """Власник отримує запис без приміток лікаря (`notes`), лікар і адміністратор — повний."""
+    schema = OwnerMedicalRecordRead if actor.role == UserRole.OWNER else MedicalRecordRead
+    return schema.model_validate(record)
+
+
+@router.get("", response_model=Page[MedicalRecordRead] | Page[OwnerMedicalRecordRead])
 def list_records(
     db: DbSession,
     actor: ClinicalUser,
@@ -29,7 +37,7 @@ def list_records(
     vet_id: QueryId = None,
     search: Search = None,
 ):
-    return medical_records.list_records(
+    found = medical_records.list_records(
         db,
         actor,
         pet_id=pet_id,
@@ -38,6 +46,7 @@ def list_records(
         limit=page.limit,
         offset=page.offset,
     )
+    return found | {"items": [_shown(actor, record) for record in found["items"]]}
 
 
 @router.post("", response_model=MedicalRecordRead, status_code=201)
@@ -47,9 +56,9 @@ def create_record(data: MedicalRecordCreate, db: DbSession, actor: VetUser):
     return record
 
 
-@router.get("/{record_id}", response_model=MedicalRecordRead)
+@router.get("/{record_id}", response_model=MedicalRecordRead | OwnerMedicalRecordRead)
 def get_record(record_id: PathId, db: DbSession, actor: ClinicalUser):
-    return medical_records.get_record(db, actor, record_id)
+    return _shown(actor, medical_records.get_record(db, actor, record_id))
 
 
 @router.patch("/{record_id}", response_model=MedicalRecordRead)

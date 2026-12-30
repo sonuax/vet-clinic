@@ -77,7 +77,7 @@ export default function MedicalCardPage() {
   // кожен запис показує поля свого типу: огляд, вакцинація або процедура
   const details = (record: api.MedicalRecord) => {
     const weight = record.weight_kg && `${number(record.weight_kg)} кг`
-    const rows: (readonly [string, string | null | false])[] =
+    const rows: (readonly [string, string | null | undefined | false])[] =
       record.record_type === 'VACCINATION'
         ? [
             ['Вакцина', record.vaccine_name],

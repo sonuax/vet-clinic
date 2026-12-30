@@ -164,6 +164,7 @@ export default function PetPage() {
             openLatest={active.length === 0}
             saving={saving}
             onMark={complete}
+            focus={Number(/^#course-(\d+)$/.exec(hash)?.[1]) || undefined}
           />
         </div>
 
@@ -295,7 +296,7 @@ function Visits({ data }: { data: Data }) {
               </button>
               {open === row.key && (
                 <p className="small">
-                  {fullDate(row.date)} · {row.record.recommendations || row.record.notes || visitSummary(row.record)}
+                  {fullDate(row.date)} · {row.record.recommendations || visitSummary(row.record)}
                 </p>
               )}
             </li>

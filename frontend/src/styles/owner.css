@@ -42,6 +42,12 @@
 .more-link { display: inline-flex; align-self: flex-start; align-items: center; gap: 4px; color: var(--primary); font-size: 13px; font-weight: 900; }
 .soon { color: var(--accent); }
 
+/* «Записи»: перемикач тварин у колонці списку — від лівого краю, як і сам список (на телефоні — прокрутка нижче) */
+@media (min-width: 720px) {
+  .visits-page .pet-switch { align-items: flex-start; }
+  .visits-page .pet-list { justify-content: flex-start; }
+}
+
 @media (max-width: 1150px) {
   .home-columns { grid-template-columns: minmax(0, 1fr); gap: 28px; }
   .home-columns > section { padding: 0; }

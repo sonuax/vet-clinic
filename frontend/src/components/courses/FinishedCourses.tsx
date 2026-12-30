@@ -18,6 +18,8 @@ interface Props {
   onMark?: (id: number, status: Mark) => void
   /** лікар: посилання на сторінку плану */
   planUrl?: (plan: TreatmentPlan) => string
+  /** план із посилання `#course-<id>` («Курс лікування» в «Записах»): одразу розгорнутий */
+  focus?: number
 }
 
 /** Курси лікування, що мають хоч одне призначення, крім щеплень. */
@@ -32,7 +34,7 @@ function span(plan: TreatmentPlan, doses: Procedure[]) {
 }
 
 /** «Завершені курси»: усі COMPLETED плани від найновішого; натискання розгортає їхній тиждень. */
-export function FinishedCourses({ plans, procedures, vetName, openLatest, saving, onMark, planUrl }: Props) {
+export function FinishedCourses({ plans, procedures, vetName, openLatest, saving, onMark, planUrl, focus }: Props) {
   const rows = plans
     .filter((plan) => plan.status === 'COMPLETED' && isCourse(plan))
     .map((plan) => {
@@ -42,7 +44,8 @@ export function FinishedCourses({ plans, procedures, vetName, openLatest, saving
       return { plan, doses, ...span(plan, doses) }
     })
     .sort((a, b) => b.end.localeCompare(a.end) || b.plan.id - a.plan.id)
-  const [open, setOpen] = useState<number | null>(openLatest ? (rows[0]?.plan.id ?? null) : null)
+  const focused = rows.some((row) => row.plan.id === focus) ? focus! : null
+  const [open, setOpen] = useState<number | null>(focused ?? (openLatest ? (rows[0]?.plan.id ?? null) : null))
 
   return (
     <section className="finished-courses">

@@ -2,6 +2,8 @@ from datetime import date, datetime
 from decimal import Decimal
 from typing import ClassVar
 
+from pydantic import ConfigDict
+
 from app.models import RecordType
 from app.schemas.common import Id, InputModel, ORMModel, PatchModel, Str100, Str255, Str500, Text
 from app.schemas.pet import Weight
@@ -55,14 +57,21 @@ class MedicalRecordUpdate(PatchModel):
     weight_kg: Weight | None = None
 
 
-class MedicalRecordRead(ORMModel):
+class OwnerMedicalRecordRead(ORMModel):
+    """Запис для власника: без `notes` — примітки лікаря лише для клініки.
+
+    `extra="forbid"`: відповідь із `notes` під цю схему не підходить, тож у `Union` з
+    `MedicalRecordRead` FastAPI однозначно обирає схему за тим, чи є в даних `notes`.
+    """
+
+    model_config = ConfigDict(from_attributes=True, extra="forbid")
+
     id: int
     pet_id: int
     vet_id: int
     appointment_id: int | None
     record_type: RecordType
     diagnosis: str | None
-    notes: str | None
     complaints: str | None
     examination: str | None
     recommendations: str | None
@@ -73,3 +82,9 @@ class MedicalRecordRead(ORMModel):
     follow_up_date: date | None
     needs_treatment_plan: bool
     created_at: datetime
+
+
+class MedicalRecordRead(OwnerMedicalRecordRead):
+    """Запис для лікаря й адміністратора: разом із примітками лікаря."""
+
+    notes: str | None

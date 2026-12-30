@@ -108,9 +108,10 @@ export function inDays(date: Date) {
   return `через ${days} ${plural(days, 'день', 'дні', 'днів')}`
 }
 
-export function age(birth: string) {
+/** Вік на сьогодні або на дату `at` (у виписці — на день прийому) */
+export function age(birth: string, at = new Date()) {
   const born = new Date(birth)
-  const now = new Date()
+  const now = at
   let months = (now.getFullYear() - born.getFullYear()) * 12 + now.getMonth() - born.getMonth()
   if (now.getDate() < born.getDate()) months -= 1
   if (months < 12) return `${months} ${plural(months, 'місяць', 'місяці', 'місяців')}`

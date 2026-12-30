@@ -7,7 +7,7 @@ export function firstSentence(text: string): string {
   return (match ? match[0] : clean).replace(/\.$/, '')
 }
 
-function clip(text: string, limit = TITLE_LIMIT): string {
+export function clip(text: string, limit = TITLE_LIMIT): string {
   return text.length <= limit ? text : `${text.slice(0, limit - 1).trimEnd()}…`
 }
 

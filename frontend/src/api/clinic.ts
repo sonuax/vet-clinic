@@ -129,7 +129,8 @@ export interface MedicalRecord {
   next_vaccination_date: string | null
   follow_up_date: string | null
   needs_treatment_plan: boolean
-  notes: string | null
+  /** примітки лікаря: власнику API їх не віддає */
+  notes?: string | null
   complaints: string | null
   examination: string | null
   recommendations: string | null

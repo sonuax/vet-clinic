@@ -11,6 +11,7 @@ import AppointmentsPage from './pages/owner/AppointmentsPage'
 import PetsPage from './pages/owner/PetsPage'
 import BookingPage from './pages/owner/BookingPage'
 import PetPage from './pages/owner/PetPage'
+import VisitPrintPage from './pages/owner/VisitPrintPage'
 import ProfilePage from './pages/ProfilePage'
 import ResetPasswordPage from './pages/ResetPasswordPage'
 import RemindersPage from './pages/owner/RemindersPage'
@@ -59,6 +60,7 @@ export default function App() {
         <Route key={role} element={<ProtectedRoute role={role} />}>
           {/* друкований звіт — без шапки й вкладок кабінету */}
           {role === 'ADMIN' && <Route path="/admin/reports/print" element={<ReportPrintPage />} />}
+          {role === 'OWNER' && <Route path="/owner/visits/:recordId/print" element={<VisitPrintPage />} />}
           <Route element={<AppLayout />}>
             <Route path={tabUrl(role, 'profile')} element={<ProfilePage />} />
             {role === 'OWNER' && (

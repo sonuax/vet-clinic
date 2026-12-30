@@ -177,6 +177,14 @@
 .past-list .row { display: grid; grid-template-columns: auto auto minmax(0, 1fr) auto; gap: 8px 14px; }
 .summary-pet .row-body > .small > span { white-space: nowrap; }
 .conclusion { margin: 8px 0 0 80px; padding-left: 14px; border-left: 3px solid var(--primary-light); white-space: pre-line; }
+/* дії минулого прийому: «Виписка (PDF)» і «Висновок» або «Обрати інший час» */
+.past-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 6px 16px; }
+/* повний запис для власника: «Скарги — …», «Діагноз — …»; порожніх полів немає */
+.record-fields { display: grid; gap: 6px; margin: 0; }
+.record-fields > div { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 2px 12px; }
+.record-fields dt { color: var(--text-muted); font-weight: 700; }
+.record-fields dd { margin: 0; overflow-wrap: break-word; }
+.record-course { margin: 10px 0 0; white-space: normal; }
 .notice { padding: 10px 14px; border-radius: 14px; background: var(--bg); color: var(--primary-dark); }
 .next-visit .display { font-size: 56px; color: var(--surface); }
 .panel-label { color: var(--surface); font-weight: 900; }
@@ -309,7 +317,7 @@
 }
 /* поруч із панеллю список вузький: рядок запису у два поверхи, як на телефоні, щоб назва не ламалась */
 @media (min-width: 1024px) and (max-width: 1279.98px) {
-  .past-list .row > :is(button, .text-button) { grid-column: 3; grid-row: 2; justify-self: end; }
+  .past-list .row > .past-actions { grid-column: 3; grid-row: 2; justify-self: end; }
   .past-list .row:has(> :nth-child(4)) > :nth-child(-n + 2) { grid-row: 1 / span 2; }
 }
 @media (max-width: 1150px) {
@@ -335,6 +343,7 @@
   .days { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .field-pair { grid-template-columns: minmax(0, 1fr); }
   .conclusion { margin-left: 0; }
+  .record-fields > div { grid-template-columns: minmax(0, 1fr); }
 }
 
 /* телефон: рядки списків стають картками у два рядки */
@@ -342,7 +351,7 @@
   .row.visit, .past-list .row { column-gap: 10px; }
   .reminder-side { display: flex; grid-column: 1 / -1; flex-wrap: wrap; align-items: center; gap: 10px; }
   .visit .date-chip { width: 56px; height: 64px; }
-  .past-list .row > :is(button, .text-button) { grid-column: 3; grid-row: 2; justify-self: end; }
+  .past-list .row > .past-actions { grid-column: 3; grid-row: 2; justify-self: end; }
   .past-list .row:has(> :nth-child(4)) > :nth-child(-n + 2) { grid-row: 1 / span 2; }
   .row.reminder { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px 12px; }
   .reminder-side { justify-content: flex-start; }

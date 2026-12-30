@@ -85,3 +85,32 @@ body:has(.r-page) { background: #fff; }
   .r-table thead { display: table-header-group; }
   .r-foot { break-inside: avoid; }
 }
+
+/* виписка з прийому для власника (`VisitPrintPage`): ті самі блоки, що у звіті, але й для телефона */
+.r-page.v-page { width: min(182mm, calc(100% - 32px)); }
+.v-contacts { margin: 0; color: var(--text); font-weight: 700; overflow-wrap: break-word; }
+.v-nowrap { white-space: nowrap; }
+.v-facts { display: grid; gap: 4px; margin: 0; font-size: 13px; }
+.v-facts > div { display: grid; grid-template-columns: 130px minmax(0, 1fr); gap: 2px 10px; }
+.v-facts dt { color: var(--text-muted); font-weight: 700; }
+.v-facts dd { margin: 0; font-weight: 700; overflow-wrap: break-word; white-space: pre-line; }
+.v-table th, .v-table td { text-align: left; vertical-align: top; }
+.v-table td:nth-child(2), .v-table td:nth-child(3) { white-space: nowrap; }
+
+@media screen and (max-width: 640px) {
+  .r-page.v-page { margin-top: 16px; }
+  .v-page .r-title { font-size: 30px; }
+  .v-page .r-head { padding: 16px; }
+  .v-page .r-toolbar { justify-content: stretch; }
+  .v-page .r-toolbar .btn { flex: 1 1 100%; }
+  .v-page .r-screen-hint { text-align: left; }
+  .v-two { grid-template-columns: minmax(0, 1fr); }
+  .v-facts > div { grid-template-columns: minmax(0, 1fr); }
+  /* таблиця призначень — картками: підпис колонки перед значенням */
+  .v-table thead { display: none; }
+  .v-table, .v-table tbody, .v-table tr, .v-table td { display: block; width: 100%; }
+  .v-table tr { padding: 8px 0; border-bottom: 1px solid var(--border); }
+  .v-table td { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 10px; padding: 2px 0; border: 0; }
+  .v-table td::before { content: attr(data-label); color: var(--text-muted); font-weight: 700; }
+  .v-table td:nth-child(2), .v-table td:nth-child(3) { white-space: normal; }
+}

@@ -8,13 +8,16 @@ import plus from '../../assets/plus.svg'
 import chevron from '../../assets/row-chevron.svg'
 import summaryVet from '../../assets/summary-service.svg'
 import { SidePanel } from '../../components/SidePanel'
+import { isCourse } from '../../components/courses/FinishedCourses'
+import { PetSwitch } from '../../components/owner/PetSwitch'
 import * as remindersApi from '../../api/reminders'
 import { visitReminderText } from '../../components/reminders/summary'
 import '../../styles/owner.css'
 import '../../styles/pages.css'
 import { PetPhoto } from './PetPhoto'
-import { dayLabel, inDays, joinFilled, longDate, monthLabel, price, timeLabel, visitStatus, visitSummary, bookAgainUrl, existingBooking, weekdayLabel } from './schedule'
+import { dayLabel, inDays, joinFilled, longDate, monthLabel, price, timeLabel, visitStatus, bookAgainUrl, existingBooking, weekdayLabel } from './schedule'
 import { Icon } from '../../components/Icon'
+import { recordFields, visitBrief } from './visitRecord'
 
 interface Data {
   pets: api.Pet[]
@@ -22,6 +25,7 @@ interface Data {
   vets: api.Vet[]
   appointments: api.Appointment[]
   records: api.MedicalRecord[]
+  plans: api.TreatmentPlan[]
 }
 
 const message = (err: unknown) => (err instanceof Error ? err.message : 'Сталася помилка')
@@ -33,11 +37,13 @@ export default function AppointmentsPage() {
   const [tab, setTab] = useState<'upcoming' | 'past'>('upcoming')
   const [asking, setAsking] = useState<number | null>(null)
   const [opened, setOpened] = useState<number | null>(null)
+  // «Показати для»: null — усі тварини
+  const [selected, setSelected] = useState<number | null>(null)
   const created = (useLocation().state as { message?: string } | null)?.message
 
   useEffect(() => {
-    Promise.all([api.fetchPets(), api.fetchServices(), api.fetchVetNames(), api.fetchAppointments(), api.fetchRecords()])
-      .then(([pets, services, vets, appointments, records]) => setData({ pets, services, vets, appointments, records }))
+    Promise.all([api.fetchPets(), api.fetchServices(), api.fetchVetNames(), api.fetchAppointments(), api.fetchRecords(), api.fetchPlans()])
+      .then(([pets, services, vets, appointments, records, plans]) => setData({ pets, services, vets, appointments, records, plans }))
       .catch((err) => setError(message(err)))
   }, [])
 
@@ -51,8 +57,9 @@ export default function AppointmentsPage() {
 
   const now = new Date()
   const isUpcoming = (item: api.Appointment) => item.status === 'SCHEDULED' && new Date(item.starts_at) > now
-  const upcoming = data.appointments.filter(isUpcoming)
-  const past = data.appointments.filter((item) => !isUpcoming(item)).reverse()
+  const shown = data.appointments.filter((item) => selected === null || item.pet_id === selected)
+  const upcoming = shown.filter(isUpcoming)
+  const past = shown.filter((item) => !isUpcoming(item)).reverse()
   const petOf = (item: api.Appointment) => data.pets.find((pet) => pet.id === item.pet_id)!
   // неактивні послуги власник не отримує, тому назва й ціна можуть бути невідомі
   const serviceOf = (item: api.Appointment) => data.services.find((service) => service.id === item.service_id)
@@ -60,7 +67,10 @@ export default function AppointmentsPage() {
     const vet = data.vets.find((entry) => entry.id === id)
     return vet ? joinFilled([vet.full_name, vet.specialization], ', ') : 'Лікар'
   }
-  const next = upcoming[0]
+  const next = data.appointments.find(isUpcoming)
+  // «Курс лікування» веде на сторінку тварини, де курс видно: активний або завершений, не скасований
+  const courseOf = (record: api.MedicalRecord) =>
+    data.plans.find((plan) => plan.medical_record_id === record.id && plan.status !== 'CANCELLED' && isCourse(plan))
 
   async function cancel(id: number) {
     setAsking(null)
@@ -117,6 +127,8 @@ export default function AppointmentsPage() {
     const start = new Date(item.starts_at)
     const pet = petOf(item)
     const record = data.records.find((entry) => entry.appointment_id === item.id)
+    const course = record && courseOf(record)
+    const fields = record ? recordFields(record, item.reason) : []
     return (
       <li key={item.id}>
         <div className="row">
@@ -126,25 +138,59 @@ export default function AppointmentsPage() {
             <span className="small muted">
               {serviceOf(item)?.name ?? 'Прийом'} · {pet.name} · {vetName(item.vet_id)}
             </span>
-            <span className="visit-result">{record ? visitSummary(record) : visitStatus(item)}</span>
+            <span className="visit-result">{record ? visitBrief(record) : visitStatus(item)}</span>
           </span>
-          {item.status === 'CANCELLED_BY_CLINIC' &&
-            (existingBooking(data.appointments, item.pet_id, item.service_id) ? (
-              <span className="small muted">Ви вже записалися</span>
-            ) : (
-              <Link className="text-button" to={bookAgainUrl(item.pet_id, item.service_id)}>Обрати інший час</Link>
-            ))}
+          {item.status === 'CANCELLED_BY_CLINIC' && (
+            <span className="past-actions">
+              {existingBooking(data.appointments, item.pet_id, item.service_id) ? (
+                <span className="small muted">Ви вже записалися</span>
+              ) : (
+                <Link className="text-button" to={bookAgainUrl(item.pet_id, item.service_id)}>Обрати інший час</Link>
+              )}
+            </span>
+          )}
           {record && (
-            <button className="text-button link" aria-expanded={opened === item.id} onClick={() => setOpened(opened === item.id ? null : item.id)}>
-              {record.record_type === 'EXAM' ? 'Висновок' : 'Деталі'}
-              <img src={chevron} alt="" />
-            </button>
+            <span className="past-actions">
+              <a
+                className="text-button"
+                href={`/owner/visits/${record.id}/print`}
+                target="_blank"
+                aria-label={`Виписка (PDF): ${pet.name}, ${longDate(start)}`}
+              >
+                Виписка (PDF)
+              </a>
+              <button
+                className="text-button link"
+                aria-expanded={opened === item.id}
+                aria-controls={`record-${record.id}`}
+                onClick={() => setOpened(opened === item.id ? null : item.id)}
+              >
+                {record.record_type === 'EXAM' ? 'Висновок' : 'Деталі'}
+                <img src={chevron} alt="" />
+              </button>
+            </span>
           )}
         </div>
         {record && opened === item.id && (
-          <div className="conclusion small">
-            <strong>{visitSummary(record)}</strong>
-            <p>{record.recommendations || record.notes || 'Без додаткових приміток.'}</p>
+          <div className="conclusion small" id={`record-${record.id}`}>
+            {fields.length > 0 ? (
+              <dl className="record-fields">
+                {fields.map(([label, value]) => (
+                  <div key={label}>
+                    <dt>{label}</dt>
+                    <dd>{value}</dd>
+                  </div>
+                ))}
+              </dl>
+            ) : (
+              <p className="muted">Лікар не додав подробиць.</p>
+            )}
+            {course && (
+              <p className="record-course">
+                <Link className="text-button" to={`/owner/pets/${pet.id}#course-${course.id}`}>Курс лікування</Link>
+                <span className="muted"> · {course.title}</span>
+              </p>
+            )}
           </div>
         )}
       </li>
@@ -162,6 +208,7 @@ export default function AppointmentsPage() {
           </Link>
         </div>
         {created && <p className="notice small" role="status">{created}</p>}
+        {data.pets.length > 1 && <PetSwitch pets={data.pets} selected={selected} onSelect={setSelected} />}
         {actionError && <p className="error" role="alert">{actionError}</p>}
         <div className="segmented tabs-switch">
           <button aria-pressed={tab === 'upcoming'} onClick={() => setTab('upcoming')}>Майбутні · {upcoming.length}</button>
