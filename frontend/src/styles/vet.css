@@ -209,3 +209,32 @@
 .unmarked-field { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; }
 .unmarked-switch { display: inline-flex; align-items: center; gap: 10px; font-weight: 700; }
 .unmarked-field select { flex: 1 1 220px; min-width: 0; }
+
+/* «Назва препарату» з довідника: автодоповнення, склад, нова позиція */
+.drug-picker { display: grid; gap: 8px; }
+.drug-combo { position: relative; }
+.drug-combo input { width: 100%; }
+.drug-options {
+  position: absolute; z-index: 20; inset: calc(100% + 4px) 0 auto; max-height: 280px; overflow-y: auto;
+  margin: 0; padding: 6px; list-style: none; border: 1px solid var(--border); border-radius: 14px;
+  background: var(--surface); box-shadow: 0 12px 28px rgb(8 88 106 / 0.12);
+}
+.drug-options li { display: grid; gap: 2px; padding: 8px 10px; border-radius: 10px; cursor: pointer; font-weight: 400; }
+.drug-options li.active, .drug-options li:hover { background: var(--bg); }
+.drug-card { display: grid; gap: 6px; padding: 12px 14px; border: 1px solid var(--border); border-radius: 14px; background: var(--bg); }
+.drug-card dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 12px; margin: 0; }
+.drug-card dt { color: var(--text-muted); font-weight: 700; }
+.drug-card dd { margin: 0; overflow-wrap: anywhere; }
+.drug-card a { justify-self: start; color: var(--primary-dark); font-weight: 700; }
+.drug-match { margin: 0; color: var(--accent); font-weight: 700; }
+.drug-add { justify-self: start; }
+.drug-new { display: grid; gap: 10px; padding: 14px; border: 1px dashed var(--primary); border-radius: 14px; }
+.drug-new textarea { resize: vertical; }
+.drug-groups { display: flex; flex-wrap: wrap; gap: 8px 16px; min-width: 0; margin: 0; padding: 0; border: 0; }
+.drug-groups legend { padding: 0; margin-bottom: 6px; font-size: 13px; font-weight: 700; }
+.drug-check { display: flex; align-items: center; gap: 6px; font-size: 14px; }
+.drug-check input { width: 18px; height: 18px; accent-color: var(--primary); }
+@media (max-width: 480px) {
+  .drug-card dl { grid-template-columns: minmax(0, 1fr); }
+  .drug-card dd { margin-bottom: 4px; }
+}

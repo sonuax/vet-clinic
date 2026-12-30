@@ -1,6 +1,6 @@
 import type { Role, User } from './auth'
 import { download, request } from './client'
-import { json, list, type Page, type RecordType, type Service } from './clinic'
+import { json, list, type Drug, type DrugInput, type Page, type RecordType, type Service } from './clinic'
 
 export type Status = 'SCHEDULED' | 'COMPLETED' | 'CANCELLED' | 'NO_SHOW' | 'CANCELLED_BY_CLINIC'
 export type Period = 'week' | 'month' | 'year'
@@ -131,3 +131,8 @@ export interface DeletionRequest {
 export const fetchDeletionRequests = () => list<DeletionRequest>('/deletion-requests')
 /** Незворотно; email власника — друге підтвердження */
 export const anonymize = (id: number, email: string) => request<User>(`/deletion-requests/${id}/anonymize`, json('POST', { email }))
+
+/** Довідник препаратів повністю, з деактивованими */
+export const fetchAllDrugs = () => request<Drug[]>('/drugs?include_inactive=true')
+export const updateDrug = (id: number, data: Partial<DrugInput> & { is_active?: boolean }) =>
+  request<Drug>(`/drugs/${id}`, json('PATCH', data))

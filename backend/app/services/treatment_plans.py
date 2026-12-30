@@ -23,7 +23,7 @@ from app.schemas.treatment import (
     TreatmentPlanCreate,
     TreatmentPlanUpdate,
 )
-from app.services import medical_records, pets, reminders, treatment_schedule
+from app.services import drugs, medical_records, pets, reminders, treatment_schedule
 from app.services.common import apply_changes, paginate
 from app.services.errors import ConflictError, ForbiddenError, InvalidDataError, NotFoundError
 
@@ -116,6 +116,7 @@ def create_plan(db: Session, actor: User, data: TreatmentPlanCreate) -> Treatmen
     _check_dates(data.start_date, data.end_date)
     for item in data.prescriptions:
         _check_new(item)
+        drugs.linked_drug(db, item.kind, item.drug_id)
     _check_composition(db.get(Pet, record.pet_id), (item.kind for item in data.prescriptions), data.composition_checked)
     plan = TreatmentPlan(
         **data.model_dump(exclude={"prescriptions"} | CHECKED),
@@ -188,6 +189,7 @@ def add_prescription(
 ) -> Prescription:
     plan = _open_plan(db, actor, plan_id)
     _check_new(data)
+    drugs.linked_drug(db, data.kind, data.drug_id)
     _check_composition(db.get(Pet, plan.pet_id), [data.kind], data.composition_checked)
     prescription = Prescription(**data.model_dump(exclude=CHECKED))
     plan.prescriptions.append(prescription)
@@ -206,8 +208,14 @@ def update_prescription(
     # інший препарат чи тип — склад перевіряють заново (дозування, час тощо — ні)
     renamed = data.name is not None and data.name != prescription.name
     retyped = data.kind is not None and data.kind != prescription.kind
-    if renamed or retyped:
-        _check_composition(db.get(Pet, plan.pet_id), [data.kind or prescription.kind], data.composition_checked)
+    relinked = "drug_id" in data.model_fields_set and data.drug_id != prescription.drug_id
+    drug_id = data.drug_id if "drug_id" in data.model_fields_set else prescription.drug_id
+    kind = data.kind or prescription.kind
+    # уже прив'язаний препарат, деактивований згодом, лишається; новий — лише активний
+    if drug_id is not None and (relinked or kind not in drugs.LINKABLE):
+        drugs.linked_drug(db, kind, drug_id)
+    if renamed or retyped or (relinked and drug_id is not None):
+        _check_composition(db.get(Pet, plan.pet_id), [kind], data.composition_checked)
     moves = data.place is not None and data.place != prescription.place
     if moves and not treatment_schedule.has_unmarked_future(db, prescription):
         raise InvalidDataError(
@@ -216,6 +224,8 @@ def update_prescription(
     apply_changes(prescription, data, exclude=CHECKED)
     treatment_schedule.check_prescription(prescription)
     db.flush()
+    if relinked:
+        db.expire(prescription, ["drug"])  # щоб відповідь мала склад нового препарату
     if data.model_fields_set & SCHEDULE_FIELDS:
         treatment_schedule.regenerate(db, plan, prescription)
     if moves:

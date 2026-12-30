@@ -84,10 +84,66 @@ export type MissedPolicy = 'NONE' | 'APPEND'
 
 export const MISSED: Record<MissedPolicy, string> = { NONE: 'не переносити', APPEND: 'додати в кінець курсу' }
 
+export type AllergenGroup =
+  | 'CEREALS' | 'CHICKEN' | 'BEEF' | 'FISH' | 'DAIRY' | 'EGGS'
+  | 'SOY' | 'PENICILLINS' | 'CEPHALOSPORINS' | 'SULFONAMIDES' | 'NSAIDS' | 'GELATIN'
+
+/** Фіксований список груп алергенів довідника (як на бекенді) */
+export const ALLERGEN_GROUPS: Record<AllergenGroup, string> = {
+  CEREALS: 'злаки',
+  CHICKEN: 'курка',
+  BEEF: 'яловичина',
+  FISH: 'риба',
+  DAIRY: 'молочні (лактоза)',
+  EGGS: 'яйця',
+  SOY: 'соя',
+  PENICILLINS: 'пеніциліни',
+  CEPHALOSPORINS: 'цефалоспорини',
+  SULFONAMIDES: 'сульфаніламіди',
+  NSAIDS: 'НПЗЗ',
+  GELATIN: 'желатин',
+}
+
+/** Збіг алергії тварини зі складом: found — що саме містить препарат */
+export interface AllergenMatch {
+  allergy: string
+  reason: string
+  found: string
+}
+
+export interface DrugBrief {
+  id: number
+  name: string
+  active_substance: string
+  excipients: string | null
+  allergen_groups: AllergenGroup[]
+  instruction_url: string | null
+  is_active: boolean
+}
+
+export interface Drug extends DrugBrief {
+  created_by_id: number
+  created_by_name: string
+  created_at: string
+  /** лише в пошуку з pet_id */
+  matches: AllergenMatch[]
+}
+
+export type DrugInput = {
+  name: string
+  active_substance: string
+  excipients: string | null
+  allergen_groups: AllergenGroup[]
+  instruction_url: string | null
+}
+
 export interface Prescription {
   id: number
   kind: 'MEDICATION' | 'PROCEDURE' | 'VACCINATION'
   name: string
+  /** препарат з довідника; null — без довідника */
+  drug_id: number | null
+  drug: DrugBrief | null
   dosage: string | null
   dose_mg_per_kg: string | null
   place: Place
@@ -182,6 +238,7 @@ export type PatientFilter = 'treatment' | 'vaccination' | 'cats' | 'dogs' | 'bir
 export type PrescriptionInput = {
   kind: Prescription['kind']
   name: string
+  drug_id: number | null
   dosage: string | null
   dose_mg_per_kg: number | null
   place: Place
@@ -213,6 +270,8 @@ export interface Preview {
     shift_minutes: number | null
   }[]
   warnings: string[]
+  /** склад препаратів з довідника за індексом призначення і збіги з алергіями */
+  drugs: { prescription_index: number; drug: DrugBrief; matches: AllergenMatch[] }[]
 }
 
 export interface Procedure {
@@ -294,6 +353,13 @@ export const setPrescriptionPlace = (planId: number, prescriptionId: number, pla
   request<Prescription>(`/treatment-plans/${planId}/prescriptions/${prescriptionId}`, json('PATCH', { place }))
 export const fetchPlan = (id: number) => request<TreatmentPlan>(`/treatment-plans/${id}`)
 export const fetchPlanProcedures = (planId: number) => list<Procedure>(`/treatment-procedures?plan_id=${planId}`)
+/** До 20 активних препаратів за назвою чи діючою речовиною; з petId — зі збігами алергій тварини */
+export const searchDrugs = (query: string, petId?: number) => {
+  const params = new URLSearchParams({ query })
+  if (petId) params.set('pet_id', String(petId))
+  return request<Drug[]>(`/drugs?${params}`)
+}
+export const createDrug = (data: DrugInput) => request<Drug>('/drugs', json('POST', data))
 export const previewPlan = (petId: number, prescriptions: PrescriptionInput[]) =>
   request<Preview>('/treatment-plans/preview', json('POST', { pet_id: petId, prescriptions }))
 /** План створюється лише з медичного запису: тварина береться із запису */

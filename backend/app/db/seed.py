@@ -1,4 +1,4 @@
-"""Демо-дані: користувачі, послуги, тварини. Запуск: python -m app.db.seed (повторний запуск безпечний)."""
+"""Демо-дані: користувачі, послуги, тварини, довідник препаратів. Запуск: python -m app.db.seed (повторний запуск безпечний)."""
 
 from datetime import date, datetime, timedelta
 from decimal import Decimal
@@ -8,17 +8,20 @@ from sqlalchemy.orm import Session
 
 from app.db.session import SessionLocal
 from app.models import (
+    AllergenGroup,
     Appointment,
     AppointmentStatus,
+    Drug,
     MedicalRecord,
     Pet,
+    Prescription,
     RecordType,
     Service,
     Sex,
     TreatmentPlan,
     UserRole,
 )
-from app.services import specialization, users
+from app.services import drugs, specialization, users
 
 DEMO_USERS = [
     ("admin@example.com", "Admin123!", "Ірина Бондар", UserRole.ADMIN),
@@ -223,11 +226,76 @@ def link_clinical_data(db: Session) -> int:
     return changed
 
 
+# Склад демонстраційний: спрощений, не для клінічних рішень. Назви — як у демо-планах лікування.
+# назва, діюча речовина, допоміжні речовини, групи алергенів
+G = AllergenGroup
+DEMO_DRUGS = [
+    ("Мароцитант (Серенія)", "мароцитант", "сульфобутилбетадекс натрію, метакрезол, вода для ін'єкцій", []),
+    ("Омепразол", "омепразол", "лактози моногідрат, желатин (капсула), натрію лаурилсульфат", [G.DAIRY, G.GELATIN]),
+    ("Мелоксикам (Метакам для котів)", "мелоксикам", "натрію бензоат, гліцерин, ксантанова камедь, ароматизатор «мед»", [G.NSAIDS]),
+    ("Амоксицилін/клавуланат (Синулокс)", "амоксицилін, клавуланова кислота", "магнію стеарат, натрію крохмальгліколят, сухі дріжджі", [G.PENICILLINS]),
+    ("Преднізолон", "преднізолон", "лактози моногідрат, крохмаль кукурудзяний, магнію стеарат", [G.DAIRY]),
+    ("Празиквантел + пірантел", "празиквантел, пірантелу ембонат", "ароматизатор (яловичина), крохмаль кукурудзяний, повідон", [G.BEEF]),
+    ("Селамектин (Стронгхолд)", "селамектин", "ізопропіловий спирт, дипропіленгліколю метиловий ефір, бутилгідрокситолуол", []),
+    ("Афоксоланер + мільбеміцин (NexGard Spectra)", "афоксоланер, мільбеміцину оксим", "соєвий білок, крохмаль кукурудзяний, ароматизатор (свинина)", [G.SOY]),
+    # пшеничний крохмаль: на демо-тварині з алергією на злаки видно підсвітку
+    ("Пробіотик (Пробіо-Вет)", "Enterococcus faecium", "крохмаль (пшениця), молочна сироватка, декстроза", [G.CEREALS, G.DAIRY]),
+    ("Омега-3 для котів (олія)", "риб'ячий жир (EPA, DHA)", "токоферол (вітамін E)", [G.FISH]),
+    ("Гель для ясен «Стоматодин»", "хлоргексидин, метронідазол", "гідроксиетилцелюлоза, гліцерин, ароматизатор «м'ята»", []),
+    ("Стоп-Цистит для собак", "екстракти рослин (мучниця, хвощ, звіробій)", "цукровий сироп, натрію бензоат", []),
+]
+# інші назви тих самих препаратів у демо-призначеннях
+DRUG_ALIASES = {
+    "мелоксикам": "Мелоксикам (Метакам для котів)",
+    "мароцитант (ін'єкція)": "Мароцитант (Серенія)",
+}
+
+
+def _key(name: str) -> str:
+    return " ".join(name.casefold().split())
+
+
+def seed_drugs(db: Session) -> int:
+    admin = users.get_by_email(db, DEMO_USERS[0][0])
+    if admin is None:
+        return 0
+    existing = {_key(name) for name in db.scalars(select(Drug.name))}
+    new = [
+        Drug(name=name, active_substance=substance, excipients=excipients,
+             allergen_groups=list(groups), created_by_id=admin.id)
+        for name, substance, excipients, groups in DEMO_DRUGS
+        if _key(name) not in existing
+    ]
+    db.add_all(new)
+    db.flush()
+    return len(new)
+
+
+def link_drugs(db: Session) -> int:
+    """Демо-призначення без препарату з довідника отримують його за назвою; вибрані вручну не чіпаємо."""
+    catalog = {_key(drug.name): drug for drug in db.scalars(select(Drug).where(Drug.is_active))}
+    for alias, name in DRUG_ALIASES.items():
+        if _key(name) in catalog:
+            catalog.setdefault(alias, catalog[_key(name)])
+    linked = 0
+    rows = db.scalars(
+        select(Prescription).where(Prescription.drug_id.is_(None), Prescription.kind.in_(drugs.LINKABLE))
+    )
+    for prescription in rows:
+        drug = catalog.get(_key(prescription.name))
+        if drug is not None:
+            prescription.drug_id = drug.id
+            linked += 1
+    return linked
+
+
 def seed(db: Session) -> dict[str, int]:
     """Додає лише відсутні записи."""
     created = {"users": seed_users(db), "services": seed_services(db), "pets": seed_pets(db)}
     created["linked"] = link_clinical_data(db)
     created["specializations"] = seed_specializations(db)
+    created["drugs"] = seed_drugs(db)
+    created["drugs_linked"] = link_drugs(db)
     db.commit()
     return created
 

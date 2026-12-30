@@ -6,6 +6,7 @@ from pydantic import AwareDatetime, BaseModel, Field, computed_field
 
 from app.models import ProcedureStatus, TreatmentPlace, UserRole
 from app.schemas.common import Id, InputModel, ORMModel
+from app.schemas.drug import AllergenMatch, DrugBrief
 from app.schemas.treatment import PrescriptionCreate
 from app.services.treatment_schedule import dose_formula
 
@@ -89,7 +90,16 @@ class Conflict(ORMModel):
     shift_minutes: int | None
 
 
+class PreviewDrug(ORMModel):
+    """Склад препарату з довідника для призначення з drug_id і збіги з алергіями тварини."""
+
+    prescription_index: int
+    drug: DrugBrief
+    matches: list[AllergenMatch]
+
+
 class PreviewResponse(ORMModel):
     procedures: list[PreviewItem]
     conflicts: list[Conflict]
     warnings: list[str]
+    drugs: list[PreviewDrug]

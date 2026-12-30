@@ -24,7 +24,7 @@ from app.models import (
     User,
     UserRole,
 )
-from app.services import pets, reminders, scheduling
+from app.services import drugs, pets, reminders, scheduling
 from app.services.common import paginate
 from app.services.errors import ConflictError, ForbiddenError, InvalidDataError, NotFoundError
 
@@ -253,10 +253,16 @@ def preview(db: Session, actor: User, pet_id: int, prescriptions: list) -> dict:
     pet = pets.get_pet(db, actor, pet_id)
     items: list[Item] = []
     warnings: list[str] = []
+    linked: list[dict] = []
     for index, prescription in enumerate(prescriptions):
         check_first_dose(prescription.first_dose_at)
         check_prescription(prescription)
         warnings += allergy_warnings(pet, prescription.name)
+        drug = drugs.linked_drug(db, prescription.kind, prescription.drug_id)
+        if drug is not None:
+            # склад з довідника й збіги з алергіями; підтвердження складу лікарем однаково потрібне
+            linked.append({"prescription_index": index, "drug": drug, "matches": drugs.allergen_matches(pet, drug)})
+            warnings += drugs.match_warnings(pet, drug)
         built, notes = build(pet, prescription, ("new", index))
         items += built
         warnings += notes
@@ -264,7 +270,8 @@ def preview(db: Session, actor: User, pet_id: int, prescriptions: list) -> dict:
     return {
         "procedures": items,
         "conflicts": find_conflicts(items, _planned_for_pet(db, pet_id)),
-        "warnings": warnings,
+        "warnings": list(dict.fromkeys(warnings)),
+        "drugs": linked,
     }
 
 

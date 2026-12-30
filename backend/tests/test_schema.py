@@ -4,8 +4,9 @@ import pytest
 from sqlalchemy import func, select, text
 from sqlalchemy.exc import IntegrityError
 
-from app.db.seed import DEMO_PETS, DEMO_SERVICES, seed
+from app.db.seed import DEMO_DRUGS, DEMO_PETS, DEMO_SERVICES, seed
 from app.models import (
+    Drug,
     Pet,
     Prescription,
     PrescriptionKind,
@@ -22,8 +23,11 @@ def count(db, model):
 
 
 def test_seed_is_idempotent(db):
-    assert seed(db) == {"users": 0, "services": 0, "pets": 0, "linked": 0, "specializations": 0}
+    assert seed(db) == {
+        "users": 0, "services": 0, "pets": 0, "linked": 0, "specializations": 0, "drugs": 0, "drugs_linked": 0
+    }
     assert count(db, Service) == len(DEMO_SERVICES)
+    assert count(db, Drug) == len(DEMO_DRUGS)
     assert count(db, Pet) == len(DEMO_PETS)
 
 

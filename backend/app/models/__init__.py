@@ -1,8 +1,11 @@
 from app.models.appointment import Appointment
 from app.models.closure import ClinicClosure, VetAbsence
 from app.models.deletion_request import DeletionRequest
+from app.models.drug import Drug
 from app.models.enums import (
+    ALLERGEN_LABELS,
     CANCELLED_STATUSES,
+    AllergenGroup,
     AppointmentStatus,
     MissedPolicy,
     PrescriptionKind,
@@ -24,6 +27,9 @@ from app.models.treatment import Prescription, TreatmentPlan, TreatmentProcedure
 from app.models.user import User, vet_services
 
 __all__ = [
+    "ALLERGEN_LABELS",
+    "AllergenGroup",
+    "Drug",
     "CANCELLED_STATUSES",
     "ClinicClosure",
     "DeletionRequest",

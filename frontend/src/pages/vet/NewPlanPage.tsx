@@ -8,6 +8,7 @@ import save from '../../assets/plan-save.svg'
 import scale from '../../assets/plan-scale.svg'
 import { notifyAttentionChanged } from '../../components/useAttention'
 import { needsCompositionCheck } from '../../components/vet/composition'
+import { DrugPicker, matchLine } from '../../components/vet/DrugPicker'
 import { defaultUnmarkedAlert, thresholdLabel, THRESHOLDS, unmarkedRule } from '../../components/vet/unmarkedRule'
 import '../../styles/owner.css'
 import '../../styles/pages.css'
@@ -26,6 +27,8 @@ const defaultPlace = (kind: api.Prescription['kind']): api.Place => (kind === 'M
 
 const empty = () => ({
   name: '',
+  // препарат з довідника (лише для типу «Препарат»); null — назва без довідника
+  drug: null as api.Drug | null,
   place: 'HOME' as api.Place,
   dosage: '',
   mode: 'weight' as 'weight' | 'fixed',
@@ -51,7 +54,7 @@ const every = (item: api.PrescriptionInput) =>
     : `одноразово ${shortDate(new Date(item.first_dose_at))}`
 
 /** Призначення → поля форми; режим дози визначає dose_mg_per_kg */
-function toDraft(item: api.PrescriptionInput): Draft {
+function toDraft(item: api.PrescriptionInput, drug: api.Drug | null): Draft {
   const text = item.dosage ?? ''
   const unit = UNITS.find((value) => text.endsWith(` ${value}`))
   const qty = unit ? text.slice(0, -unit.length - 1) : ''
@@ -61,6 +64,7 @@ function toDraft(item: api.PrescriptionInput): Draft {
   const fixed = item.kind === 'MEDICATION' && item.dose_mg_per_kg === null && Boolean(unit) && Number(qty.replace(',', '.')) > 0
   return {
     name: item.name,
+    drug,
     place: item.place,
     dosage: fixed ? '' : text,
     mode: item.dose_mg_per_kg !== null || !fixed ? 'weight' : 'fixed',
@@ -96,6 +100,8 @@ export default function NewPlanPage() {
   // «Я перевірив(ла) склад…»: будь-яка зміна призначень знімає позначку
   const [checked, setChecked] = useState(false)
   const form = useRef<HTMLFormElement>(null)
+  // вибрані з довідника препарати: щоб «Змінити» повертало склад у форму
+  const drugs = useRef(new Map<number, api.Drug>())
 
   // план створюється лише з медичного запису: тварина береться із запису
   const recordId = Number(params.get('record'))
@@ -137,9 +143,11 @@ export default function NewPlanPage() {
   const fresh = (): Draft => ({ ...empty(), place: defaultPlace(kind), alert: defaultUnmarkedAlert(kind) })
   const set = (key: keyof Draft) => (event: { target: { value: string } }) => setDraft({ ...draft, [key]: event.target.value })
 
+  const linked = kind === 'MEDICATION' ? draft.drug : null
   const fromDraft = (): api.PrescriptionInput => ({
     kind,
     name: draft.name.trim(),
+    drug_id: linked?.id ?? null,
     dosage: fixed ? `${draft.qty.trim().replace('.', ',')} ${draft.unit}` : kind === 'MEDICATION' ? null : draft.dosage.trim() || null,
     dose_mg_per_kg: kind === 'MEDICATION' && !fixed && rate > 0 ? rate : null,
     place: draft.place,
@@ -163,7 +171,7 @@ export default function NewPlanPage() {
   function editItem(index: number) {
     const item = items[index]
     setKind(item.kind)
-    setDraft(toDraft(item))
+    setDraft(toDraft(item, item.drug_id ? drugs.current.get(item.drug_id) ?? null : null))
     change(items.filter((_, i) => i !== index))
   }
 
@@ -288,10 +296,23 @@ export default function NewPlanPage() {
                 <button type="button" key={value} aria-pressed={kind === value} onClick={() => (setKind(value), setDraft({ ...draft, place: defaultPlace(value), alert: defaultUnmarkedAlert(value) }))}>{KINDS[value]}</button>
               ))}
             </div>
-            <label className="field">
-              {NAME_LABEL[kind]}
-              <input required pattern=".*\S.*" maxLength={255} value={draft.name} onChange={set('name')} />
-            </label>
+            {kind === 'MEDICATION' ? (
+              <DrugPicker
+                label={NAME_LABEL[kind]}
+                name={draft.name}
+                drug={draft.drug}
+                petId={pet.id}
+                onChange={(name, drug) => {
+                  if (drug) drugs.current.set(drug.id, drug)
+                  setDraft({ ...draft, name, drug })
+                }}
+              />
+            ) : (
+              <label className="field">
+                {NAME_LABEL[kind]}
+                <input required pattern=".*\S.*" maxLength={255} value={draft.name} onChange={set('name')} />
+              </label>
+            )}
             <div className="field-pair">
               <div className="field dose-mode">
                 Де виконується
@@ -471,10 +492,19 @@ export default function NewPlanPage() {
               <ul className="legend small">
                 {items.map((item, index) => {
                   const formula = preview.procedures.find((entry) => entry.prescription_index === index)?.dose_formula
+                  const linkedDrug = preview.drugs.find((entry) => entry.prescription_index === index)
                   return (
                     <li key={index} className={`tone-${index % 3}`}>
                       <strong>{item.name}</strong>
                       <span className="muted">{[PLACES[item.place], every(item), formula, item.on_missed === 'APPEND' && 'пропущене — в кінець курсу', unmarkedRule(item)].filter(Boolean).join(' · ')}</span>
+                      {linkedDrug && (
+                        <span className="muted">
+                          Склад: {[linkedDrug.drug.active_substance, linkedDrug.drug.excipients].filter(Boolean).join('; ')}
+                        </span>
+                      )}
+                      {linkedDrug?.matches.map((match) => (
+                        <span key={`${match.allergy}|${match.reason}`} className="drug-match">{matchLine(match)}</span>
+                      ))}
                     </li>
                   )
                 })}

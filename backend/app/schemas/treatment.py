@@ -6,6 +6,7 @@ from pydantic import AwareDatetime, Field, model_validator
 
 from app.models import MissedPolicy, PrescriptionKind, TreatmentPlace, TreatmentPlanStatus
 from app.schemas.common import Id, InputModel, ORMModel, PatchModel, Str100, Str255, Text
+from app.schemas.drug import DrugBrief
 
 IntervalHours = Annotated[int, Field(gt=0, le=8760)]
 DurationDays = Annotated[int, Field(gt=0, le=3650)]
@@ -18,6 +19,8 @@ UnmarkedThreshold = Annotated[int, Field(ge=1, le=3)]
 class PrescriptionCreate(InputModel):
     kind: PrescriptionKind
     name: Str255
+    # препарат з довідника (лише для препарату чи вакцинації); null — призначення без довідника
+    drug_id: Id | None = None
     dosage: Str100 | None = None
     dose_mg_per_kg: DoseRate | None = None
     place: TreatmentPlace | None = None
@@ -51,11 +54,12 @@ class PrescriptionAdd(PrescriptionCreate):
 
 class PrescriptionUpdate(PatchModel):
     nullable: ClassVar[frozenset[str]] = frozenset(
-        {"dosage", "dose_mg_per_kg", "interval_hours", "duration_days", "notes"}
+        {"drug_id", "dosage", "dose_mg_per_kg", "interval_hours", "duration_days", "notes"}
     )
 
     kind: PrescriptionKind | None = None
     name: Str255 | None = None
+    drug_id: Id | None = None
     dosage: Str100 | None = None
     dose_mg_per_kg: DoseRate | None = None
     place: TreatmentPlace | None = None
@@ -74,6 +78,9 @@ class PrescriptionRead(ORMModel):
     plan_id: int
     kind: PrescriptionKind
     name: str
+    drug_id: int | None
+    # коротко про препарат з довідника: склад і групи алергенів
+    drug: DrugBrief | None
     dosage: str | None
     dose_mg_per_kg: Decimal | None
     place: TreatmentPlace

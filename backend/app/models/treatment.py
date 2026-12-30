@@ -5,6 +5,7 @@ from sqlalchemy import CheckConstraint, ForeignKey, Numeric, SmallInteger, Strin
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base, TZDateTime, str_enum
+from app.models.drug import Drug  # noqa: F401 — для relationship("Drug")
 from app.models.enums import (
     MissedPolicy,
     PrescriptionKind,
@@ -87,8 +88,11 @@ class Prescription(Base):
     unmarked_alert: Mapped[bool] = mapped_column(server_default=false())
     unmarked_threshold: Mapped[int] = mapped_column(SmallInteger, server_default="2")
     unmarked_alert_sent_for: Mapped[int | None]
+    # препарат із довідника (склад і алергени); NULL — призначення без довідника, лише назва
+    drug_id: Mapped[int | None] = mapped_column(ForeignKey("drugs.id"), index=True)
 
     plan: Mapped["TreatmentPlan"] = relationship(back_populates="prescriptions")
+    drug: Mapped["Drug | None"] = relationship(lazy="selectin")
     procedures: Mapped[list["TreatmentProcedure"]] = relationship(
         back_populates="prescription", cascade="all, delete-orphan", passive_deletes=True
     )

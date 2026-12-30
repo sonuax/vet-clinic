@@ -100,3 +100,36 @@ class ReminderKind(StrEnum):
     PLAN_COMPLETED = "PLAN_COMPLETED"
     # одразу: власник кілька доз поспіль не відмітив процедури «вдома» (правило в призначенні)
     UNMARKED_DOSES = "UNMARKED_DOSES"
+
+
+class AllergenGroup(StrEnum):
+    """Групи алергенів у складі препарату (довідник `drugs`): фіксований список, підписи — `ALLERGEN_LABELS`."""
+
+    CEREALS = "CEREALS"
+    CHICKEN = "CHICKEN"
+    BEEF = "BEEF"
+    FISH = "FISH"
+    DAIRY = "DAIRY"
+    EGGS = "EGGS"
+    SOY = "SOY"
+    PENICILLINS = "PENICILLINS"
+    CEPHALOSPORINS = "CEPHALOSPORINS"
+    SULFONAMIDES = "SULFONAMIDES"
+    NSAIDS = "NSAIDS"
+    GELATIN = "GELATIN"
+
+
+ALLERGEN_LABELS: dict[AllergenGroup, str] = {
+    AllergenGroup.CEREALS: "злаки",
+    AllergenGroup.CHICKEN: "курка",
+    AllergenGroup.BEEF: "яловичина",
+    AllergenGroup.FISH: "риба",
+    AllergenGroup.DAIRY: "молочні (лактоза)",
+    AllergenGroup.EGGS: "яйця",
+    AllergenGroup.SOY: "соя",
+    AllergenGroup.PENICILLINS: "пеніциліни",
+    AllergenGroup.CEPHALOSPORINS: "цефалоспорини",
+    AllergenGroup.SULFONAMIDES: "сульфаніламіди",
+    AllergenGroup.NSAIDS: "НПЗЗ",
+    AllergenGroup.GELATIN: "желатин",
+}

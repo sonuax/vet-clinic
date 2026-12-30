@@ -11,6 +11,7 @@ from app.routers import (
     auth,
     clinic_schedule,
     deletion_requests,
+    drugs,
     medical_records,
     patients,
     pets,
@@ -82,6 +83,7 @@ for module in (
     treatment_procedures,
     reminders,
     reports,
+    drugs,
 ):
     api.include_router(module.router)
 

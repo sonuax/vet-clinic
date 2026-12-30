@@ -8,7 +8,7 @@ const record = (extra: Partial<MedicalRecord>): MedicalRecord => ({
   recommendations: null, weight_kg: null, created_at: '2026-12-20T10:00:00Z', ...extra,
 })
 const rx = (extra: Partial<Prescription>): Prescription => ({
-  id: 7, kind: 'MEDICATION', name: 'Омепразол', dosage: null, dose_mg_per_kg: null, place: 'HOME', on_missed: 'NONE',
+  id: 7, kind: 'MEDICATION', name: 'Омепразол', drug_id: null, drug: null, dosage: null, dose_mg_per_kg: null, place: 'HOME', on_missed: 'NONE',
   interval_hours: 24, duration_days: 3, first_dose_at: '2026-12-21T08:00:00Z', unmarked_alert: true, unmarked_threshold: 2, ...extra,
 })
 const dose = (extra: Partial<Procedure>): Procedure => ({
