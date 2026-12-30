@@ -1,4 +1,5 @@
-"""Фоновий планувальник: щохвилини надсилає нагадування, що настали; слухає Telegram-бота."""
+"""Фоновий планувальник: щохвилини надсилає нагадування, що настали; раз на 15 хв перевіряє невідмічені дози;
+слухає Telegram-бота."""
 
 import logging
 
@@ -6,7 +7,7 @@ from apscheduler.schedulers.background import BackgroundScheduler
 
 from app.core.config import get_settings
 from app.db.session import SessionLocal
-from app.services import delivery, reminders, telegram
+from app.services import delivery, reminders, telegram, unmarked_alerts
 
 log = logging.getLogger("vetclinic.scheduler")
 
@@ -28,6 +29,20 @@ def _tick() -> None:
         log.exception("Помилка під час надсилання нагадувань")
 
 
+def check_unmarked() -> int:
+    with SessionLocal() as db:
+        return unmarked_alerts.run(db)
+
+
+def _unmarked_tick() -> None:
+    try:
+        sent = check_unmarked()
+        if sent:
+            log.info("Сповіщень про невідмічені дози: %s", sent)
+    except Exception:
+        log.exception("Помилка під час перевірки невідмічених доз")
+
+
 def start() -> None:
     global _scheduler, _poller
     settings = get_settings()
@@ -44,6 +59,14 @@ def start() -> None:
         max_instances=1,
         coalesce=True,
         id="send-reminders",
+    )
+    _scheduler.add_job(
+        _unmarked_tick,
+        "interval",
+        minutes=unmarked_alerts.CHECK_MINUTES,
+        max_instances=1,
+        coalesce=True,
+        id="unmarked-doses",
     )
     _scheduler.start()
     if telegram.enabled():

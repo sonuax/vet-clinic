@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import * as api from '../../api/clinic'
+import { unmarkedRule } from './unmarkedRule'
 
 const PLACES: Record<api.Place, string> = { HOME: 'вдома', CLINIC: 'у клініці' }
 
@@ -46,6 +47,7 @@ export function PlaceSettings({ plan, procedures, onChanged }: Props) {
               <span className="row-body">
                 <strong>{item.name}</strong>
                 {item.interval_hours && <span className="small muted">якщо пропущено: {api.MISSED[item.on_missed]}</span>}
+                {unmarkedRule(item) && <span className="small muted">{unmarkedRule(item)}</span>}
               </span>
               {active && open ? (
                 <span className="segmented" role="group" aria-label={`Де виконується: ${item.name}`}>

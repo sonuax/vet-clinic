@@ -144,6 +144,11 @@
 .needs-text { flex: 1 1 auto; min-width: 0; overflow-wrap: break-word; }
 .needs-text > * { display: block; }
 .needs-actions { display: flex; flex-shrink: 0; align-items: center; gap: 8px; }
+/* «План не потрібен»: питання займає весь рядок під кличкою */
+.no-plan-ask { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.needs-row:has(.no-plan-ask) { flex-wrap: wrap; }
+.needs-row:has(.no-plan-ask) .needs-actions { flex: 0 1 auto; flex-direction: row; margin-left: auto; }
+.needs-row:has(.no-plan-ask) .needs-actions > a { display: none; }
 .wait-hint { display: block; font-size: 12px; font-weight: 600; line-height: 1.2; }
 .now-panel .form-actions .btn { flex: 1 1 auto; }
 .record-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
@@ -152,6 +157,7 @@
 .place-row .row-body > * { display: block; }
 @media (max-width: 599.98px) {
   .needs-actions { flex-direction: column-reverse; align-items: stretch; gap: 2px; }
+  .needs-row:has(.no-plan-ask) .needs-actions { flex: 1 1 100%; flex-direction: row; }
 }
 .btn.a-small { padding: 7px 14px; font-size: 13px; }
 
@@ -198,3 +204,8 @@
 .composition-check { display: flex; align-items: flex-start; gap: 10px; padding: 12px 14px; border: 1.5px solid var(--accent); border-radius: 16px; font-size: 14px; line-height: 1.4; cursor: pointer; }
 .composition-check input { flex-shrink: 0; width: 20px; height: 20px; margin: 0; }
 .composition-check strong { color: var(--accent); }
+
+/* «Нагадати власнику, якщо не відмічає» у формі призначення «вдома» */
+.unmarked-field { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; }
+.unmarked-switch { display: inline-flex; align-items: center; gap: 10px; font-weight: 700; }
+.unmarked-field select { flex: 1 1 220px; min-width: 0; }

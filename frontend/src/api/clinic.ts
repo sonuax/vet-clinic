@@ -95,7 +95,12 @@ export interface Prescription {
   interval_hours: number | null
   duration_days: number | null
   first_dose_at: string
+  /** «Нагадати власнику, якщо не відмічає» (лише «вдома»): після 1–3 невідмічених доз поспіль */
+  unmarked_alert: boolean
+  unmarked_threshold: UnmarkedThreshold
 }
+
+export type UnmarkedThreshold = 1 | 2 | 3
 
 export interface TreatmentPlan {
   id: number
@@ -183,6 +188,8 @@ export type PrescriptionInput = {
   interval_hours: number | null
   duration_days: number | null
   first_dose_at: string
+  unmarked_alert: boolean
+  unmarked_threshold: UnmarkedThreshold
 }
 
 export interface PreviewItem {
@@ -271,6 +278,17 @@ export const fetchProcedures = async (date: string) =>
 export const markProcedure = (id: number, status: 'DONE' | 'SKIPPED' | 'PLANNED') =>
   request<Procedure>(`/treatment-procedures/${id}`, json('PATCH', { status }))
 export const markDone = (id: number) => markProcedure(id, 'DONE')
+/** Банер на головній власника: невідмічених доз поспіль стільки, скільки задав лікар */
+export interface UnmarkedAlert {
+  pet_id: number
+  pet_name: string
+  plan_id: number
+  prescription_id: number
+  name: string
+  count: number
+  procedure_ids: number[]
+}
+export const fetchUnmarkedAlerts = () => request<UnmarkedAlert[]>('/treatment-procedures/unmarked-alerts')
 export const setPrescriptionPlace = (planId: number, prescriptionId: number, place: Place) =>
   request<Prescription>(`/treatment-plans/${planId}/prescriptions/${prescriptionId}`, json('PATCH', { place }))
 export const fetchPlan = (id: number) => request<TreatmentPlan>(`/treatment-plans/${id}`)
@@ -300,6 +318,8 @@ export interface ClinicAbout {
 /** Відкриті дані для лендингу (без токена) */
 export const fetchAbout = () => request<ClinicAbout>('/clinic/about')
 export const updateRecord = (id: number, data: RecordChange) => request<MedicalRecord>(`/medical-records/${id}`, json('PATCH', data))
+/** «План не потрібен»: лише автор запису, діє й після строку редагування */
+export const markNoPlan = (id: number) => request<MedicalRecord>(`/medical-records/${id}/no-plan`, { method: 'PATCH' })
 export const createRecord = (data: RecordInput) => request<MedicalRecord>('/medical-records', json('POST', data))
 export interface Attention {
   unclosed_appointments: number
@@ -314,7 +334,8 @@ export const fetchAttention = () => request<Attention>('/patients/attention')
 
 export interface AttentionItems {
   unclosed: { appointment_id: number; pet_id: number; pet_name: string; service: string | null; starts_at: string }[]
-  need_plan: { pet_id: number; pet_name: string; record_id: number; can_plan: boolean }[]
+  /** лише записи цього лікаря: план створює автор запису */
+  need_plan: { pet_id: number; pet_name: string; record_id: number }[]
   missed: { plan_id: number; plan_title: string; pet_id: number; pet_name: string; count: number; unmarked: number }[]
   cancelled: { appointment_id: number; pet_id: number; pet_name: string; service: string | null; starts_at: string }[]
 }

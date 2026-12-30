@@ -4,7 +4,9 @@ import bellLarge from '../../assets/bell-large.svg'
 import buttonPaw from '../../assets/button-paw.svg'
 import chevron from '../../assets/chevron.svg'
 import plus from '../../assets/plus.svg'
+import * as clinicApi from '../../api/clinic'
 import { DoseRow } from '../../components/owner/DoseRow'
+import { UnmarkedBanner } from '../../components/owner/UnmarkedBanner'
 import { PetSwitch } from '../../components/owner/PetSwitch'
 import { useGreeting } from '../../components/useGreeting'
 import { useAuth } from '../../context/AuthContext'
@@ -28,6 +30,12 @@ function Home({ data }: { data: OwnerData }) {
   const greeting = useGreeting(user?.full_name)
   const [selected, setSelected] = useState<number | null>(null)
   const { procedures, saving, markError, complete } = useMarkDone(data.procedures)
+  // банер зникає, щойно дози відмічено: оновлюємо після кожної відмітки на головній
+  const [unmarked, setUnmarked] = useState<clinicApi.UnmarkedAlert[]>([])
+  const marks = procedures.filter((dose) => dose.status !== 'PLANNED').length
+  useEffect(() => {
+    clinicApi.fetchUnmarkedAlerts().then(setUnmarked).catch(() => setUnmarked([]))
+  }, [marks])
   const now = new Date()
   const today = dayKey(now)
 
@@ -90,6 +98,8 @@ function Home({ data }: { data: OwnerData }) {
 
         {data.pets.length > 0 && <PetSwitch pets={data.pets} selected={selected} onSelect={setSelected} />}
       </div>
+
+      <UnmarkedBanner alerts={unmarked.filter((alert) => visible(alert.pet_id))} />
 
       <div className="home-columns">
         <section className="appear">

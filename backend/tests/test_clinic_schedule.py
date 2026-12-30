@@ -395,18 +395,30 @@ def test_marking_or_moving_to_clinic_cancels_due_reminder(client, clinical, db, 
     assert rows(db, kind="PROCEDURE_DUE", status=ReminderStatus.PENDING) == []
 
 
-def test_unmarked_home_procedure_needs_attention_after_its_day(client, clinical, travel):
-    plan(client, clinical, interval_hours=24, duration_days=3)  # план лишається активним
+def test_unmarked_clinic_procedure_needs_attention_after_a_day(client, clinical, travel):
+    # «Потребують дій» — лише процедури «у клініці»; домашні відмічає власник (тест нижче)
+    plan(client, clinical, kind="PROCEDURE", name="Інгаляція", interval_hours=48, duration_days=6)  # план лишається активним
     total = lambda: client.get("/api/patients/attention", headers=clinical.auth["vet"]).json()["missed_procedures"]
     items = lambda: client.get("/api/patients/attention/items", headers=clinical.auth["vet"]).json()["missed"]
-    travel("2027-01-10T21:30:00")  # 23:30 того самого дня
+    travel("2027-01-11T07:59:00")  # ще не минула доба
     assert total() == 0 and items() == []
-    travel("2027-01-10T22:01:00")  # 00:01 наступного
+    travel("2027-01-11T08:01:00")
     assert total() == 1
     [item] = items()
     assert (item["count"], item["unmarked"]) == (1, 1)
-    # пропущене власником — теж пропуск, але вже з відміткою
-    procedure = procedures(client, clinical)[0]["id"]
-    client.patch(f"/api/treatment-procedures/{procedure}", json={"status": "SKIPPED"}, headers=clinical.auth["owner"])
+    # пропущене лікарем — теж пропуск, але вже з відміткою
+    procedure = procedures(client, clinical, "vet")[0]["id"]
+    client.patch(f"/api/treatment-procedures/{procedure}", json={"status": "SKIPPED"}, headers=clinical.auth["vet"])
     [item] = items()
     assert (item["count"], item["unmarked"]) == (1, 0)
+
+
+def test_home_procedures_are_not_in_attention(client, clinical, travel):
+    plan(client, clinical, interval_hours=24, duration_days=3)
+    total = lambda: client.get("/api/patients/attention", headers=clinical.auth["vet"]).json()["missed_procedures"]
+    items = lambda: client.get("/api/patients/attention/items", headers=clinical.auth["vet"]).json()["missed"]
+    travel("2027-01-11T22:01:00")  # дві домашні дози вже не відмічені вчасно
+    assert total() == 0 and items() == []
+    procedure = procedures(client, clinical)[0]["id"]
+    client.patch(f"/api/treatment-procedures/{procedure}", json={"status": "SKIPPED"}, headers=clinical.auth["owner"])
+    assert total() == 0 and items() == []

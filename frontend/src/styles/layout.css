@@ -386,6 +386,31 @@ h1.page-title+p {
   display: block;
 }
 
+.bell-plan {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+}
+
+.bell-plan > a {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.bell-plan > .text-button {
+  padding: 8px 10px 8px 0;
+}
+
+.bell-plan > .no-plan-ask {
+  display: flex;
+  flex: 1 1 100%;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 0 10px 8px;
+}
+
 .bell-popup a:hover {
   background: color-mix(in srgb, var(--primary-light) 35%, transparent);
 }

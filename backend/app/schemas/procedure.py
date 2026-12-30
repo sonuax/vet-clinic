@@ -2,7 +2,7 @@ from datetime import datetime
 from decimal import Decimal
 from typing import Literal
 
-from pydantic import AwareDatetime, Field, computed_field
+from pydantic import AwareDatetime, BaseModel, Field, computed_field
 
 from app.models import ProcedureStatus, TreatmentPlace, UserRole
 from app.schemas.common import Id, InputModel, ORMModel
@@ -45,6 +45,18 @@ class ProcedureRead(Dose):
 class ProcedureMark(InputModel):
     status: Literal[ProcedureStatus.PLANNED, ProcedureStatus.DONE, ProcedureStatus.SKIPPED]  # PLANNED скасовує відмітку
     completed_at: AwareDatetime | None = None
+
+
+class UnmarkedAlert(BaseModel):
+    """Банер на головній власника: серія невідмічених доз «вдома» досягла порогу з призначення."""
+
+    pet_id: int
+    pet_name: str
+    plan_id: int
+    prescription_id: int
+    name: str
+    count: int
+    procedure_ids: list[int]
 
 
 class PreviewRequest(InputModel):

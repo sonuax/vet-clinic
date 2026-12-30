@@ -67,3 +67,12 @@
 /* головна, «Не забудьте»: картка «Нагадування» веде на сторінку нагадувань; відступ 12px не змінює вирівнювання рядків */
 .reminder-card { margin: -12px; padding: 12px; }
 .reminder-card .row-body > span { display: block; }
+
+/* банер «N доз … без відмітки» на головній (правило в призначенні, як .warning-banner у лікаря) */
+.unmarked-banners { display: grid; gap: 10px; }
+.unmarked-banner { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 14px; padding: 14px 18px; border-radius: 20px; background: var(--accent); color: var(--surface); }
+.unmarked-banner > img { width: 22px; height: 22px; filter: brightness(0) invert(1); }
+.unmarked-banner .row-body { flex: 1 1 220px; min-width: 0; }
+.unmarked-banner .row-body > * { display: block; }
+.unmarked-banner .btn { border-color: var(--surface); }
+.course { scroll-margin-top: 96px; }

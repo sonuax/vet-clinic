@@ -12,6 +12,7 @@ import now_ from '../../assets/slot-now.svg'
 import * as remindersApi from '../../api/reminders'
 import { SidePanel } from '../../components/SidePanel'
 import { notifyAttentionChanged, useAttentionItems } from '../../components/useAttention'
+import { NoPlanButton } from '../../components/vet/NoPlanButton'
 import { CancelByClinic } from '../../components/schedule/CancelByClinic'
 import { MyAbsence } from '../../components/vet/MyAbsence'
 import { RecordForm } from '../../components/vet/RecordForm'
@@ -231,14 +232,11 @@ export default function VetDashboard() {
                   <img src={planIcon} alt="" />
                   <span className="needs-text small">
                     <strong>{item.pet_name}</strong>
-                    <span className="muted">потрібен план лікування{!item.can_plan && ' · запис іншого лікаря'}</span>
+                    <span className="muted">потрібен план лікування</span>
                   </span>
                   <span className="needs-actions">
-                    {item.can_plan ? (
-                      <Link className="btn btn-primary a-small" to={`/vet/plans/new?record=${item.record_id}`}>Призначити лікування</Link>
-                    ) : (
-                      <Link className="btn btn-secondary a-small" to={`/vet/records/${item.pet_id}`}>Відкрити картку</Link>
-                    )}
+                    <NoPlanButton recordId={item.record_id} petName={item.pet_name} />
+                    <Link className="btn btn-primary a-small" to={`/vet/plans/new?record=${item.record_id}`}>Призначити лікування</Link>
                   </span>
                 </li>
               ))}

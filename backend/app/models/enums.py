@@ -98,3 +98,5 @@ class ReminderKind(StrEnum):
     VISIT_MOVED = "VISIT_MOVED"
     # одразу: курс лікування завершено (усі процедури відмічено або лікар завершив достроково)
     PLAN_COMPLETED = "PLAN_COMPLETED"
+    # одразу: власник кілька доз поспіль не відмітив процедури «вдома» (правило в призначенні)
+    UNMARKED_DOSES = "UNMARKED_DOSES"

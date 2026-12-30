@@ -59,6 +59,14 @@ def update_record(record_id: PathId, data: MedicalRecordUpdate, db: DbSession, a
     return record
 
 
+@router.patch("/{record_id}/no-plan", response_model=MedicalRecordRead)
+def mark_no_plan(record_id: PathId, db: DbSession, actor: VetUser):
+    """«План не потрібен»: лише автор запису; працює й після строку редагування."""
+    record = medical_records.mark_no_plan(db, actor, record_id)
+    db.commit()
+    return record
+
+
 @router.delete("/{record_id}", status_code=204)
 def delete_record(record_id: PathId, db: DbSession, actor: VetUser) -> None:
     medical_records.delete_record(db, actor, record_id)

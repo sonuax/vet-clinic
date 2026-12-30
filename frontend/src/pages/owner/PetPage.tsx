@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import * as api from '../../api/clinic'
 import pillIcon from '../../assets/course-pill.svg'
 import stethoscope from '../../assets/course-steth.svg'
@@ -69,6 +69,13 @@ export default function PetPage() {
       cancelled = true
     }
   }, [petId, setProcedures])
+
+  // #course-<plan> — з банера «дози без відмітки» й листа: одразу до календаря курсу
+  const { hash } = useLocation()
+  const ready = Boolean(data)
+  useEffect(() => {
+    if (ready && hash) document.getElementById(decodeURIComponent(hash.slice(1)))?.scrollIntoView({ block: 'start' })
+  }, [ready, hash])
 
   if (error) return <p className="error" role="alert">{error}</p>
   if (!data || data.pet.id !== petId) return <p className="muted">Завантаження…</p>
@@ -203,7 +210,7 @@ function Course({ plan, vet, doses, saving, onDone }: CourseProps) {
   const share = doses.length ? (done / doses.length) * 100 : 0
 
   return (
-    <section className="course">
+    <section className="course" id={`course-${plan.id}`}>
       <div className="block-head">
         <h2 className="block-title">Курс лікування</h2>
         <span className="small muted">

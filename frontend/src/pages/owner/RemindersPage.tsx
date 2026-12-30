@@ -171,6 +171,9 @@ export default function RemindersPage() {
               const mine = event.channels.find((item) => item.channel === 'IN_APP' && item.status === 'SENT' && !item.read_at)
               return (
                 <>
+                  {event.kind === 'UNMARKED_DOSES' && (
+                    <Link className="btn btn-primary a-small" to={`/owner/pets/${event.petId}`}>Відмітити</Link>
+                  )}
                   {event.kind === 'FOLLOW_UP' && (
                     <Link className="btn btn-primary a-small" to={followUpUrl(event.petId, event.vetId)}>Записатися</Link>
                   )}

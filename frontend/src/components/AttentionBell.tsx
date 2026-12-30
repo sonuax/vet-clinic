@@ -4,6 +4,7 @@ import { acknowledgeCancelled } from '../api/clinic'
 import bell from '../assets/tab-bell.svg?raw'
 import { dayKey, shortDate, timeLabel } from '../pages/owner/schedule'
 import { notifyAttentionChanged, useAttention, useAttentionItems } from './useAttention'
+import { NoPlanButton } from './vet/NoPlanButton'
 import { Icon } from './Icon'
 
 /**
@@ -89,11 +90,12 @@ export function AttentionBell() {
               <h3 className="small">Потрібен план лікування</h3>
               <ul>
                 {items.need_plan.map((item) => (
-                  <li key={item.pet_id}>
-                    <Link to={item.can_plan ? `/vet/plans/new?record=${item.record_id}` : `/vet/records/${item.pet_id}`} onClick={close}>
+                  <li key={item.pet_id} className="bell-plan">
+                    <Link to={`/vet/plans/new?record=${item.record_id}`} onClick={close}>
                       <strong>{item.pet_name}</strong>
-                      <span className="small muted">{item.can_plan ? 'Призначити лікування' : 'запис іншого лікаря: відкрити картку'}</span>
+                      <span className="small muted">Призначити лікування</span>
                     </Link>
+                    <NoPlanButton recordId={item.record_id} petName={item.pet_name} />
                   </li>
                 ))}
               </ul>

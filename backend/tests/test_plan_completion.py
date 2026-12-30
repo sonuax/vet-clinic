@@ -78,14 +78,15 @@ def missed(client, world):
 
 
 def test_plan_completes_when_nothing_is_left_and_reopens(client, world, db, travel, sent):
-    plan = create(client, world)
+    # у клініці: пропуск такої процедури лікар бачить у «Потребують дій» (домашні туди не потрапляють)
+    plan = create(client, world, place="CLINIC")
     first, last = procedures(client, world)
     travel("2027-01-11T09:00:00")
-    assert mark(client, world, first, "SKIPPED").status_code == 200
+    assert mark(client, world, first, "SKIPPED", role="vet").status_code == 200
     assert plan_of(client, world, plan)["status"] == "ACTIVE"
     assert missed(client, world) == 1
     assert notices(db) == []
-    assert mark(client, world, last).status_code == 200
+    assert mark(client, world, last, role="vet").status_code == 200
     # пропущена з «не переносити» теж закрита; із дзвіночка лікаря вона зникла
     assert plan_of(client, world, plan)["status"] == "COMPLETED"
     assert plan_of(client, world, plan)["close_reason"] is None
@@ -97,9 +98,9 @@ def test_plan_completes_when_nothing_is_left_and_reopens(client, world, db, trav
     assert found[0].message.startswith(f"Курс лікування {genitive(world.pet.name, world.pet.sex)} завершено")
     assert len(sent) == 2
     # скасована відмітка повертає план, повторна не надсилає звістку вдруге
-    assert mark(client, world, last, "PLANNED").status_code == 200
+    assert mark(client, world, last, "PLANNED", role="vet").status_code == 200
     assert plan_of(client, world, plan)["status"] == "ACTIVE"
-    assert mark(client, world, last).status_code == 200
+    assert mark(client, world, last, role="vet").status_code == 200
     assert plan_of(client, world, plan)["status"] == "COMPLETED"
     assert len(notices(db)) == 3 and len(sent) == 2
 

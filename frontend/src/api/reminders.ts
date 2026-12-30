@@ -5,7 +5,7 @@ export type ReminderStatus = 'PENDING' | 'SENT' | 'FAILED' | 'CANCELLED'
 export type ReminderChannel = 'EMAIL' | 'TELEGRAM' | 'IN_APP'
 export type ReminderKind =
   | 'APPOINTMENT_24H' | 'APPOINTMENT_2H' | 'PROCEDURE' | 'PROCEDURE_DUE' | 'VACCINATION' | 'NEXT_VACCINATION' | 'FOLLOW_UP'
-  | 'VISIT_CANCELLED' | 'VISIT_MOVED' | 'PLAN_COMPLETED'
+  | 'VISIT_CANCELLED' | 'VISIT_MOVED' | 'PLAN_COMPLETED' | 'UNMARKED_DOSES'
 
 /** Одне нагадування в одному каналі. */
 export interface Reminder {
@@ -50,6 +50,7 @@ export const LEAD: Record<ReminderKind, string> = {
   VISIT_CANCELLED: 'скасування',
   VISIT_MOVED: 'зміна лікаря',
   PLAN_COMPLETED: 'курс завершено',
+  UNMARKED_DOSES: 'дози без відмітки',
 }
 
 const DAY = 24 * 3_600_000

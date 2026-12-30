@@ -9,6 +9,7 @@ import { PetFacts } from '../../components/PetFacts'
 import { FinishedCourses, isCourse } from '../../components/courses/FinishedCourses'
 import { Vaccinations } from '../../components/Vaccinations'
 import { RecordForm } from '../../components/vet/RecordForm'
+import { recordHeading } from '../../components/vet/recordTitle'
 import { WeightChart } from '../../components/vet/WeightChart'
 import { useAuth } from '../../context/AuthContext'
 import '../../styles/owner.css'
@@ -102,13 +103,13 @@ export default function MedicalCardPage() {
             ]
     return rows.filter(([, value]) => value) as [string, string][]
   }
-  const title = (record: api.MedicalRecord) =>
+  // «{послуга}: {перше речення висновку}» до 80 символів; повний висновок — під заголовком
+  const heading = (record: api.MedicalRecord) =>
     record.record_type === 'VACCINATION'
-      ? `Вакцинація: ${record.vaccine_name ?? ''}`
-      : record.record_type === 'PROCEDURE'
-        ? `${serviceName(record) ?? 'Процедура'}: ${record.diagnosis ?? ''}`
-        : record.diagnosis || serviceName(record) || 'Огляд'
-  const hasPlan = (record: api.MedicalRecord) => plans.some((plan) => plan.medical_record_id === record.id)
+      ? { title: `Вакцинація: ${record.vaccine_name ?? ''}`, full: null }
+      : recordHeading(serviceName(record) ?? (record.record_type === 'PROCEDURE' ? 'Процедура' : 'Огляд'), record.diagnosis)
+  const planOf = (record: api.MedicalRecord) => plans.find((plan) => plan.medical_record_id === record.id)
+  const hasPlan = (record: api.MedicalRecord) => planOf(record) !== undefined
 
   return (
     <div className="page">
@@ -169,11 +170,18 @@ export default function MedicalCardPage() {
             </div>
             {history.length === 0 && <p className="muted">Записів немає.</p>}
             <ul className="history">
-              {history.map((record) => (
+              {history.map((record) => {
+                const { title, full } = heading(record)
+                const plan = planOf(record)
+                const own = record.vet_id === user?.id
+                const canPlan = own && record.needs_treatment_plan && !hasPlan(record)
+                const canEdit = own && canEditRecord(record) && visitOf(record) !== undefined
+                return (
                 <li key={record.id}>
                   <span className="history-mark"><img src={isVaccination(record) ? syringe : pill} alt="" /></span>
                   <div className="row-body">
-                    <strong>{title(record)}</strong>
+                    <strong>{title}</strong>
+                    {full && <p className="small">{full}</p>}
                     <span className="small muted">{fullDate(new Date(record.created_at))}</span>
                     {details(record).map(([label, value]) => (
                       <p key={label} className="small"><strong>{label}:</strong> {value}</p>
@@ -186,17 +194,22 @@ export default function MedicalCardPage() {
                         {record.needs_treatment_plan ? (hasPlan(record) ? 'план лікування створено' : 'потрібен план лікування') : 'план лікування не потрібен'}
                       </p>
                     )}
-                    {record.vet_id === user?.id && (
+                    {(plan || canPlan || canEdit) && (
                       <span className="record-actions">
-                        <Link className="btn btn-secondary a-small" to={`/vet/plans/new?record=${record.id}`}>Призначити лікування</Link>
-                        {canEditRecord(record) && visitOf(record) && (
+                        {plan ? (
+                          <Link className="btn btn-secondary a-small" to={`/vet/plans/${plan.id}`}>Відкрити план</Link>
+                        ) : canPlan && (
+                          <Link className="btn btn-secondary a-small" to={`/vet/plans/new?record=${record.id}`}>Призначити лікування</Link>
+                        )}
+                        {canEdit && (
                           <button className="btn btn-secondary a-small" title="Можна до 23:59 наступного дня після створення" onClick={() => setEditing(record)}>Редагувати</button>
                         )}
                       </span>
                     )}
                   </div>
                 </li>
-              ))}
+                )
+              })}
             </ul>
           </section>
         </div>

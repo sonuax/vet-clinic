@@ -62,13 +62,35 @@ def api(method: str, *, http_timeout: float = 10, **params: Any) -> Any:
     return body["result"]
 
 
-Buttons = list[tuple[str, str]]  # (текст, callback_data або https-адреса)
+Button = tuple[str, str]  # (текст, callback_data або https-адреса)
+# один рядок кнопок або кілька рядків (список рядків)
+Buttons = list[Button] | list[list[Button]]
 
 DONE, SKIP = "d", "s"
 
 
-def procedure_buttons(procedure_id: int) -> Buttons:
-    return [("✓ Виконано", f"p:{procedure_id}:{DONE}"), ("Пропущено", f"p:{procedure_id}:{SKIP}")]
+def procedure_buttons(procedure_id: int, moment: str | None = None) -> list[Button]:
+    """«✓ Виконано» / «Пропущено»; `moment` («28.12 08:00») — коли в повідомленні кілька доз."""
+    done = f"✓ {moment}" if moment else "✓ Виконано"
+    return [(done, f"p:{procedure_id}:{DONE}"), ("Пропущено", f"p:{procedure_id}:{SKIP}")]
+
+
+def _keyboard(buttons: Buttons) -> list[list[dict[str, str]]]:
+    rows = buttons if isinstance(buttons[0], list) else [buttons]
+    return [
+        [{"text": label, "url" if data.startswith("https://") else "callback_data": data} for label, data in row]
+        for row in rows
+    ]
+
+
+def without_procedure(markup: dict[str, Any] | None, procedure_id: str) -> list[list[dict[str, Any]]]:
+    """Клавіатура повідомлення без рядка відміченої дози: інші дози ще можна відмітити."""
+    rows = (markup or {}).get("inline_keyboard") or []
+    return [
+        row
+        for row in rows
+        if not any((button.get("callback_data") or "").split(":")[1:2] == [procedure_id] for button in row)
+    ]
 
 
 def is_public_url(url: str) -> bool:
@@ -80,11 +102,7 @@ def is_public_url(url: str) -> bool:
 def send_message(chat_id: str, text: str, buttons: Buttons | None = None) -> None:
     params: dict[str, Any] = {"chat_id": chat_id, "text": text}
     if buttons:
-        params["reply_markup"] = {
-            "inline_keyboard": [
-                [{"text": label, "url" if data.startswith("https://") else "callback_data": data} for label, data in buttons]
-            ]
-        }
+        params["reply_markup"] = {"inline_keyboard": _keyboard(buttons)}
     api("sendMessage", **params)
 
 
@@ -220,12 +238,13 @@ def process_updates(updates: list[dict[str, Any]]) -> None:
                 api("answerCallbackQuery", callback_query_id=callback.get("id"), text=answer)
                 message = callback.get("message") or {}
                 if answer.startswith("Записано") and message.get("message_id"):
-                    # відмічену процедуру вдруге з Telegram не змінити: кнопки прибираємо
+                    # відмічену процедуру вдруге з Telegram не змінити: її кнопки прибираємо, решту лишаємо
+                    procedure_id = (callback.get("data") or "").split(":")[1]
                     api(
                         "editMessageReplyMarkup",
                         chat_id=message["chat"]["id"],
                         message_id=message["message_id"],
-                        reply_markup={"inline_keyboard": []},
+                        reply_markup={"inline_keyboard": without_procedure(message.get("reply_markup"), procedure_id)},
                     )
             except TelegramError as error:
                 log.warning("Не вдалося відповісти на кнопку Telegram: %s", error)

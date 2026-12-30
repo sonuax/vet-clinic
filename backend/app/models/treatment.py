@@ -1,7 +1,7 @@
 from datetime import date, datetime
 from decimal import Decimal
 
-from sqlalchemy import CheckConstraint, ForeignKey, Numeric, String, Text, false, func
+from sqlalchemy import CheckConstraint, ForeignKey, Numeric, SmallInteger, String, Text, false, func
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base, TZDateTime, str_enum
@@ -60,6 +60,7 @@ class Prescription(Base):
         CheckConstraint("interval_hours > 0", name="interval_positive"),
         CheckConstraint("duration_days > 0", name="duration_positive"),
         CheckConstraint("dose_mg_per_kg > 0", name="dose_positive"),
+        CheckConstraint("unmarked_threshold BETWEEN 1 AND 3", name="unmarked_threshold_range"),
     )
 
     id: Mapped[int] = mapped_column(primary_key=True)
@@ -81,6 +82,11 @@ class Prescription(Base):
     duration_days: Mapped[int | None]
     first_dose_at: Mapped[datetime] = mapped_column(TZDateTime)
     notes: Mapped[str | None] = mapped_column(Text)
+    # «Нагадати власнику, якщо не відмічає» (лише для place = HOME, services/unmarked_alerts.py):
+    # після скількох невідмічених доз поспіль і про яку останню дозу серії вже надіслано
+    unmarked_alert: Mapped[bool] = mapped_column(server_default=false())
+    unmarked_threshold: Mapped[int] = mapped_column(SmallInteger, server_default="2")
+    unmarked_alert_sent_for: Mapped[int | None]
 
     plan: Mapped["TreatmentPlan"] = relationship(back_populates="prescriptions")
     procedures: Mapped[list["TreatmentProcedure"]] = relationship(

@@ -3,11 +3,11 @@ from typing import Annotated
 
 from fastapi import APIRouter, Query
 
-from app.core.deps import ClinicalUser, DbSession, PageParams, PathId, QueryId
+from app.core.deps import ClinicalUser, DbSession, OwnerUser, PageParams, PathId, QueryId
 from app.models import TreatmentPlanStatus
 from app.schemas.common import Page
-from app.schemas.procedure import ProcedureMark, ProcedureRead
-from app.services import reminders, treatment_schedule
+from app.schemas.procedure import ProcedureMark, ProcedureRead, UnmarkedAlert
+from app.services import reminders, treatment_schedule, unmarked_alerts
 
 router = APIRouter(prefix="/treatment-procedures", tags=["treatment-procedures"])
 
@@ -35,6 +35,12 @@ def list_procedures(
         limit=page.limit,
         offset=page.offset,
     )
+
+
+@router.get("/unmarked-alerts", response_model=list[UnmarkedAlert])
+def list_unmarked_alerts(db: DbSession, actor: OwnerUser):
+    """Власник: призначення, де невідмічених доз поспіль стільки, скільки задав лікар (банер на головній)."""
+    return unmarked_alerts.owner_alerts(db, actor)
 
 
 @router.patch("/{procedure_id}", response_model=ProcedureRead)

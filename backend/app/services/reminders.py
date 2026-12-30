@@ -56,7 +56,7 @@ LEAD = {
 VISIT_KINDS = (ReminderKind.APPOINTMENT_24H, ReminderKind.APPOINTMENT_2H)
 # повідомлення, які надсилають одразу, а не за розкладом
 VISIT_NOTICES = (ReminderKind.VISIT_CANCELLED, ReminderKind.VISIT_MOVED)
-NOTICE_KINDS = (*VISIT_NOTICES, ReminderKind.PLAN_COMPLETED)
+NOTICE_KINDS = (*VISIT_NOTICES, ReminderKind.PLAN_COMPLETED, ReminderKind.UNMARKED_DOSES)
 BATCH = 500
 
 
@@ -89,6 +89,9 @@ def channels_for(owner: User) -> list[ReminderChannel]:
 def _when(moment: datetime) -> tuple[str, str]:
     local = moment.astimezone(scheduling.clinic_tz())
     return local.strftime("%d.%m"), local.strftime("%H:%M")
+
+
+when = _when
 
 
 def split_message(message: str) -> tuple[str, str]:
@@ -218,6 +221,9 @@ def _notice(
                 )
             )
     db.flush()
+
+
+notice = _notice
 
 
 def notify_cancelled(db: Session, appointment: Appointment) -> None:
@@ -379,7 +385,10 @@ def sync_plan(
         return
     ids = [procedure.id for procedure in procedures]
     existing: dict[int, list[Reminder]] = {}
-    for row in db.scalars(select(Reminder).where(Reminder.procedure_id.in_(ids))):
+    # звістка про невідмічені дози теж прив'язана до процедури, але не за розкладом: її тут не чіпаємо
+    for row in db.scalars(
+        select(Reminder).where(Reminder.procedure_id.in_(ids), Reminder.kind.not_in(NOTICE_KINDS))
+    ):
         existing.setdefault(row.procedure_id, []).append(row)
 
     pet = db.get(Pet, plan.pet_id)
@@ -451,9 +460,9 @@ def sync_owner(db: Session, owner: User) -> None:
 # ---- відправлення ----
 
 
-def _text(reminder: Reminder, link: str | None = None) -> tuple[str, str]:
+def _text(reminder: Reminder, link: str | None = None, label: str = "Обрати інший час") -> tuple[str, str]:
     title, details = split_message(reminder.message)
-    action = f"\n\nОбрати інший час: {link}" if link else ""
+    action = f"\n\n{label}: {link}" if link else ""
     return title, f"{title}\n{details}{action}\n\nVetConnect"
 
 
@@ -466,16 +475,21 @@ def booking_url(appointment: Appointment) -> str:
 
 
 def _send(reminder: Reminder, user: User) -> None:
-    link = None
+    from app.services import unmarked_alerts
+
+    link, label = None, "Обрати інший час"
     if reminder.kind == ReminderKind.VISIT_CANCELLED and reminder.appointment is not None:
         link = booking_url(reminder.appointment)
+    unmarked = reminder.kind == ReminderKind.UNMARKED_DOSES and reminder.procedure is not None
+    if unmarked:
+        link, label = unmarked_alerts.pet_url(reminder.procedure.pet_id, reminder.procedure.plan_id), "Відмітити на сайті"
     if reminder.channel == ReminderChannel.EMAIL:
-        subject, body = _text(reminder, link)
+        subject, body = _text(reminder, link, label)
         delivery.send_email(user.email, subject if reminder.kind in NOTICE_KINDS else f"Нагадування: {subject}", body)
     elif reminder.channel == ReminderChannel.TELEGRAM:
         # Telegram не приймає кнопок із локальною адресою: тоді посилання лишається в тексті
-        as_button = link is not None and telegram.is_public_url(link)
-        _, body = _text(reminder, None if as_button else link)
+        as_button = link is not None and telegram.is_public_url(link) and not unmarked
+        _, body = _text(reminder, None if as_button else link, label)
         procedure = reminder.procedure
         # кнопки «✓ Виконано» / «Пропущено» — лише в нагадуванні в момент процедури «вдома»
         home = (
@@ -487,6 +501,12 @@ def _send(reminder: Reminder, user: User) -> None:
         buttons = telegram.procedure_buttons(procedure.id) if home else None
         if as_button:
             buttons = [("Обрати інший час", link)]
+        if unmarked:
+            # рядок кнопок на кожну ще невідмічену дозу (до 10)
+            buttons = [
+                telegram.procedure_buttons(item.id, "{} {}".format(*_when(item.scheduled_at)))
+                for item in unmarked_alerts.doses_to_mark(reminder.procedure)
+            ] or None
         delivery.send_telegram(user.telegram_chat_id, body, buttons)
     # IN_APP: сповіщення «надійшло» з позначкою SENT; власник бачить його на сайті
 
@@ -510,6 +530,8 @@ def _expires_at(reminder: Reminder) -> datetime:
         return datetime.combine(day, time(), tzinfo=scheduling.clinic_tz())
     if reminder.kind == ReminderKind.PLAN_COMPLETED:
         return reminder.event_at + timedelta(days=1)  # час на повторні спроби
+    if reminder.kind == ReminderKind.UNMARKED_DOSES:
+        return reminder.remind_at + timedelta(days=1)  # подія (остання доза) уже минула; час на повторні спроби
     return reminder.event_at
 
 
@@ -522,6 +544,12 @@ def deliver(reminder: Reminder, now: datetime) -> None:
     if not user.is_active:
         reminder.status, reminder.error = ReminderStatus.CANCELLED, "Користувача заблоковано"
         return
+    if reminder.kind == ReminderKind.UNMARKED_DOSES:
+        from app.services import unmarked_alerts
+
+        if reminder.procedure is None or not unmarked_alerts.doses_to_mark(reminder.procedure):
+            reminder.status, reminder.error = ReminderStatus.CANCELLED, "Дози вже відмічено"
+            return
     try:
         _send(reminder, user)
     except delivery.DeliveryError as error:

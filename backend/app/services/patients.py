@@ -43,12 +43,16 @@ class PatientStatus(StrEnum):
 STATUS_ORDER = [PatientStatus.ATTENTION, PatientStatus.AWAITING, PatientStatus.TREATMENT, PatientStatus.DONE]
 
 
-def _needs_plan():
-    """Тварина має запис із «потрібен план лікування», за яким плану ще немає."""
+def _needs_plan(author_id: int | None = None):
+    """Тварина має запис із «потрібен план лікування», за яким плану ще немає.
+
+    `author_id` лишає лише записи цього лікаря: план створює тільки автор запису.
+    """
     no_plan = ~exists(select(TreatmentPlan.id).where(TreatmentPlan.medical_record_id == MedicalRecord.id))
+    author = [MedicalRecord.vet_id == author_id] if author_id is not None else []
     return exists(
         select(MedicalRecord.id).where(
-            MedicalRecord.pet_id == Pet.id, MedicalRecord.needs_treatment_plan.is_(True), no_plan
+            MedicalRecord.pet_id == Pet.id, MedicalRecord.needs_treatment_plan.is_(True), no_plan, *author
         )
     )
 
@@ -89,8 +93,10 @@ def attention(db: Session, actor: User) -> dict:
     """Що потребує уваги лікаря: лічильники для вкладки «Розклад» і дзвіночка.
 
     - незакриті прийоми: його SCHEDULED, що вже закінчились (статус автоматично не змінюється);
-    - пацієнти, яким потрібен план: його пацієнти із записом «потрібен план» без плану;
-    - пропущені процедури: у активних планах його пацієнтів — SKIPPED або не відмічені вчасно (`_unmarked`);
+    - пацієнти, яким потрібен план: його пацієнти з його ж записом «потрібен план» без плану
+      (записи інших лікарів сюди не потрапляють: план створює лише автор запису);
+    - пропущені процедури «у клініці»: у активних планах його пацієнтів — SKIPPED або не відмічені вчасно
+      (`_unmarked`); домашні відмічає власник, про них йому нагадує правило призначення (`unmarked_alerts`);
     - прийоми, скасовані через деактивацію акаунта власника, поки лікар їх не переглянув (`_cancelled`).
     """
     now = scheduling.now()
@@ -102,13 +108,14 @@ def attention(db: Session, actor: User) -> dict:
         )
     )
     mine = Pet.id.in_(pet_access.patient_ids(actor))
-    need_plan = db.scalar(select(func.count(Pet.id)).where(mine, _needs_plan()))
+    need_plan = db.scalar(select(func.count(Pet.id)).where(mine, _needs_plan(actor.id)))
     missed = db.scalar(
         select(func.count(TreatmentProcedure.id))
         .join(TreatmentPlan, TreatmentProcedure.plan_id == TreatmentPlan.id)
         .where(
             TreatmentPlan.pet_id.in_(pet_access.patient_ids(actor)),
             TreatmentPlan.status == TreatmentPlanStatus.ACTIVE,
+            TreatmentProcedure.place == TreatmentPlace.CLINIC,
             or_(
                 TreatmentProcedure.status == ProcedureStatus.SKIPPED,
                 _unmarked(),
@@ -142,18 +149,20 @@ def attention_items(db: Session, actor: User) -> dict:
     patient_ids = pet_access.patient_ids(actor)
     no_plan = ~exists(select(TreatmentPlan.id).where(TreatmentPlan.medical_record_id == MedicalRecord.id))
     records = db.execute(
-        select(MedicalRecord.id, MedicalRecord.vet_id, Pet.id, Pet.name)
+        select(MedicalRecord.id, Pet.id, Pet.name)
         .join(Pet, MedicalRecord.pet_id == Pet.id)
-        .where(Pet.id.in_(patient_ids), MedicalRecord.needs_treatment_plan.is_(True), no_plan)
+        .where(
+            Pet.id.in_(patient_ids),
+            MedicalRecord.vet_id == actor.id,
+            MedicalRecord.needs_treatment_plan.is_(True),
+            no_plan,
+        )
         .order_by(MedicalRecord.created_at.desc())
     ).all()
     # на тварину — один найновіший запис, як і в лічильнику
     need_plan: dict[int, dict] = {}
-    for record_id, vet_id, pet_id, pet_name in records:
-        need_plan.setdefault(
-            pet_id,
-            {"pet_id": pet_id, "pet_name": pet_name, "record_id": record_id, "can_plan": vet_id == actor.id},
-        )
+    for record_id, pet_id, pet_name in records:
+        need_plan.setdefault(pet_id, {"pet_id": pet_id, "pet_name": pet_name, "record_id": record_id})
     missed = db.execute(
         select(TreatmentPlan.id, TreatmentPlan.title, Pet.id, Pet.name, func.count(TreatmentProcedure.id), func.count(TreatmentProcedure.id).filter(_unmarked()))
         .join(TreatmentPlan, TreatmentProcedure.plan_id == TreatmentPlan.id)
@@ -161,6 +170,7 @@ def attention_items(db: Session, actor: User) -> dict:
         .where(
             Pet.id.in_(patient_ids),
             TreatmentPlan.status == TreatmentPlanStatus.ACTIVE,
+            TreatmentProcedure.place == TreatmentPlace.CLINIC,
             or_(
                 TreatmentProcedure.status == ProcedureStatus.SKIPPED,
                 _unmarked(),
@@ -198,14 +208,15 @@ def status_rank(actor: User):
 
     «Потребує дій»: незакритий минулий прийом (SCHEDULED, що вже закінчився) або медичний запис
     із `needs_treatment_plan` без жодного плану. «Очікує»: прийом SCHEDULED, що ще не закінчився.
-    «На лікуванні»: активний план. Прийоми лікаря враховуються лише його власні; адмін бачить усі.
+    «На лікуванні»: активний план. Прийоми й записи лікаря враховуються лише його власні
+    (план створює автор запису, як і в `attention`); адмін бачить усі.
     """
     now = scheduling.now()
     own = [Appointment.vet_id == actor.id] if actor.role == UserRole.VET else []
     visits = select(Appointment.id).where(Appointment.pet_id == Pet.id, Appointment.status == AppointmentStatus.SCHEDULED, *own)
     unclosed = exists(visits.where(Appointment.ends_at < now))
     upcoming = exists(visits.where(Appointment.ends_at >= now))
-    needs_plan = _needs_plan()
+    needs_plan = _needs_plan(actor.id if actor.role == UserRole.VET else None)
     active = exists(
         select(TreatmentPlan.id).where(TreatmentPlan.pet_id == Pet.id, TreatmentPlan.status == TreatmentPlanStatus.ACTIVE)
     )

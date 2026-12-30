@@ -6,8 +6,8 @@ import pytest
 from sqlalchemy import select
 
 from app.db.seed import DEMO_SERVICES
-from app.models import MedicalRecord, Reminder, ReminderStatus, Service
-from app.services import scheduling
+from app.models import MedicalRecord, Pet, Reminder, ReminderStatus, Service
+from app.services import patients, scheduling
 
 # тест-«зараз» (conftest) — 01.12.2026; прийоми січня 2027 завжди в майбутньому
 SLOT = "2027-01-11T10:00:00Z"
@@ -299,16 +299,17 @@ def test_missed_procedures_counted(client, world, db, monkeypatch):
         "title": "Курс",
         "start_date": "2027-01-11",
         "prescriptions": [
-            {"kind": "MEDICATION", "name": "Амоксицилін", "interval_hours": 24, "duration_days": 3, "first_dose_at": "2027-01-12T08:00:00Z"}
+            # у «Потребують дій» — лише процедури «у клініці»
+            {"kind": "MEDICATION", "name": "Амоксицилін", "place": "CLINIC", "interval_hours": 24, "duration_days": 3, "first_dose_at": "2027-01-12T08:00:00Z"}
         ],
     }
     created = client.post("/api/treatment-plans", json=plan, headers=world.auth["vet"])
     assert created.status_code == 201, created.text
     assert attention(client, world)["missed_procedures"] == 0
-    # власник пропустив першу процедуру
+    # лікар відмітив першу процедуру пропущеною
     first = client.get("/api/treatment-procedures?limit=100", headers=world.auth["vet"]).json()["items"][0]
     monkeypatch.setattr(scheduling, "now", lambda: datetime(2027, 1, 12, 9, 0, tzinfo=timezone.utc))
-    assert client.patch(f"/api/treatment-procedures/{first['id']}", json={"status": "SKIPPED"}, headers=world.auth["owner"]).status_code == 200
+    assert client.patch(f"/api/treatment-procedures/{first['id']}", json={"status": "SKIPPED"}, headers=world.auth["vet"]).status_code == 200
     assert attention(client, world)["missed_procedures"] == 1
     assert attention(client, world)["total"] == 1
     assert attention(client, world, "other_vet")["missed_procedures"] == 0
@@ -343,13 +344,58 @@ def test_attention_items_list_what_counters_count(client, world, db, monkeypatch
     found = items()
     assert found["unclosed"] == []
     assert found["need_plan"] == [
-        {"pet_id": world.pet.id, "pet_name": world.pet.name, "record_id": record.json()["id"], "can_plan": True}
+        {"pet_id": world.pet.id, "pet_name": world.pet.name, "record_id": record.json()["id"]}
     ]
     assert attention(client, world)["patients_need_plan"] == len(found["need_plan"])
     # власник і адмін не бачать; чужий лікар не бачить чужих справ
     for role in ("owner", "admin"):
         assert client.get("/api/patients/attention/items", headers=world.auth[role]).status_code == 403
     assert items("other_vet") == {"unclosed": [], "need_plan": [], "missed": [], "cancelled": []}
+
+
+def test_need_plan_lists_only_own_records(client, world, monkeypatch):
+    """«Потрібен план»: лише записи самого лікаря — план створює тільки автор запису."""
+    own = book(client, world, world.service)
+    others = book(client, world, world.service, starts_at="2027-01-11T09:00:00Z", vet="other_vet")
+    monkeypatch.setattr(scheduling, "now", lambda: AFTER)
+
+    def need_plan(role):
+        items = client.get("/api/patients/attention/items", headers=world.auth[role]).json()["need_plan"]
+        return items, attention(client, world, role)["patients_need_plan"]
+
+    # запис іншого лікаря: у нього є, у цього лікаря — ні (хоча тварина — пацієнт обох)
+    record = finish(client, world, others, role="other_vet", needs_treatment_plan=True)
+    assert record.status_code == 201, record.text
+    assert need_plan("vet") == ([], 0)
+    assert need_plan("other_vet") == ([{"pet_id": world.pet.id, "pet_name": world.pet.name, "record_id": record.json()["id"]}], 1)
+    # свій запис — потрапляє
+    mine = finish(client, world, own, needs_treatment_plan=True)
+    assert mine.status_code == 201, mine.text
+    assert need_plan("vet") == ([{"pet_id": world.pet.id, "pet_name": world.pet.name, "record_id": mine.json()["id"]}], 1)
+
+
+def test_patient_status_counts_only_own_records(client, world, db, monkeypatch):
+    """«Потребує дій» у «Пацієнтах»: лікарю — лише за його записами, адміну — за будь-якими."""
+    own = book(client, world, world.service)
+    others = book(client, world, world.service, starts_at="2027-01-11T09:00:00Z", vet="other_vet")
+    monkeypatch.setattr(scheduling, "now", lambda: AFTER)
+    mine = finish(client, world, own)
+    assert mine.status_code == 201, mine.text
+    assert finish(client, world, others, role="other_vet", needs_treatment_plan=True).status_code == 201
+
+    name = world.pet.name
+    assert status_of(client, world) == {name: "DONE"}
+    assert status_of(client, world, status="ATTENTION") == {}
+    assert status_of(client, world, role="other_vet") == {name: "ATTENTION"}
+    # «Пацієнти» адміну недоступні (403), тож гілку адміна перевіряємо на самому виразі статусу
+    assert client.get("/api/patients", headers=world.auth["admin"]).status_code == 403
+    rank = lambda user: db.scalar(select(patients.status_rank(user)).where(Pet.id == world.pet.id))  # noqa: E731
+    assert (rank(world.admin), rank(world.vet)) == (0, 3)
+
+    # свій запис «потрібен план» — і цей лікар бачить «Потребує дій»
+    edited = client.patch(f"/api/medical-records/{mine.json()['id']}", json={"needs_treatment_plan": True}, headers=world.auth["vet"])
+    assert edited.status_code == 200, edited.text
+    assert status_of(client, world, status="ATTENTION") == {name: "ATTENTION"}
 
 
 def test_last_no_show_flag(client, world, monkeypatch):

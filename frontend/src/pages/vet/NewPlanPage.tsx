@@ -8,6 +8,7 @@ import save from '../../assets/plan-save.svg'
 import scale from '../../assets/plan-scale.svg'
 import { notifyAttentionChanged } from '../../components/useAttention'
 import { needsCompositionCheck } from '../../components/vet/composition'
+import { defaultUnmarkedAlert, thresholdLabel, THRESHOLDS, unmarkedRule } from '../../components/vet/unmarkedRule'
 import '../../styles/owner.css'
 import '../../styles/pages.css'
 import '../../styles/vet.css'
@@ -37,6 +38,9 @@ const empty = () => ({
   durationUnit: 'day' as Exclude<TimeUnit, 'hour'>,
   missed: 'NONE' as api.MissedPolicy,
   first: `${addDays(dayKey(new Date()), 1)}T09:00`,
+  // «Нагадати власнику, якщо не відмічає» — лише «вдома»; для препарату за замовчуванням увімкнено
+  alert: true,
+  threshold: 2 as api.UnmarkedThreshold,
 })
 type Draft = ReturnType<typeof empty>
 
@@ -69,6 +73,8 @@ function toDraft(item: api.PrescriptionInput): Draft {
     durationUnit: duration?.unit === 'week' ? 'week' : 'day',
     missed: item.on_missed,
     first: toClinicInput(item.first_dose_at),
+    alert: item.unmarked_alert,
+    threshold: item.unmarked_threshold,
   }
 }
 
@@ -128,7 +134,7 @@ export default function NewPlanPage() {
   const exact = Number(pet.weight_kg ?? 0) * (rate > 0 ? rate : 0)
   const step = exact < 1 ? 100 : 10
   const dose = Math.round(exact * step + 1e-6) / step || null
-  const fresh = (): Draft => ({ ...empty(), place: defaultPlace(kind) })
+  const fresh = (): Draft => ({ ...empty(), place: defaultPlace(kind), alert: defaultUnmarkedAlert(kind) })
   const set = (key: keyof Draft) => (event: { target: { value: string } }) => setDraft({ ...draft, [key]: event.target.value })
 
   const fromDraft = (): api.PrescriptionInput => ({
@@ -142,6 +148,9 @@ export default function NewPlanPage() {
     interval_hours: Number(draft.interval) * UNIT_HOURS[draft.intervalUnit] || null,
     duration_days: (Number(draft.duration) * UNIT_HOURS[draft.durationUnit]) / 24 || null,
     first_dose_at: fromClinicInput(draft.first),
+    // правило діє лише для «вдома»: у клініці відмічає лікар
+    unmarked_alert: draft.place === 'HOME' && draft.alert,
+    unmarked_threshold: draft.threshold,
   })
 
   /** Будь-яка зміна призначень скасовує перегляд */
@@ -265,7 +274,7 @@ export default function NewPlanPage() {
                 <li key={index} className="drawer-head small">
                   <span className="row-body">
                     <strong>{item.name}</strong>
-                    <span className="muted">{KINDS[item.kind]} · {PLACES[item.place]} · {every(item)}</span>
+                    <span className="muted">{[KINDS[item.kind], PLACES[item.place], every(item), unmarkedRule(item)].filter(Boolean).join(' · ')}</span>
                   </span>
                   <button className="text-button" onClick={() => editItem(index)}>Змінити</button>
                   <button className="text-button danger" onClick={() => change(items.filter((_, i) => i !== index))}>Прибрати</button>
@@ -276,7 +285,7 @@ export default function NewPlanPage() {
           <form className="column" ref={form} onSubmit={addItem}>
             <div className="segmented">
               {(Object.keys(KINDS) as api.Prescription['kind'][]).map((value) => (
-                <button type="button" key={value} aria-pressed={kind === value} onClick={() => (setKind(value), setDraft({ ...draft, place: defaultPlace(value) }))}>{KINDS[value]}</button>
+                <button type="button" key={value} aria-pressed={kind === value} onClick={() => (setKind(value), setDraft({ ...draft, place: defaultPlace(value), alert: defaultUnmarkedAlert(value) }))}>{KINDS[value]}</button>
               ))}
             </div>
             <label className="field">
@@ -357,6 +366,29 @@ export default function NewPlanPage() {
                       <button type="button" key={value} aria-pressed={draft.missed === value} onClick={() => setDraft({ ...draft, missed: value })}>{api.MISSED[value]}</button>
                     ))}
                   </div>
+                </div>
+              )}
+              {draft.place === 'HOME' && (
+                <div className="field wide unmarked-field">
+                  <span className="unmarked-switch">
+                    <button
+                      type="button"
+                      role="switch"
+                      className="toggle"
+                      aria-checked={draft.alert}
+                      aria-labelledby="unmarked-label"
+                      onClick={() => setDraft({ ...draft, alert: !draft.alert })}
+                    />
+                    <span id="unmarked-label">Нагадати власнику, якщо не відмічає</span>
+                  </span>
+                  <select
+                    aria-label="Коли нагадати власнику"
+                    value={draft.threshold}
+                    disabled={!draft.alert}
+                    onChange={(event) => setDraft({ ...draft, threshold: Number(event.target.value) as api.UnmarkedThreshold })}
+                  >
+                    {THRESHOLDS.map((value) => <option key={value} value={value}>{thresholdLabel(value)}</option>)}
+                  </select>
                 </div>
               )}
             </div>
@@ -442,7 +474,7 @@ export default function NewPlanPage() {
                   return (
                     <li key={index} className={`tone-${index % 3}`}>
                       <strong>{item.name}</strong>
-                      <span className="muted">{[PLACES[item.place], every(item), formula, item.on_missed === 'APPEND' && 'пропущене — в кінець курсу'].filter(Boolean).join(' · ')}</span>
+                      <span className="muted">{[PLACES[item.place], every(item), formula, item.on_missed === 'APPEND' && 'пропущене — в кінець курсу', unmarkedRule(item)].filter(Boolean).join(' · ')}</span>
                     </li>
                   )
                 })}

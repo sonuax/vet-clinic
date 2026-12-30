@@ -162,6 +162,25 @@ def update_record(
     return record
 
 
+def mark_no_plan(db: Session, actor: User, record_id: int) -> MedicalRecord:
+    """«План не потрібен»: автор знімає з запису `needs_treatment_plan`.
+
+    Строк редагування запису (`_check_editable`) на цю дію не поширюється: лікар може
+    закрити справу з «Потребують дій» і пізніше. Чужий запис — 404, як і неіснуючий.
+    """
+    record = db.scalar(select(MedicalRecord).where(MedicalRecord.id == record_id, MedicalRecord.vet_id == actor.id))
+    if record is None:
+        raise NotFoundError("Медичний запис не знайдено")
+    if not record.needs_treatment_plan:
+        raise ConflictError("Запис уже позначено як такий, що не потребує плану лікування")
+    planned = select(TreatmentPlan.id).where(TreatmentPlan.medical_record_id == record.id).limit(1)
+    if db.scalar(planned) is not None:
+        raise ConflictError("За цим записом уже створено план лікування")
+    record.needs_treatment_plan = False
+    db.flush()
+    return record
+
+
 def delete_record(db: Session, actor: User, record_id: int) -> None:
     record = get_record(db, actor, record_id)
     if record.vet_id != actor.id:

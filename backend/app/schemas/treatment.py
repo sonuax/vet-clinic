@@ -11,6 +11,8 @@ IntervalHours = Annotated[int, Field(gt=0, le=8760)]
 DurationDays = Annotated[int, Field(gt=0, le=3650)]
 
 DoseRate = Annotated[Decimal, Field(gt=0, le=10000, max_digits=8, decimal_places=3)]
+# «Нагадати власнику, якщо не відмічає»: після 1–3 невідмічених доз поспіль; діє лише для place = HOME
+UnmarkedThreshold = Annotated[int, Field(ge=1, le=3)]
 
 
 class PrescriptionCreate(InputModel):
@@ -24,6 +26,8 @@ class PrescriptionCreate(InputModel):
     duration_days: DurationDays | None = None
     first_dose_at: AwareDatetime
     notes: Text | None = None
+    unmarked_alert: bool = False
+    unmarked_threshold: UnmarkedThreshold = 2
 
     @model_validator(mode="after")
     def default_place(self):
@@ -60,6 +64,8 @@ class PrescriptionUpdate(PatchModel):
     first_dose_at: AwareDatetime | None = None
     on_missed: MissedPolicy | None = None
     notes: Text | None = None
+    unmarked_alert: bool | None = None
+    unmarked_threshold: UnmarkedThreshold | None = None
     composition_checked: CompositionChecked = False
 
 
@@ -76,6 +82,8 @@ class PrescriptionRead(ORMModel):
     duration_days: int | None
     first_dose_at: datetime
     notes: str | None
+    unmarked_alert: bool
+    unmarked_threshold: int
 
 
 class TreatmentPlanCreate(InputModel):

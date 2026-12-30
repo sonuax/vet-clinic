@@ -6,7 +6,7 @@ export const CHANNEL_NAME: Record<ReminderChannel, string> = { TELEGRAM: 'Telegr
 const ORDER: ReminderChannel[] = ['TELEGRAM', 'EMAIL', 'IN_APP']
 const HOUR = 3_600_000
 /** Повідомлення про зміни надсилаються одразу, «запланованими» вони не бувають. */
-const NOTICES = new Set(['VISIT_CANCELLED', 'VISIT_MOVED', 'PLAN_COMPLETED'])
+const NOTICES = new Set(['VISIT_CANCELLED', 'VISIT_MOVED', 'PLAN_COMPLETED', 'UNMARKED_DOSES'])
 /** Рекомендовані дати без точного часу. */
 const DATE_ONLY = new Set(['FOLLOW_UP', 'NEXT_VACCINATION'])
 

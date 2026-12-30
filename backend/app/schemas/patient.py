@@ -40,9 +40,8 @@ class UnclosedItem(BaseModel):
 class NeedPlanItem(BaseModel):
     pet_id: int
     pet_name: str
+    # лише записи цього лікаря: план створює автор запису
     record_id: int
-    # «Призначити лікування» доступне лише автору запису
-    can_plan: bool
 
 
 class MissedItem(BaseModel):
