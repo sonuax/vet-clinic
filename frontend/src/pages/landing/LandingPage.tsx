@@ -127,7 +127,7 @@ function Landing() {
     <div className="landing">
       <Header />
       <main>
-        <Hero about={about} />
+        <Hero about={about} failed={failed} />
         <Steps />
         <Owners />
         <Services about={about} failed={failed} />
@@ -203,7 +203,7 @@ function Header() {
 
 const EMPTY_IMAGE = 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw=='
 
-function Hero({ about }: { about: ClinicAbout | null }) {
+function Hero({ about, failed }: { about: ClinicAbout | null; failed: boolean }) {
   const free = freeTimeLabel(about?.next_free_at ?? null)
   const vets = about?.vets.length ?? 0
   const services = about?.services.length ?? 0
@@ -219,7 +219,8 @@ function Hero({ about }: { about: ClinicAbout | null }) {
       </div>
       <div className="l-hero-text">
         {/* зелена крапка — вільний час є вже сьогодні; без вільного часу на 14 днів — лише назва */}
-        <p className={free && free.startsWith('сьогодні') ? 'l-badge' : 'l-badge closed'}>
+        {/* місце під дані зарезервоване (landing.css), щоб блок не ріс після відповіді API; без даних резерв знято */}
+        <p className={`l-badge${free && free.startsWith('сьогодні') ? '' : ' closed'}${failed ? ' l-no-data' : ''}`}>
           <span>Ветеринарна клініка у Львові{free && ` · найближчий вільний час: ${free}`}</span>
         </p>
         <h1 className="display">Турбота <br />про хвостатих <br />без клопотів</h1>
@@ -233,7 +234,7 @@ function Hero({ about }: { about: ClinicAbout | null }) {
           </Link>
           <a className="btn l-white" href="#steps">Як це працює</a>
         </div>
-        <ul className="l-stats">
+        <ul className={`l-stats${about ? '' : failed ? ' l-no-data' : ' l-loading'}`}>
           {services > 0 && <li><b className="display">{services}</b>{plural(services, 'послуга', 'послуги', 'послуг')}</li>}
           {vets > 0 && <li><b className="display">{vets}</b>{plural(vets, 'лікар', 'лікарі', 'лікарів')}{exotic && ', зокрема екзотолог'}</li>}
           <li><b className="display">24/7</b>онлайн-запис</li>

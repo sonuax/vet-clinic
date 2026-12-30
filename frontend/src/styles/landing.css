@@ -50,6 +50,11 @@ html:has(.landing) { scroll-behavior: smooth; }
 .l-badge { display: flex; align-items: baseline; gap: 9px; color: var(--primary-dark); font-size: 15px; font-weight: 800; letter-spacing: 0.03em; line-height: 1.35; }
 .l-badge::before { content: ''; flex-shrink: 0; width: 8px; height: 8px; border-radius: 999px; background: var(--success); transform: translateY(-1px); }
 .l-badge.closed::before { background: var(--text-muted); }
+/* CLS: «· найближчий вільний час: …» з'являється після відповіді API — рядки під нього зарезервовано заздалегідь
+   (найдовший підпис «…28 листопада з 10:45»: 3 рядки до 412px, 2 — до 1400px); без даних резерв знято */
+@media (max-width: 1399.98px) { .l-badge { min-height: calc(2 * 1.35em); } }
+@media (max-width: 411.98px) { .l-badge { min-height: calc(3 * 1.35em); } }
+.l-badge.l-no-data { min-height: 0; }
 .l-hero h1 { font-size: clamp(40px, 6.4vw, 92px); line-height: 0.9; white-space: nowrap; }
 .l-lead { max-width: 520px; font-size: 20px; font-weight: 600; line-height: 1.45; }
 .l-actions { display: flex; flex-wrap: wrap; gap: 14px; padding-top: 4px; }
@@ -57,6 +62,8 @@ html:has(.landing) { scroll-behavior: smooth; }
 .l-white { background: var(--surface); color: var(--primary-dark); }
 .l-stats { display: flex; flex-wrap: wrap; gap: 12px 36px; min-height: 75px; padding-top: 14px !important; color: var(--primary-dark); font-size: 14px; font-weight: 700; }
 .l-stats b { display: block; margin-bottom: 2px; font-size: 44px; line-height: 0.9; }
+/* до відповіді API пункти не показуємо (місце зайняте), щоб «24/7» не з'їжджав, коли перед ним з'являться числа */
+.l-stats.l-loading { visibility: hidden; }
 
 /* ---- спільне для секцій ---- */
 .l-section { padding: 96px var(--side); background: var(--bg); }
@@ -143,6 +150,10 @@ html:has(.landing) { scroll-behavior: smooth; }
 .l-contacts .l-tile { background: var(--bg); }
 .l-contacts strong { display: block; color: var(--text); font-size: 18px; font-weight: 900; line-height: 27px; }
 .l-contacts li a:hover { color: var(--primary); }
+/* область натискання ≥ 24px (Lighthouse target-size): телефон — рядок 27px, пошті додано 5px знизу без зміни макета
+   (від'ємний відступ), тож області не перекриваються */
+.l-contacts li a { display: inline-block; }
+.l-contacts li a[href^='mailto:'] { padding-bottom: 5px; margin-bottom: -5px; }
 /* уся мапа — одне посилання: пін, підпис і «кнопка» стовпчиком по центру */
 /* фон — схематична мапа (не справжня карта), `assets/landing/map-bg.webp`; колір — поки картинка не завантажилась */
 .l-map { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 320px; overflow: hidden; border-radius: 32px; background: color-mix(in srgb, var(--primary-light) 22%, var(--surface)) url('../assets/landing/map-bg.webp') center / cover no-repeat; }
@@ -196,6 +207,8 @@ html:has(.landing) { scroll-behavior: smooth; }
   .l-hero h1 { font-size: clamp(38px, 12.6vw, 84px); }
   .l-lead { font-size: 17px; }
   .l-stats { flex-wrap: nowrap; gap: 20px; }
+  /* «N лікарів, зокрема екзотолог» на вузькому екрані — у два рядки */
+  .l-stats:not(.l-no-data) { min-height: 98px; }
   .l-photo { display: none; }
 
   .l-section { padding-block: 56px; }
