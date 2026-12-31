@@ -9,6 +9,7 @@ import scale from '../../assets/plan-scale.svg'
 import { notifyAttentionChanged } from '../../components/useAttention'
 import { needsCompositionCheck } from '../../components/vet/composition'
 import { DrugPicker, matchLine } from '../../components/vet/DrugPicker'
+import { PlanTemplatePicker, SavePlanTemplate, toPrescriptions } from '../../components/vet/PlanTemplates'
 import { defaultUnmarkedAlert, thresholdLabel, THRESHOLDS, unmarkedRule } from '../../components/vet/unmarkedRule'
 import '../../styles/owner.css'
 import '../../styles/pages.css'
@@ -105,6 +106,11 @@ export default function NewPlanPage() {
 
   // план створюється лише з медичного запису: тварина береться із запису
   const recordId = Number(params.get('record'))
+  // «Призначити лікування» після шаблону висновку з шаблоном плану: форма одразу з ним
+  const templateId = Number(params.get('template'))
+  const [serviceId, setServiceId] = useState<number | null>(null)
+  const [templateNotice, setTemplateNotice] = useState('')
+  const autoApplied = useRef(false)
 
   useEffect(() => {
     if (!recordId) {
@@ -117,10 +123,53 @@ export default function NewPlanPage() {
         const pets = await api.fetchPets()
         setRecord(found)
         setPet(pets.find((item) => item.id === found.pet_id) ?? null)
+        // послуга прийому: шаблони плану для неї показуються першими
+        if (found.appointment_id) {
+          api.fetchAppointment(found.appointment_id).then((visit) => setServiceId(visit.service_id)).catch(() => setServiceId(null))
+        }
       })
       .catch((err) => setError(message(err)))
       .finally(() => setLoaded(true))
   }, [recordId])
+
+  async function applyTemplate(id: number) {
+    if (!pet) return
+    setBusy(true)
+    setError('')
+    try {
+      const applied = await api.applyPlanTemplate(id, pet.id)
+      const list = toPrescriptions(applied)
+      // склад і збіги з алергіями для «Змінити» — з довідника з pet_id
+      for (const item of applied.prescriptions) {
+        if (!item.drug) continue
+        const found = await api.searchDrugs(item.drug.name, pet.id).catch(() => [])
+        const drug = found.find((entry) => entry.id === item.drug!.id)
+        if (drug) drugs.current.set(drug.id, drug)
+      }
+      setTitle(applied.title)
+      // як change(): перегляд і позначку складу скасовано
+      setItems(list)
+      setPreview(null)
+      setChecked(false)
+      setDraft({ ...empty(), place: defaultPlace(kind), alert: defaultUnmarkedAlert(kind) })
+      const shifted = applied.prescriptions.filter((item) => item.shifted).map((item) => item.name)
+      setTemplateNotice(
+        `Заповнено з шаблону: ${list.length} ${plural(list.length, 'призначення', 'призначення', 'призначень')}. Перевірте й натисніть «Попередній перегляд».` +
+          (shifted.length ? ` Час першої дози вже минув — перенесено на наступний день: ${shifted.join(', ')}.` : ''),
+      )
+    } catch (err) {
+      setError(message(err))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  useEffect(() => {
+    if (!pet || !templateId || autoApplied.current) return
+    autoApplied.current = true
+    applyTemplate(templateId)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pet, templateId])
 
   if (!loaded) return <p className="muted">Завантаження…</p>
   if (!record || !pet) {
@@ -275,7 +324,11 @@ export default function NewPlanPage() {
             <input value={title} maxLength={255} placeholder="Наприклад, лікування отиту" onChange={(e) => setTitle(e.target.value)} />
           </label>
 
-          <h2 className="block-title">Призначення</h2>
+          <div className="block-head plan-template-head">
+            <h2 className="block-title">Призначення</h2>
+            <PlanTemplatePicker serviceId={serviceId} disabled={busy} hasItems={items.length > 0} onPick={applyTemplate} />
+          </div>
+          {templateNotice && <p className="notice small" role="status">{templateNotice}</p>}
           {items.length > 0 && (
             <ul className="lined">
               {items.map((item, index) => (
@@ -446,6 +499,7 @@ export default function NewPlanPage() {
             </button>
             {saveHint && <span id="save-hint" className="save-hint small muted">{saveHint}</span>}
           </div>
+          <SavePlanTemplate items={items} title={title} serviceId={serviceId} />
           {error && <p className="error" role="alert">{error}</p>}
         </div>
 

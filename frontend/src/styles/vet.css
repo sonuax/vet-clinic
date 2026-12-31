@@ -238,3 +238,12 @@
   .drug-card dl { grid-template-columns: minmax(0, 1fr); }
   .drug-card dd { margin-bottom: 4px; }
 }
+
+/* «З шаблону» і «Зберегти як шаблон» у формі плану */
+.plan-template-head { align-items: center; }
+.plan-templates { display: grid; gap: 8px; justify-items: end; }
+.plan-template-list { justify-self: stretch; width: min(100%, 420px); padding: 8px; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); box-shadow: 0 12px 28px rgb(8 88 106 / 0.12); }
+.plan-template-list ul { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.plan-template-option { display: grid; gap: 2px; width: 100%; padding: 8px 10px; border: 0; border-radius: 10px; background: none; color: var(--text); text-align: left; cursor: pointer; }
+.plan-template-option:hover, .plan-template-option:focus-visible { background: var(--bg); }
+.plan-template-save { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }

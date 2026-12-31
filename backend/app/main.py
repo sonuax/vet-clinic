@@ -18,6 +18,7 @@ from app.routers import (
     reminders,
     reports,
     services,
+    templates,
     treatment_plans,
     treatment_procedures,
     users,
@@ -84,6 +85,7 @@ for module in (
     reminders,
     reports,
     drugs,
+    templates,
 ):
     api.include_router(module.router)
 

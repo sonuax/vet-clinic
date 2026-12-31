@@ -24,7 +24,8 @@ def count(db, model):
 
 def test_seed_is_idempotent(db):
     assert seed(db) == {
-        "users": 0, "services": 0, "pets": 0, "linked": 0, "specializations": 0, "drugs": 0, "drugs_linked": 0
+        "users": 0, "services": 0, "pets": 0, "linked": 0, "specializations": 0, "drugs": 0, "drugs_linked": 0,
+        "record_templates": 0, "plan_templates": 0,
     }
     assert count(db, Service) == len(DEMO_SERVICES)
     assert count(db, Drug) == len(DEMO_DRUGS)

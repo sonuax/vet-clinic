@@ -23,6 +23,7 @@ from app.models.medical_record import MedicalRecord
 from app.models.pet import SPECIES_GROUPS, Pet
 from app.models.reminder import Reminder
 from app.models.service import Service
+from app.models.template import PlanTemplate, PlanTemplateItem, RecordTemplate
 from app.models.treatment import Prescription, TreatmentPlan, TreatmentProcedure
 from app.models.user import User, vet_services
 
@@ -40,7 +41,10 @@ __all__ = [
     "MedicalRecord",
     "MissedPolicy",
     "Pet",
+    "PlanTemplate",
+    "PlanTemplateItem",
     "Prescription",
+    "RecordTemplate",
     "PrescriptionKind",
     "ProcedureStatus",
     "RecordType",

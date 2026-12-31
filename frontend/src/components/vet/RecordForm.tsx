@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import * as api from '../../api/clinic'
 import { notifyAttentionChanged } from '../useAttention'
+import { RecordTemplates } from './RecordTemplates'
 import '../../styles/pages.css'
 
 interface Props {
@@ -41,6 +42,9 @@ export function RecordForm({ pet, appointment, services, record, onClose, onSave
   const [early, setEarly] = useState<number | null>(null)
   const confirmed = useRef(false)
   const [saved, setSaved] = useState<api.MedicalRecord | null>(null)
+  // шаблон плану з останнього застосованого шаблону висновку (з «Потрібен план лікування»)
+  const [planTemplateId, setPlanTemplateId] = useState<number | null>(null)
+  const form = useRef<HTMLFormElement>(null)
   const navigate = useNavigate()
 
   useEffect(() => {
@@ -109,19 +113,33 @@ export function RecordForm({ pet, appointment, services, record, onClose, onSave
           <p>Медичний запис збережено. Призначити лікування за цим записом?</p>
           <div className="form-actions">
             <button type="button" className="btn btn-secondary" onClick={close}>Пізніше</button>
-            <button type="button" className="btn btn-primary" onClick={() => navigate(`/vet/plans/new?record=${saved.id}`)}>
+            <button
+              type="button"
+              className="btn btn-primary"
+              onClick={() => navigate(`/vet/plans/new?record=${saved.id}${planTemplateId ? `&template=${planTemplateId}` : ''}`)}
+            >
               Призначити лікування
             </button>
           </div>
         </div>
       ) : (
-      <form className="pet-form" onSubmit={submit}>
+      <form className="pet-form" ref={form} onSubmit={submit}>
         <div className="drawer-head">
           <h2>{record ? 'Редагувати запис' : 'Завершити прийом'}: {pet.name}</h2>
           <button type="button" className="drawer-close" aria-label="Закрити" onClick={close}>✕</button>
         </div>
         {pet.allergies.length > 0 && <p className="allergy-pill">Алергія: {pet.allergies.join(', ')}</p>}
         {service && <p className="small muted">{service.name}</p>}
+        <RecordTemplates
+          form={form}
+          type={type}
+          serviceId={appointment.service_id}
+          needsPlan={needsPlan}
+          onApply={(template) => {
+            if (template.needs_treatment_plan && type !== 'VACCINATION') setNeedsPlan(true)
+            setPlanTemplateId(template.needs_treatment_plan ? template.plan_template_id : null)
+          }}
+        />
         {type === 'EXAM' && (
           <>
             <label className="field">

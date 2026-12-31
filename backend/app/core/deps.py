@@ -62,4 +62,6 @@ AdminUser = Annotated[User, Depends(require_roles(UserRole.ADMIN))]
 # медкартки, записи, плани лікування: адміністратор доступу не має
 ClinicalUser = Annotated[User, Depends(require_roles(UserRole.VET, UserRole.OWNER))]
 VetUser = Annotated[User, Depends(require_roles(UserRole.VET))]
+# довідник препаратів, шаблони: лікар і адміністратор; власник — ні
+StaffUser = Annotated[User, Depends(require_roles(UserRole.VET, UserRole.ADMIN))]
 OwnerUser = Annotated[User, Depends(require_roles(UserRole.OWNER))]

@@ -1,17 +1,12 @@
-from typing import Annotated
+from fastapi import APIRouter
 
-from fastapi import APIRouter, Depends
-
-from app.core.deps import AdminUser, DbSession, PathId, QueryId, Search, require_roles
-from app.models import User, UserRole
+from app.core.deps import AdminUser, DbSession, PathId, QueryId, Search, StaffUser
+from app.models import UserRole
 from app.schemas.drug import AllergenMatch, DrugCreate, DrugRead, DrugUpdate
 from app.services import drugs, pets
 from app.services.errors import ForbiddenError
 
 router = APIRouter(prefix="/drugs", tags=["drugs"])
-
-# довідник бачать і поповнюють лікар та адміністратор; власник — ні
-StaffUser = Annotated[User, Depends(require_roles(UserRole.VET, UserRole.ADMIN))]
 
 
 @router.get("", response_model=list[DrugRead])

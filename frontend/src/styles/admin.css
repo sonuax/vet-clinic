@@ -112,3 +112,8 @@
 
 /* «Звіти»: CSV і PDF поруч, на вузькому екрані переносяться */
 .a-head-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+
+/* «Послуги» → «Шаблони»: перегляд шаблону висновку */
+.template-view { display: grid; gap: 10px; margin: 0; }
+.template-view dt { font-size: 13px; font-weight: 700; color: var(--text-muted); }
+.template-view dd { margin: 2px 0 0; white-space: pre-line; overflow-wrap: anywhere; }

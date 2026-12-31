@@ -248,6 +248,8 @@ export type PrescriptionInput = {
   first_dose_at: string
   unmarked_alert: boolean
   unmarked_threshold: UnmarkedThreshold
+  /** примітка з шаблону плану */
+  notes?: string | null
 }
 
 export interface PreviewItem {
@@ -353,6 +355,94 @@ export const setPrescriptionPlace = (planId: number, prescriptionId: number, pla
   request<Prescription>(`/treatment-plans/${planId}/prescriptions/${prescriptionId}`, json('PATCH', { place }))
 export const fetchPlan = (id: number) => request<TreatmentPlan>(`/treatment-plans/${id}`)
 export const fetchPlanProcedures = (planId: number) => list<Procedure>(`/treatment-procedures?plan_id=${planId}`)
+/** Текстові поля запису, які можна зберегти в шаблоні висновку (без ваги й дат) */
+export type TemplateField = 'complaints' | 'examination' | 'diagnosis' | 'recommendations' | 'notes' | 'vaccine_name' | 'vaccine_batch'
+
+export interface RecordTemplate {
+  id: number
+  name: string
+  /** null — для всіх послуг */
+  service_id: number | null
+  service_name: string | null
+  fields: Partial<Record<TemplateField, string>>
+  needs_treatment_plan: boolean
+  /** лише активний шаблон плану: «Призначити лікування» відкриває форму плану з ним */
+  plan_template_id: number | null
+  plan_template_name: string | null
+  created_by_id: number
+  created_by_name: string
+  created_at: string
+  is_active: boolean
+}
+
+export type RecordTemplateInput = {
+  name: string
+  service_id: number | null
+  fields: Partial<Record<TemplateField, string>>
+  needs_treatment_plan: boolean
+  plan_template_id?: number | null
+}
+
+export interface PlanTemplateItem {
+  kind: Prescription['kind']
+  name: string
+  drug_id: number | null
+  drug: DrugBrief | null
+  dosage: string | null
+  dose_mg_per_kg: string | null
+  place: Place
+  interval_hours: number | null
+  duration_days: number | null
+  /** «09:00:00» за часом клініки */
+  first_dose_time: string
+  /** 0 — сьогодні, 1 — завтра */
+  first_dose_day_offset: number
+  on_missed: MissedPolicy
+  unmarked_alert: boolean
+  unmarked_threshold: UnmarkedThreshold
+  notes: string | null
+  position: number
+}
+
+export interface PlanTemplate {
+  id: number
+  name: string
+  /** назва плану за замовчуванням */
+  title: string
+  service_id: number | null
+  service_name: string | null
+  created_by_id: number
+  created_by_name: string
+  created_at: string
+  is_active: boolean
+  items: PlanTemplateItem[]
+}
+
+/** Шаблон, застосований до тварини: доза під її вагу, перша доза від сьогодні */
+export interface AppliedPlan {
+  title: string
+  prescriptions: (Omit<PrescriptionInput, 'dose_mg_per_kg'> & {
+    dose_mg_per_kg: string | null
+    notes: string | null
+    drug: DrugBrief | null
+    dose_mg: string | null
+    /** час першої дози вже минув — перенесено на наступний день */
+    shifted: boolean
+  })[]
+}
+
+const serviceQuery = (serviceId?: number | null) => (serviceId ? `?service_id=${serviceId}` : '')
+/** Активні шаблони висновку; з serviceId — цієї послуги й загальні, спершу для послуги */
+export const fetchRecordTemplates = (serviceId?: number | null) => request<RecordTemplate[]>(`/record-templates${serviceQuery(serviceId)}`)
+export const createRecordTemplate = (data: RecordTemplateInput) => request<RecordTemplate>('/record-templates', json('POST', data))
+export const fetchPlanTemplates = (serviceId?: number | null) => request<PlanTemplate[]>(`/plan-templates${serviceQuery(serviceId)}`)
+/** З поточних призначень форми: дата першої дози стає годиною й зсувом у днях */
+export const createPlanTemplate = (data: { name: string; title: string; service_id: number | null; prescriptions: PrescriptionInput[] }) =>
+  request<PlanTemplate>('/plan-templates', json('POST', data))
+export const applyPlanTemplate = (id: number, petId: number) =>
+  request<AppliedPlan>(`/plan-templates/${id}/apply`, json('POST', { pet_id: petId }))
+export const fetchAppointment = (id: number) => request<Appointment>(`/appointments/${id}`)
+
 /** До 20 активних препаратів за назвою чи діючою речовиною; з petId — зі збігами алергій тварини */
 export const searchDrugs = (query: string, petId?: number) => {
   const params = new URLSearchParams({ query })

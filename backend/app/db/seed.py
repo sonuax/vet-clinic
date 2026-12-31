@@ -1,6 +1,6 @@
 """Демо-дані: користувачі, послуги, тварини, довідник препаратів. Запуск: python -m app.db.seed (повторний запуск безпечний)."""
 
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, time, timedelta
 from decimal import Decimal
 
 from sqlalchemy import select
@@ -13,11 +13,17 @@ from app.models import (
     AppointmentStatus,
     Drug,
     MedicalRecord,
+    MissedPolicy,
     Pet,
+    PlanTemplate,
+    PlanTemplateItem,
     Prescription,
+    PrescriptionKind,
+    RecordTemplate,
     RecordType,
     Service,
     Sex,
+    TreatmentPlace,
     TreatmentPlan,
     UserRole,
 )
@@ -289,6 +295,79 @@ def link_drugs(db: Session) -> int:
     return linked
 
 
+# Шаблони плану: назва, назва плану, послуга (якої немає в базі — шаблон для всіх послуг), призначення:
+# (препарат з довідника, норма мг/кг, фіксована доза, інтервал год, днів, година, зсув днів, якщо пропущено, нагадати після N)
+DEMO_PLAN_TEMPLATES = [
+    ("Догляд після чистки зубів", "Догляд після чистки зубів", "Чистка зубів", [
+        ("Мелоксикам (Метакам для котів)", "0.05", None, 24, 3, time(9, 0), 1, MissedPolicy.NONE, 1),
+        ("Гель для ясен «Стоматодин»", None, "0,5 см пасти", 12, 5, time(9, 30), 1, MissedPolicy.NONE, 2),
+    ]),
+    ("Лікування циститу", "Лікування циститу", "Прийом при захворюванні", [
+        ("Амоксицилін/клавуланат (Синулокс)", "12.5", None, 12, 7, time(9, 0), 1, MissedPolicy.APPEND, 1),
+    ]),
+]
+# Шаблони висновку: назва, послуга, поля запису, потрібен план, шаблон плану
+DEMO_RECORD_TEMPLATES = [
+    ("Клінічно здорова", "Профілактичний огляд", {
+        "complaints": "Скарг немає, плановий огляд.",
+        "examination": "Загальний стан задовільний. Слизові рожеві, вологі. Лімфовузли не збільшені. "
+                       "Серце й легені без відхилень. Живіт м'який, безболісний.",
+        "diagnosis": "Клінічно здорова",
+        "recommendations": "Збалансоване харчування, вакцинація й обробка від паразитів за графіком. "
+                           "Наступний профілактичний огляд — через рік.",
+    }, False, None),
+    ("Чистка без ускладнень", "Чистка зубів", {
+        "diagnosis": "Ультразвукова чистка зубів і полірування проведені без ускладнень.",
+        "recommendations": "Сьогодні м'який корм. Знеболення й гель для ясен — за планом лікування. "
+                           "Далі чистити зуби 2–3 рази на тиждень.",
+    }, True, "Догляд після чистки зубів"),
+    ("Обробка від паразитів", "Обробка від паразитів", {
+        "diagnosis": "Проведено обробку від зовнішніх і внутрішніх паразитів, реакцій немає.",
+        "recommendations": "Не купати 48 годин. Повторна обробка — через 3 місяці.",
+    }, False, None),
+]
+
+
+def seed_templates(db: Session) -> tuple[int, int]:
+    author = users.get_by_email(db, DEMO_USERS[1][0])
+    if author is None:
+        return 0, 0
+    services = {service.name: service.id for service in db.scalars(select(Service))}
+    catalog = {drug.name: drug for drug in db.scalars(select(Drug))}
+    plans = {template.name: template for template in db.scalars(select(PlanTemplate))}
+    new_plans = 0
+    for name, title, service, items in DEMO_PLAN_TEMPLATES:
+        if name in plans or any(drug not in catalog for drug, *_ in items):
+            continue
+        plans[name] = PlanTemplate(
+            name=name, title=title, service_id=services.get(service), created_by_id=author.id,
+            items=[
+                PlanTemplateItem(
+                    kind=PrescriptionKind.MEDICATION, name=drug, drug_id=catalog[drug].id, place=TreatmentPlace.HOME,
+                    dose_mg_per_kg=Decimal(rate) if rate else None, dosage=dosage, interval_hours=interval,
+                    duration_days=days, first_dose_time=at, first_dose_day_offset=offset, on_missed=missed,
+                    unmarked_alert=True, unmarked_threshold=threshold, position=position,
+                )
+                for position, (drug, rate, dosage, interval, days, at, offset, missed, threshold) in enumerate(items)
+            ],
+        )
+        db.add(plans[name])
+        new_plans += 1
+    db.flush()
+    existing = set(db.scalars(select(RecordTemplate.name)))
+    new_records = [
+        RecordTemplate(
+            name=name, service_id=services.get(service), fields=fields, needs_treatment_plan=needs_plan,
+            plan_template_id=plans[plan].id if plan in plans else None, created_by_id=author.id,
+        )
+        for name, service, fields, needs_plan, plan in DEMO_RECORD_TEMPLATES
+        if name not in existing
+    ]
+    db.add_all(new_records)
+    db.flush()
+    return len(new_records), new_plans
+
+
 def seed(db: Session) -> dict[str, int]:
     """Додає лише відсутні записи."""
     created = {"users": seed_users(db), "services": seed_services(db), "pets": seed_pets(db)}
@@ -296,6 +375,7 @@ def seed(db: Session) -> dict[str, int]:
     created["specializations"] = seed_specializations(db)
     created["drugs"] = seed_drugs(db)
     created["drugs_linked"] = link_drugs(db)
+    created["record_templates"], created["plan_templates"] = seed_templates(db)
     db.commit()
     return created
 
