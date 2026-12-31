@@ -33,7 +33,7 @@ const sortValue = (row: Row, key: Key) =>
         : key === 'author' ? row.template.created_by_name
           : statusLabel(row)
 
-/** «Шаблони» в «Послугах»: шаблони висновку й плану від лікарів — перегляд і деактивація. */
+/** «Довідники» → «Шаблони»: шаблони висновку й плану від лікарів — перегляд і деактивація. */
 export function TemplatesSection() {
   const [rows, setRows] = useState<Row[] | null>(null)
   const [error, setError] = useState('')

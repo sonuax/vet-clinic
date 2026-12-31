@@ -2,7 +2,6 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import * as api from '../../api/admin'
 import { RECORD_TYPES, type RecordType } from '../../api/clinic'
 import { Drawer } from '../../components/admin/Drawer'
-import { TemplatesSection } from '../../components/admin/TemplatesSection'
 import { SortHeader, type SortColumn } from '../../components/admin/SortHeader'
 import { sortRows, type Sort } from '../../components/admin/sorting'
 import '../../styles/admin.css'
@@ -95,7 +94,6 @@ export default function ServicesPage() {
           ))}
         </ul>
       </div>
-      <TemplatesSection />
       {editing && (
         <Drawer title={editing === 'new' ? 'Нова послуга' : 'Змінити послугу'} onClose={() => setEditing(null)}>
           {(close) => <ServiceForm service={editing === 'new' ? null : editing} close={close} onSaved={load} />}

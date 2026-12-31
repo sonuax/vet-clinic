@@ -38,7 +38,7 @@ export const TABS: Record<Role, Tab[]> = {
     { path: '', label: 'Дашборд', icon: chart },
     { path: 'users', label: 'Користувачі', short: 'Люди', icon: users },
     { path: 'services', label: 'Послуги', icon: tag },
-    { path: 'drugs', label: 'Препарати', short: 'Ліки', icon: pill },
+    { path: 'catalogs', label: 'Довідники', short: 'Каталог', icon: pill },
     { path: 'appointments', label: 'Прийоми', icon: calendar },
     { path: 'schedule', label: 'Розклад клініки', short: 'Розклад', icon: clock },
     { path: 'reports', label: 'Звіти', icon: clipboard },

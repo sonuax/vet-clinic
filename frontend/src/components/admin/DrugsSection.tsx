@@ -1,14 +1,11 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import * as api from '../../api/admin'
 import { ALLERGEN_GROUPS, type AllergenGroup, type Drug } from '../../api/clinic'
-import { Drawer } from '../../components/admin/Drawer'
-import { SortHeader, type SortColumn } from '../../components/admin/SortHeader'
-import { sortRows, type Sort } from '../../components/admin/sorting'
-import { groupsLabel } from '../../components/vet/DrugPicker'
-import '../../styles/admin.css'
-import '../../styles/owner.css'
-import '../../styles/pages.css'
-import { plural } from '../owner/schedule'
+import { Drawer } from './Drawer'
+import { SortHeader, type SortColumn } from './SortHeader'
+import { sortRows, type Sort } from './sorting'
+import { groupsLabel } from '../vet/DrugPicker'
+import { plural } from '../../pages/owner/schedule'
 
 const COLUMNS = { '--cols': 'minmax(0,1.6fr) minmax(0,1.4fr) minmax(0,1.2fr) minmax(0,1fr) 110px 230px' } as React.CSSProperties
 type Key = 'name' | 'substance' | 'groups' | 'author' | 'status'
@@ -29,8 +26,8 @@ const sortValue = (drug: Drug, key: Key) =>
         : key === 'author' ? drug.created_by_name
           : statusLabel(drug)
 
-/** «Препарати»: довідник для плану лікування — склад, групи алергенів; деактивація замість видалення. */
-export default function DrugsPage() {
+/** «Довідники» → «Препарати»: склад і групи алергенів для плану лікування; деактивація замість видалення. */
+export function DrugsSection() {
   const [items, setItems] = useState<Drug[] | null>(null)
   const [error, setError] = useState('')
   const [editing, setEditing] = useState<Drug | null>(null)
@@ -66,11 +63,9 @@ export default function DrugsPage() {
   const active = items.filter((item) => item.is_active).length
 
   return (
-    <div className="page">
-      <div className="block-head">
-        <h1 className="display page-title">Препарати</h1>
-      </div>
-      <p className="muted">
+    <section className="column" aria-labelledby="drugs-title">
+      <h2 className="block-title" id="drugs-title">Препарати</h2>
+      <p className="muted small">
         {active} {plural(active, 'активний', 'активні', 'активних')} із {items.length}. Лікарі додають препарати з форми плану лікування.
         Деактивований препарат зникає з пошуку, але лишається в уже створених призначеннях.
       </p>
@@ -104,7 +99,7 @@ export default function DrugsPage() {
           {(close) => <DrugForm drug={editing} close={close} onSaved={load} />}
         </Drawer>
       )}
-    </div>
+    </section>
   )
 }
 

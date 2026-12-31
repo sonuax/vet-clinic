@@ -20,7 +20,7 @@ import AdminDashboard from './pages/admin/AdminDashboard'
 import ReportPrintPage from './pages/admin/ReportPrintPage'
 import ReportsPage from './pages/admin/ReportsPage'
 import SchedulePage from './pages/admin/SchedulePage'
-import DrugsPage from './pages/admin/DrugsPage'
+import CatalogsPage from './pages/admin/CatalogsPage'
 import ServicesPage from './pages/admin/ServicesPage'
 import UsersPage from './pages/admin/UsersPage'
 import OwnerDashboard from './pages/owner/OwnerDashboard'
@@ -42,7 +42,7 @@ const HOME_PAGES: Record<Role, React.ReactNode> = {
 const TAB_PAGES: Partial<Record<Role, Record<string, React.ReactNode>>> = {
   OWNER: { pets: <PetsPage />, appointments: <AppointmentsPage />, reminders: <RemindersPage /> },
   VET: { patients: <PatientsPage />, records: <RecordsPage />, plans: <PlansPage /> },
-  ADMIN: { users: <UsersPage />, services: <ServicesPage />, drugs: <DrugsPage />, appointments: <AdminAppointmentsPage />, schedule: <SchedulePage />, reports: <ReportsPage /> },
+  ADMIN: { users: <UsersPage />, services: <ServicesPage />, catalogs: <CatalogsPage />, appointments: <AdminAppointmentsPage />, schedule: <SchedulePage />, reports: <ReportsPage /> },
 }
 
 /** Окремої сторінки входу немає: `/login?…` веде в блок входу на лендингу з тими самими параметрами */
@@ -61,6 +61,8 @@ export default function App() {
         <Route key={role} element={<ProtectedRoute role={role} />}>
           {/* друкований звіт — без шапки й вкладок кабінету */}
           {role === 'ADMIN' && <Route path="/admin/reports/print" element={<ReportPrintPage />} />}
+          {/* колишня вкладка «Препарати» тепер у «Довідниках» */}
+          {role === 'ADMIN' && <Route path="/admin/drugs" element={<Navigate to="/admin/catalogs" replace />} />}
           {role === 'OWNER' && <Route path="/owner/visits/:recordId/print" element={<VisitPrintPage />} />}
           <Route element={<AppLayout />}>
             <Route path={tabUrl(role, 'profile')} element={<ProfilePage />} />
