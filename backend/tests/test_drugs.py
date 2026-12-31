@@ -6,7 +6,8 @@ import pytest
 from sqlalchemy import select
 
 from app.models import AllergenGroup, Drug, Prescription
-from app.services.drugs import allergen_matches
+from app.services.drugs import EXCIPIENTS, GROUP, SUBSTANCE, allergen_matches
+from app.db.seed import DEMO_DRUGS
 
 URL = "/api/drugs"
 PROBIOTIC = "Пробіотик (Пробіо-Вет)"
@@ -70,6 +71,51 @@ def test_no_match():
 
 
 # --- API: пошук, створення, зміна ---
+
+
+def demo(name):
+    """Препарат з демо-довідника (seed) зі складом і групами, як у клініці."""
+    title, substance, excipients, groups = next(item for item in DEMO_DRUGS if item[0] == name)
+    return drug(name=title, active_substance=substance, excipients=excipients, allergen_groups=[g.value for g in groups])
+
+
+SYNULOX = "Амоксицилін/клавуланат (Синулокс)"
+
+
+def test_group_matches_by_word_stem():
+    # однина й множина: «пеніцилін» ↔ «пеніциліни», «злак» ↔ «злаки», «курк» ↔ «курка»
+    assert ("пеніцилін", GROUP) in pairs(allergen_matches(pet("пеніцилін"), demo(SYNULOX)))
+    assert ("злак", GROUP) in pairs(allergen_matches(pet("злак"), demo(PROBIOTIC)))
+    assert pairs(allergen_matches(pet("курк"), drug(allergen_groups=["CHICKEN"]))) == [("курк", GROUP)]
+    found = allergen_matches(pet("пеніцилін"), demo(SYNULOX))[0]["found"]
+    assert found == "пеніциліни"
+
+
+def test_group_matches_by_synonym_both_ways():
+    # алергія на речовину знаходить групу препарату
+    assert pairs(allergen_matches(pet("амоксицилін"), drug(name="Пеніцилін Х", allergen_groups=["PENICILLINS"]))) == [
+        ("амоксицилін", GROUP)
+    ]
+    assert ("кетопрофен", GROUP) in pairs(allergen_matches(pet("кетопрофен"), drug(allergen_groups=["NSAIDS"])))
+    # алергія на групу знаходить речовину-синонім у складі, навіть якщо група в препараті не вказана
+    no_groups = demo(PROBIOTIC)
+    no_groups.allergen_groups = []
+    assert pairs(allergen_matches(pet("злаки"), no_groups)) == [("злаки", EXCIPIENTS)]
+    assert pairs(allergen_matches(pet("пеніциліни"), drug(active_substance="ампіцилін"))) == [("пеніциліни", SUBSTANCE)]
+    assert pairs(allergen_matches(pet("молочні"), no_groups)) == [("молочні", EXCIPIENTS)]
+
+
+def test_short_words_do_not_match():
+    # основа коротша за 4 літери не дає збігів ні з групою, ні зі складом
+    drugs = [demo(item[0]) for item in DEMO_DRUGS] + [drug(allergen_groups=[g.value for g in AllergenGroup])]
+    for item in drugs:
+        assert allergen_matches(pet("кіт", "пес", "ок"), item) == []
+
+
+def test_unrelated_allergy_does_not_match():
+    assert allergen_matches(pet("цефалексин"), demo(SYNULOX)) == []
+    assert allergen_matches(pet("пеніцилін"), demo(PROBIOTIC)) == []
+    assert allergen_matches(pet("мелоксикам"), demo(PROBIOTIC)) == []
 
 
 def test_search_by_name_or_substance(client, world):

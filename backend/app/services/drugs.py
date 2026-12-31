@@ -15,16 +15,45 @@ from app.services.common import apply_changes
 from app.services.errors import ConflictError, InvalidDataError, NotFoundError
 
 SEARCH_LIMIT = 20
-# коротший текст алергії («а», «ок») збігався б підрядком майже з будь-чим
-MIN_SUBSTRING = 3
+# найкоротша основа слова й підрядок для збігу: «кіт», «ок» не збігаються ні з чим
+MIN_STEM = 4
 
 GROUP = "група алергенів препарату"
 SUBSTANCE = "діюча речовина"
 EXCIPIENTS = "допоміжні речовини"
 
+# речовини, що належать до групи: алергія на групу знаходить препарат з такою речовиною, і навпаки
+GROUP_SYNONYMS: dict[AllergenGroup, tuple[str, ...]] = {
+    AllergenGroup.PENICILLINS: ("амоксицилін", "ампіцилін", "бензилпеніцилін"),
+    AllergenGroup.CEPHALOSPORINS: ("цефалексин", "цефтріаксон"),
+    AllergenGroup.DAIRY: ("лактоза", "молоко", "сироватка"),
+    AllergenGroup.CEREALS: ("пшениця", "кукурудза", "ячмінь", "овес", "глютен"),
+    AllergenGroup.NSAIDS: ("мелоксикам", "карпрофен", "кетопрофен"),
+}
+# закінчення, які відкидаються, щоб отримати основу: «злаки» → «злак», «кукурудза» → «кукурудз»
+ENDING = re.compile(r"[аяоеєиіїуюьйʼ']+$")
+
 
 def _norm(text: str) -> str:
     return " ".join(text.casefold().split())
+
+
+def _words(text: str) -> list[str]:
+    return re.findall(r"[^\W\d_]+", text.casefold())
+
+
+def _stem(word: str) -> str:
+    return ENDING.sub("", word)
+
+
+def word_match(a: str, b: str) -> bool:
+    """Слова однієї основи: основа одного (від 4 літер) — початок іншого («пеніцилін» ↔ «пеніциліни»)."""
+    return any(len(_stem(x)) >= MIN_STEM and y.startswith(_stem(x)) for x, y in ((a, b), (b, a)))
+
+
+def text_match(a: str, b: str) -> bool:
+    """Фрази збігаються, якщо в них є слова однієї основи."""
+    return any(word_match(x, y) for x in _words(a) for y in _words(b))
 
 
 def group_terms(group: AllergenGroup) -> set[str]:
@@ -34,33 +63,62 @@ def group_terms(group: AllergenGroup) -> set[str]:
     return ({_norm(label)} | parts) - {""}
 
 
+def allergy_groups(allergy: str) -> list[AllergenGroup]:
+    """Групи, до яких належить алергія: за підписом (точно чи за основою слова) або за речовиною-синонімом."""
+    text = _norm(allergy)
+    return [
+        group
+        for group in AllergenGroup
+        if text in group_terms(group)
+        or any(text_match(text, term) for term in group_terms(group) | set(GROUP_SYNONYMS.get(group, ())))
+    ]
+
+
 def _contains(text: str, part: str) -> bool:
-    return len(part) >= MIN_SUBSTRING and part in text
+    return len(part) >= MIN_STEM and part in text
+
+
+def _parts(text: str | None) -> list[str]:
+    return [part for part in (_norm(p) for p in re.split(r"[,;]", text or "")) if part]
 
 
 def allergen_matches(pet: Pet, drug: Drug) -> list[dict]:
     """Збіги алергій тварини (вільний текст) зі складом препарату: [{allergy, reason, found}].
 
-    Алергія збігається з підписом групи алергенів препарату або входить підрядком у діючу
-    чи допоміжні речовини, або навпаки (речовина входить у текст алергії). Без урахування регістру.
+    - група: алергія належить до групи алергенів препарату — за підписом групи (точно або за основою
+      слова: «пеніцилін» ↔ «пеніциліни») чи за речовиною-синонімом («амоксицилін» → пеніциліни);
+    - речовини: алергія і діюча чи допоміжна речовина мають спільну основу слова або одна містить
+      іншу, або речовина — синонім групи алергії, якої немає серед груп препарату
+      («злаки» → «крохмаль (пшениця)»).
+    Без урахування регістру; основа й підрядок — від 4 літер.
     """
-    substance = _norm(drug.active_substance)
-    excipients = [part for part in (_norm(p) for p in re.split(r"[,;]", drug.excipients or "")) if part]
+    found_in = ((SUBSTANCE, _parts(drug.active_substance)), (EXCIPIENTS, _parts(drug.excipients)))
     matches: list[dict] = []
     for allergy in pet.allergies or []:
         text = _norm(allergy)
         if not text:
             continue
-        for group in drug.allergen_groups:
-            if text in group_terms(AllergenGroup(group)):
-                matches.append({"allergy": allergy, "reason": GROUP, "found": ALLERGEN_LABELS[AllergenGroup(group)]})
-                break
-        if _contains(substance, text) or _contains(text, substance):
-            matches.append({"allergy": allergy, "reason": SUBSTANCE, "found": drug.active_substance})
-        for part in excipients:
-            if _contains(part, text) or _contains(text, part):
-                matches.append({"allergy": allergy, "reason": EXCIPIENTS, "found": part})
-                break
+        groups = allergy_groups(text)
+        shared = [group for group in groups if group in drug.allergen_groups]
+        if shared:
+            matches.append({"allergy": allergy, "reason": GROUP, "found": ALLERGEN_LABELS[shared[0]]})
+        # речовини груп алергії, яких немає серед груп препарату: група могла бути не вказана в довіднику
+        related = {
+            word
+            for group in groups
+            if group not in shared
+            for word in (*group_terms(group), *GROUP_SYNONYMS.get(group, ()))
+        }
+        for reason, parts in found_in:
+            for part in parts:
+                if (
+                    _contains(part, text)
+                    or _contains(text, part)
+                    or text_match(text, part)
+                    or any(text_match(word, part) for word in related)
+                ):
+                    matches.append({"allergy": allergy, "reason": reason, "found": part})
+                    break
     return matches
 
 
