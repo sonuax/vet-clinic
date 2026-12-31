@@ -55,7 +55,7 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-test.each<[Role, string]>([['OWNER', '/owner'], ['VET', '/vet'], ['ADMIN', '/admin']])('%s на / потрапляє у свій кабінет', async (role, home) => {
+test.each<[Role, string]>([['OWNER', '/owner'], ['VET', '/vet'], ['ADMIN', '/admin/analytics']])('%s на / потрапляє у свій кабінет', async (role, home) => {
   session(role)
   open('/')
   await waitFor(() => expect(address()).toBe(home))
@@ -226,8 +226,22 @@ test('next з чужого кабінету веде на головну сво�
   expect(afterLogin('VET', '/owner/appointments/new')).toBe('/vet')
   expect(afterLogin('OWNER', '/ownerx')).toBe('/owner')
   expect(afterLogin('OWNER', '/owner/pets')).toBe('/owner/pets')
+  // у адміністратора головної вкладки немає: стартова — «Аналітика»
+  expect(afterLogin('ADMIN')).toBe('/admin/analytics')
+  expect(afterLogin('ADMIN', '/vet')).toBe('/admin/analytics')
+  expect(afterLogin('ADMIN', '/admin/users')).toBe('/admin/users')
 })
 
 test('service і vet приймаються лише числами', () => {
   expect(nextPath(new URLSearchParams('next=/owner/appointments/new&vet=5&service=x'))).toBe('/owner/appointments/new?vet=5')
+})
+
+test.each([
+  ['/admin', '/admin/analytics'],
+  ['/admin/reports', '/admin/analytics'],
+  ['/admin/reports?from=2026-11-01&to=2026-11-30', '/admin/analytics?from=2026-11-01&to=2026-11-30'],
+])('колишні «Дашборд» і «Звіти»: %s → %s', async (from, to) => {
+  session('ADMIN')
+  open(from)
+  await waitFor(() => expect(address()).toBe(to))
 })

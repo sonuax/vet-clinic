@@ -1,5 +1,5 @@
 import type { Role } from '../api/auth'
-import { HOME_BY_ROLE } from './roles'
+import { HOME_BY_ROLE, START_BY_ROLE } from './roles'
 
 const BOOKING = '/owner/appointments/new'
 
@@ -44,8 +44,8 @@ export function nextPath(params: URLSearchParams): string | null {
   return url.pathname + url.search
 }
 
-/** Після входу: `wanted`, якщо воно з кабінету цієї ролі, інакше її головна */
+/** Після входу: `wanted`, якщо воно з кабінету цієї ролі, інакше її стартова сторінка */
 export function afterLogin(role: Role, wanted?: string | null) {
   const home = HOME_BY_ROLE[role]
-  return wanted && (wanted === home || wanted.startsWith(`${home}/`) || wanted.startsWith(`${home}?`)) ? wanted : home
+  return wanted && (wanted === home || wanted.startsWith(`${home}/`) || wanted.startsWith(`${home}?`)) ? wanted : START_BY_ROLE[role]
 }

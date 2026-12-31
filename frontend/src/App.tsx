@@ -16,9 +16,8 @@ import ProfilePage from './pages/ProfilePage'
 import ResetPasswordPage from './pages/ResetPasswordPage'
 import RemindersPage from './pages/owner/RemindersPage'
 import AdminAppointmentsPage from './pages/admin/AdminAppointmentsPage'
-import AdminDashboard from './pages/admin/AdminDashboard'
+import AnalyticsPage from './pages/admin/AnalyticsPage'
 import ReportPrintPage from './pages/admin/ReportPrintPage'
-import ReportsPage from './pages/admin/ReportsPage'
 import SchedulePage from './pages/admin/SchedulePage'
 import CatalogsPage from './pages/admin/CatalogsPage'
 import ServicesPage from './pages/admin/ServicesPage'
@@ -32,17 +31,22 @@ import PatientsPage from './pages/vet/PatientsPage'
 import PlanPage from './pages/vet/PlanPage'
 import PlansPage from './pages/vet/PlansPage'
 
-const HOME_PAGES: Record<Role, React.ReactNode> = {
+/** Головні вкладки (шлях ''); у адміністратора її немає — `/admin` веде в «Аналітику» */
+const HOME_PAGES: Partial<Record<Role, React.ReactNode>> = {
   OWNER: <OwnerDashboard />,
   VET: <VetDashboard />,
-  ADMIN: <AdminDashboard />,
 }
 
 /** Готові вкладки, крім головної; решта — заглушки */
 const TAB_PAGES: Partial<Record<Role, Record<string, React.ReactNode>>> = {
   OWNER: { pets: <PetsPage />, appointments: <AppointmentsPage />, reminders: <RemindersPage /> },
   VET: { patients: <PatientsPage />, records: <RecordsPage />, plans: <PlansPage /> },
-  ADMIN: { users: <UsersPage />, services: <ServicesPage />, catalogs: <CatalogsPage />, appointments: <AdminAppointmentsPage />, schedule: <SchedulePage />, reports: <ReportsPage /> },
+  ADMIN: { users: <UsersPage />, services: <ServicesPage />, catalogs: <CatalogsPage />, appointments: <AdminAppointmentsPage />, schedule: <SchedulePage />, analytics: <AnalyticsPage /> },
+}
+
+/** Перенаправлення зі збереженням параметрів (`/admin/reports?from=…&to=…` → «Аналітика» з тим самим періодом) */
+function Redirect({ to }: { to: string }) {
+  return <Navigate to={to + useLocation().search} replace />
 }
 
 /** Окремої сторінки входу немає: `/login?…` веде в блок входу на лендингу з тими самими параметрами */
@@ -63,6 +67,9 @@ export default function App() {
           {role === 'ADMIN' && <Route path="/admin/reports/print" element={<ReportPrintPage />} />}
           {/* колишня вкладка «Препарати» тепер у «Довідниках» */}
           {role === 'ADMIN' && <Route path="/admin/drugs" element={<Navigate to="/admin/catalogs" replace />} />}
+          {/* «Дашборд» і «Звіти» об'єднано в «Аналітику» */}
+          {role === 'ADMIN' && <Route path="/admin" element={<Redirect to="/admin/analytics" />} />}
+          {role === 'ADMIN' && <Route path="/admin/reports" element={<Redirect to="/admin/analytics" />} />}
           {role === 'OWNER' && <Route path="/owner/visits/:recordId/print" element={<VisitPrintPage />} />}
           <Route element={<AppLayout />}>
             <Route path={tabUrl(role, 'profile')} element={<ProfilePage />} />

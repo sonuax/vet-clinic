@@ -1,7 +1,7 @@
 import * as api from '../../api/admin'
 import { addDays, dayKey, fromKey, fullDate } from '../owner/schedule'
 
-/** Дані друкованого звіту (`ReportPrintPage`): лише наявні API звітів, без змін бекенду. */
+/** Дані «Аналітики» й друкованого звіту (`ReportPrintPage`): лише наявні API звітів, без змін бекенду. */
 
 export type ReportSource = { period: api.Period } | { from: string; to: string }
 
@@ -10,7 +10,7 @@ export interface Report {
   to: string
   previousFrom: string
   previousTo: string
-  /** тиждень, місяць, рік з «Дашборду» чи довільні дати зі «Звітів» */
+  /** поточні тиждень, місяць, рік (дані дашборда) чи довільні дати */
   kind: api.Period | 'range'
   summary: api.Summary
   previous: api.Totals
@@ -21,6 +21,8 @@ export interface Report {
   /** «Популярні послуги»: перші 5, як на дашборді */
   topServices: api.ServiceRow[]
   vets: api.VetRow[]
+  /** відповідь дашборда (тиждень, місяць, рік): прийоми сьогодні, нагадування, останні прийоми; для довільних дат — `null` */
+  dashboard: api.Dashboard | null
 }
 
 const KEY = /^\d{4}-\d{2}-\d{2}$/
@@ -132,6 +134,7 @@ export async function loadReport(source: ReportSource): Promise<Report> {
       granularity: dashboard.granularity,
       topServices: dashboard.services,
       vets: dashboard.vets,
+      dashboard,
     }
   }
   const { from, to } = source
@@ -153,5 +156,6 @@ export async function loadReport(source: ReportSource): Promise<Report> {
     ...seriesFrom(appointments, from, to),
     topServices: summary.services.slice(0, 5),
     vets: summary.vets,
+    dashboard: null,
   }
 }

@@ -1,7 +1,7 @@
 import type * as api from '../../api/admin'
 import { dayKey, dayLabel, fromKey, fullDate, initials, monthLabel, plural, weekdayLabel } from '../../pages/owner/schedule'
 
-/** Графіки звітів адміністратора: однакові на «Дашборді» й у друкованому звіті (`ReportPrintPage`). */
+/** Графіки звітів адміністратора: однакові в «Аналітиці» й у друкованому звіті (`ReportPrintPage`). */
 
 export const percent = (value: number | null) => (value === null ? '—' : `${value.toLocaleString('uk-UA')}%`)
 export const signed = (value: number) => `${value > 0 ? '+' : value < 0 ? '−' : ''}${Math.abs(value).toLocaleString('uk-UA')}%`

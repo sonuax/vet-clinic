@@ -3,7 +3,7 @@ import { Navigate, Outlet, useLocation } from 'react-router-dom'
 import type { Role } from '../api/auth'
 import { useAuth } from '../context/AuthContext'
 import { loginFor } from './next'
-import { HOME_BY_ROLE } from './roles'
+import { START_BY_ROLE } from './roles'
 
 // Перевірка на фронтенді лише для зручності: доступ до даних захищає бекенд.
 export function ProtectedRoute({ role }: { role: Role }) {
@@ -15,6 +15,6 @@ export function ProtectedRoute({ role }: { role: Role }) {
 
   if (loading) return <p className="center">Завантаження…</p>
   if (!user) return <Navigate to={signedIn ? '/' : loginFor(pathname + search)} replace />
-  if (user.role !== role) return <Navigate to={HOME_BY_ROLE[user.role]} replace />
+  if (user.role !== role) return <Navigate to={START_BY_ROLE[user.role]} replace />
   return <Outlet />
 }
