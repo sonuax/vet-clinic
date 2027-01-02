@@ -11,7 +11,7 @@ import '../../styles/pages.css'
 import { fullDate, timeLabel } from '../owner/schedule'
 
 const PAGE = 15
-const COLUMNS = { '--cols': '150px minmax(0,1fr) minmax(0,1.2fr) minmax(0,1.2fr) minmax(0,1.2fr) 130px' } as React.CSSProperties
+const COLUMNS = { '--cols': '150px minmax(0,1fr) minmax(0,1.2fr) minmax(0,1.2fr) minmax(0,1.2fr) 170px' } as React.CSSProperties
 const SORT_COLUMNS: SortColumn<api.AppointmentSort>[] = [
   { key: 'date', label: 'Дата і час' },
   { key: 'pet', label: 'Тварина' },

@@ -9,5 +9,5 @@ export const STATUS_LABEL: Record<Status, string> = {
 }
 
 export const StatusTag = ({ status }: { status: Status }) => (
-  <span className={`status-tag st-${status}`}>{STATUS_LABEL[status]}</span>
+  <span className={`status-tag st-${status}`} title={STATUS_LABEL[status]}>{STATUS_LABEL[status]}</span>
 )

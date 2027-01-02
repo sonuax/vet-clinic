@@ -18,7 +18,7 @@ const ONLY_PERIODS = 'рахуються лише за тиждень, міся�
 
 const VET_COLUMNS = { '--cols': 'minmax(0,2fr) repeat(3, minmax(0,1fr)) minmax(0,1.2fr)' } as React.CSSProperties
 const SERVICE_COLUMNS = { '--cols': 'minmax(0,2fr) repeat(3, minmax(0,1fr))' } as React.CSSProperties
-const RECENT_COLUMNS = { '--cols': '150px minmax(0,1fr) minmax(0,1.2fr) minmax(0,1.2fr) minmax(0,1.2fr) 130px' } as React.CSSProperties
+const RECENT_COLUMNS = { '--cols': '150px minmax(0,1fr) minmax(0,1.2fr) minmax(0,1.2fr) minmax(0,1.2fr) 170px' } as React.CSSProperties
 type VetKey = 'name' | 'appointments' | 'completed' | 'no_show' | 'revenue'
 type ServiceKey = 'name' | 'appointments' | 'share' | 'revenue'
 const VET_SORT: SortColumn<VetKey>[] = [

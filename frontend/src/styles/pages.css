@@ -163,7 +163,22 @@
 .meta { display: flex; flex-wrap: wrap; gap: 2px 12px; }
 .meta span { display: flex; align-items: center; gap: 6px; }
 .visit-price { color: var(--primary-dark); font-weight: 900; white-space: nowrap; }
-.status-tag { padding: 4px 10px; border-radius: 999px; background: var(--primary-light); color: var(--primary-dark); font-size: 13px; font-weight: 700; }
+.status-tag {
+  display: inline-block;
+  max-width: 100%;
+  padding: 4px 10px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--primary-light);
+  color: var(--primary-dark);
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.35;
+  text-overflow: ellipsis;
+  vertical-align: middle;
+  /* один рядок для всіх статусів: у вузькій колонці — «Скасовано клі…», повний текст у title */
+  white-space: nowrap;
+}
 .past-list { display: flex; flex-direction: column; gap: 14px; margin: 0; padding: 0; list-style: none; }
 .visits-page .past { display: flex; flex-direction: column; gap: 14px; }
 .visit-result { display: block; }
