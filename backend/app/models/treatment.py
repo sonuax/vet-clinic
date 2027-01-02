@@ -51,6 +51,10 @@ class TreatmentPlan(Base):
         passive_deletes=True,
         order_by="Prescription.id",
     )
+    # стаціонар за призначеннями «у стаціонарі»: один на план
+    hospital_stay: Mapped["HospitalStay | None"] = relationship(
+        back_populates="plan", cascade="all, delete-orphan", passive_deletes=True, lazy="selectin"
+    )
 
 
 class Prescription(Base):
@@ -72,7 +76,7 @@ class Prescription(Base):
     name: Mapped[str] = mapped_column(String(255))
     dosage: Mapped[str | None] = mapped_column(String(100))
     dose_mg_per_kg: Mapped[Decimal | None] = mapped_column(Numeric(8, 3))
-    # без значення в запиті: препарат — вдома, процедура й вакцинація — у клініці
+    # без значення в запиті: препарат — вдома, процедура й вакцинація — у стаціонарі (CLINIC)
     place: Mapped[TreatmentPlace] = mapped_column(
         str_enum(TreatmentPlace), server_default=TreatmentPlace.CLINIC.value
     )
@@ -96,6 +100,11 @@ class Prescription(Base):
     procedures: Mapped[list["TreatmentProcedure"]] = relationship(
         back_populates="prescription", cascade="all, delete-orphan", passive_deletes=True
     )
+
+    @property
+    def in_hospital(self) -> bool:
+        """«У стаціонарі»: CLINIC, але не вакцинація (вакцинація стаціонар не створює, навіть зі старим CLINIC)."""
+        return self.place == TreatmentPlace.CLINIC and self.kind != PrescriptionKind.VACCINATION
 
 
 class TreatmentProcedure(Base):
@@ -142,6 +151,24 @@ class TreatmentProcedure(Base):
         return self.plan.pet_id
 
     @property
+    def kind(self) -> PrescriptionKind | None:
+        return self.prescription.kind if self.prescription else None
+
+    @property
+    def is_vaccination(self) -> bool:
+        return self.kind == PrescriptionKind.VACCINATION
+
+    @property
+    def owner_marks(self) -> bool:
+        """Відмічає власник: «вдома», крім вакцинації (щеплення робить і відмічає лікар)."""
+        return self.place == TreatmentPlace.HOME and not self.is_vaccination
+
+    @property
+    def in_hospital(self) -> bool:
+        """«У стаціонарі»: CLINIC, крім вакцинації."""
+        return self.place == TreatmentPlace.CLINIC and not self.is_vaccination
+
+    @property
     def plan_closed(self) -> bool:
         """План скасовано або завершено достроково: відмітки вже не змінюються."""
         return self.plan.status == TreatmentPlanStatus.CANCELLED or self.plan.close_reason is not None
@@ -157,3 +184,12 @@ class TreatmentProcedure(Base):
     @property
     def dosage(self) -> str | None:
         return self.prescription.dosage if self.prescription else None
+
+
+# ті самі правила в SQL
+PROCEDURE_IS_VACCINATION = TreatmentProcedure.prescription.has(Prescription.kind == PrescriptionKind.VACCINATION)
+# відмічає власник (і нагадування «вдома», невідмічені дози — лише для них)
+OWNER_MARKS = (TreatmentProcedure.place == TreatmentPlace.HOME) & ~PROCEDURE_IS_VACCINATION
+# відмічає лікар: «у стаціонарі» й усі вакцинації
+VET_MARKS = (TreatmentProcedure.place == TreatmentPlace.CLINIC) | PROCEDURE_IS_VACCINATION
+IN_HOSPITAL = (TreatmentProcedure.place == TreatmentPlace.CLINIC) & ~PROCEDURE_IS_VACCINATION

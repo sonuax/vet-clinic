@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import * as api from '../../api/admin'
-import { RECORD_TYPES, type RecordType } from '../../api/clinic'
+import { HOSPITAL_TYPE_LABEL, RECORD_TYPES, type RecordType } from '../../api/clinic'
 import { Drawer } from '../../components/admin/Drawer'
 import { SortHeader, type SortColumn } from '../../components/admin/SortHeader'
 import { sortRows, type Sort } from '../../components/admin/sorting'
@@ -76,11 +76,11 @@ export default function ServicesPage() {
             <li key={service.id} className={service.is_active ? undefined : 'a-off'}>
               <div className="a-row" style={COLUMNS}>
                 <strong>{service.name}</strong>
-                <span data-label="Ціна"><strong>{price(service.price)}</strong></span>
-                <span className="small" data-label="Тривалість">{service.duration_minutes} хв</span>
+                <span data-label="Ціна"><strong>{price(service.price)}</strong>{service.record_type === 'HOSPITAL' && <span className="small muted"> / доба</span>}</span>
+                <span className="small" data-label="Тривалість">{service.record_type === 'HOSPITAL' ? '—' : `${service.duration_minutes} хв`}</span>
                 <span className="a-tags">
                   <span className={`status-tag ${service.is_active ? 'st-COMPLETED' : 'st-CANCELLED'}`}>{statusLabel(service)}</span>
-                  <span className="status-tag">{RECORD_TYPES.find(([value]) => value === service.record_type)?.[1]}</span>
+                  <span className="status-tag">{service.record_type === 'HOSPITAL' ? HOSPITAL_TYPE_LABEL : RECORD_TYPES.find(([value]) => value === service.record_type)?.[1]}</span>
                   {service.requires_reason && <span className="status-tag">Потрібен опис</span>}
                 </span>
                 <span className="a-actions">
@@ -106,6 +106,8 @@ export default function ServicesPage() {
 function ServiceForm({ service, close, onSaved }: { service: api.AdminService | null; close: () => void; onSaved: () => void }) {
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
+  // стаціонар: ціна за добу, тривалість не використовується, тип не змінюється
+  const hospital = service?.record_type === 'HOSPITAL'
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -113,9 +115,9 @@ function ServiceForm({ service, close, onSaved }: { service: api.AdminService | 
     const data: api.ServiceInput = {
       name: String(form.get('name') ?? '').trim(),
       price: Number(form.get('price')),
-      duration_minutes: Number(form.get('duration')),
-      requires_reason: form.get('reason') === 'on',
-      record_type: String(form.get('record_type')) as RecordType,
+      duration_minutes: hospital ? service!.duration_minutes : Number(form.get('duration')),
+      requires_reason: hospital ? false : form.get('reason') === 'on',
+      record_type: hospital ? 'HOSPITAL' : (String(form.get('record_type')) as RecordType),
     }
     setSaving(true)
     setError('')
@@ -137,26 +139,36 @@ function ServiceForm({ service, close, onSaved }: { service: api.AdminService | 
       </label>
       <div className="field-pair">
         <label className="field">
-          Ціна, ₴
+          {hospital ? 'Ціна за добу, ₴' : 'Ціна, ₴'}
           <input name="price" type="number" required min="0" max="99999999" step="0.01" defaultValue={service?.price ?? ''} />
         </label>
-        <label className="field">
-          Тривалість, хв
-          <input name="duration" type="number" required min="1" max="1440" step="1" defaultValue={service?.duration_minutes ?? 30} />
-        </label>
+        {!hospital && (
+          <label className="field">
+            Тривалість, хв
+            <input name="duration" type="number" required min="1" max="1440" step="1" defaultValue={service?.duration_minutes ?? 30} />
+          </label>
+        )}
       </div>
-      <label className="field">
-        Тип запису (форма «Завершити прийом»)
-        <select name="record_type" defaultValue={service?.record_type ?? 'EXAM'}>
-          {RECORD_TYPES.map(([value, label]) => (
-            <option key={value} value={value}>{label}</option>
-          ))}
-        </select>
-      </label>
-      <label className="a-check">
-        <input name="reason" type="checkbox" defaultChecked={service?.requires_reason ?? false} />
-        <span>Під час запису просити описати, що турбує</span>
-      </label>
+      {hospital ? (
+        <p className="small muted">
+          Стаціонар призначає лікар у плані лікування, на прийом на нього не записуються. Нова ціна діє для наступних госпіталізацій: у поточних лишається ціна на момент госпіталізації.
+        </p>
+      ) : (
+        <>
+          <label className="field">
+            Тип запису (форма «Завершити прийом»)
+            <select name="record_type" defaultValue={service?.record_type ?? 'EXAM'}>
+              {RECORD_TYPES.map(([value, label]) => (
+                <option key={value} value={value}>{label}</option>
+              ))}
+            </select>
+          </label>
+          <label className="a-check">
+            <input name="reason" type="checkbox" defaultChecked={service?.requires_reason ?? false} />
+            <span>Під час запису просити описати, що турбує</span>
+          </label>
+        </>
+      )}
       {error && <p className="small error" role="alert">{error}</p>}
       <div className="form-actions">
         <button type="button" className="btn btn-secondary" onClick={close}>Скасувати</button>

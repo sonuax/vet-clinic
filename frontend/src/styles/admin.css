@@ -125,3 +125,5 @@
 
 /* «Довідники»: перемикач «Препарати | Шаблони» */
 .catalog-switch { flex: 0 0 auto; }
+
+.a-verified { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }

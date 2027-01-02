@@ -47,13 +47,15 @@ def list_plans(
 def create_plan(data: TreatmentPlanCreate, db: DbSession, actor: VetUser):
     plan = treatment_plans.create_plan(db, actor, data)
     db.commit()
+    # звістка «госпіталізовано», якщо є призначення «у стаціонарі»
+    reminders.send_notices(db, plan_id=plan.id)
     return plan
 
 
 @router.post("/preview", response_model=PreviewResponse)
 def preview_schedule(data: PreviewRequest, db: DbSession, actor: VetUser):
     """Графік без збереження."""
-    return treatment_schedule.preview(db, actor, data.pet_id, data.prescriptions)
+    return treatment_schedule.preview(db, actor, data.pet_id, data.prescriptions, data.hospital)
 
 
 @router.get("/{plan_id}", response_model=TreatmentPlanRead)
@@ -79,6 +81,7 @@ def delete_plan(plan_id: PathId, db: DbSession, actor: VetUser) -> None:
 def add_prescription(plan_id: PathId, data: PrescriptionAdd, db: DbSession, actor: VetUser):
     prescription = treatment_plans.add_prescription(db, actor, plan_id, data)
     db.commit()
+    reminders.send_notices(db, plan_id=plan_id)
     return prescription
 
 

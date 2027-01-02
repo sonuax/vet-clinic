@@ -1,10 +1,10 @@
-import type { MedicalRecord, Place, Prescription, Procedure, TreatmentPlan } from '../../api/clinic'
+import { PLACE_LABELS, placeLabel, type MedicalRecord, type Place, type Prescription, type Procedure, type TreatmentPlan } from '../../api/clinic'
 import { clip, firstSentence } from '../../components/vet/recordTitle'
 import { durationLabel, fromKey, fullDate, intervalLabel, joinFilled, number, visitSummary } from './schedule'
 
 export type Field = readonly [label: string, value: string]
 
-export const PLACE_LABEL: Record<Place, string> = { HOME: 'вдома', CLINIC: 'у клініці' }
+export const PLACE_LABEL: Record<Place, string> = PLACE_LABELS
 
 /**
  * Поля медичного запису для власника — у «Записах» і у виписці. Порожні не показуються, примітки лікаря
@@ -82,7 +82,7 @@ export function prescriptionRows(plan: TreatmentPlan, procedures: Procedure[], w
     return {
       id: item.id,
       name: item.name,
-      place: PLACE_LABEL[item.place],
+      place: placeLabel(item),
       dose: doseLine(item, doses, weightKg),
       interval: item.interval_hours ? intervalLabel(item.interval_hours) : 'одноразово',
       duration: item.duration_days ? durationLabel(item.duration_days) : '—',

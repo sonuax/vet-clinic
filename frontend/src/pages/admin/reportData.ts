@@ -154,7 +154,8 @@ export async function loadReport(source: ReportSource): Promise<Report> {
     previous: previous.totals,
     newPatients: null,
     ...seriesFrom(appointments, from, to),
-    topServices: summary.services.slice(0, 5),
+    // графік — лише послуги з прийомами: рядок стаціонару рахує доби, не прийоми
+    topServices: summary.services.filter((service) => service.days == null).slice(0, 5),
     vets: summary.vets,
     dashboard: null,
   }

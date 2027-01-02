@@ -38,6 +38,8 @@ class DrugUpdate(PatchModel):
     instruction_url: InstructionUrl | None = None
     # деактивація замість видалення: на препарат можуть посилатися призначення
     is_active: bool | None = None
+    # «Підтвердити» склад
+    verified: bool | None = None
 
 
 class AllergenMatch(ORMModel):
@@ -56,6 +58,7 @@ class DrugBrief(ORMModel):
     allergen_groups: list[AllergenGroup]
     instruction_url: str | None
     is_active: bool
+    verified: bool
 
 
 class DrugRead(DrugBrief):

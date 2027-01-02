@@ -151,7 +151,7 @@ export default function MedicalCardPage() {
           </section>
           {/* уся історія з вагою: фільтр «Історії звернень» на графік не впливає */}
           <WeightChart records={records} />
-          {/* лише для читання: процедури «у клініці» лікар відмічає на сторінці плану */}
+          {/* лише для читання: процедури «у стаціонарі» лікар відмічає на сторінці плану */}
           <FinishedCourses
             plans={plans}
             procedures={procedures}

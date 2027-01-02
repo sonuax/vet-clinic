@@ -16,7 +16,9 @@ class Totals(BaseModel):
     completed: int
     no_show: int
     cancelled: int
+    # завершені прийоми + стаціонар, виписаний за період
     revenue: Decimal
+    hospital_revenue: Decimal
     # частка неявок серед прийомів, що вже відбулися або були пропущені, у відсотках
     no_show_rate: float | None
 
@@ -37,6 +39,8 @@ class ServiceRow(BaseModel):
     appointments: int
     revenue: Decimal
     share: float
+    # лише рядок стаціонару: кількість діб виписаних за період (прийомів у нього немає)
+    days: int | None = None
 
 
 class ReportSummary(BaseModel):
@@ -77,6 +81,8 @@ class Dashboard(BaseModel):
     appointments_change: float | None
     revenue_change: float | None
     new_patients: int
+    # зараз у стаціонарі (від періоду не залежить)
+    hospital_now: int
     reminders_sent: int
     reminders_failed: int
     reminders_change: float | None

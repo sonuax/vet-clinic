@@ -473,3 +473,6 @@ fieldset.field > legend { padding: 0; margin-bottom: 6px; }
 .template-chips { display: flex; flex-wrap: wrap; gap: 8px; }
 .template-chips .filter { white-space: normal; text-align: left; }
 .template-save { display: grid; gap: 8px; padding: 12px 14px; border: 1px dashed var(--primary); border-radius: 14px; }
+
+/* препарат, доданий лікарем: склад ще не підтвердив адміністратор */
+.status-tag.st-UNVERIFIED { background: var(--accent); color: var(--surface); }

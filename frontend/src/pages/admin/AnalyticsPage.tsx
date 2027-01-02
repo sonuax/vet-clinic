@@ -11,6 +11,7 @@ import '../../styles/owner.css'
 import '../../styles/pages.css'
 import { addDays, dayKey, fromKey, fullDate, number, plural, price, timeLabel } from '../owner/schedule'
 import { change, loadReport, periodName, type Report } from './reportData'
+import { daysText } from '../../components/hospital'
 
 const KEY = /^\d{4}-\d{2}-\d{2}$/
 const PREVIOUS = { week: 'минулого тижня', month: 'минулого місяця', year: 'минулого року' }
@@ -192,7 +193,14 @@ function Content({ data, period, sorts }: { data: Data; period?: api.Period; sor
           label={report.newPatients === null ? 'нових пацієнтів' : plural(report.newPatients, 'новий пацієнт', 'нових пацієнти', 'нових пацієнтів')}
           notes={report.newPatients === null ? [{ text: ONLY_PERIODS }] : []}
         />
-        <Kpi value={price(totals.revenue)} label="дохід" notes={[note(change(Number(totals.revenue), Number(previous.revenue)))]} />
+        <Kpi
+          value={price(totals.revenue)}
+          label="дохід"
+          notes={[
+            note(change(Number(totals.revenue), Number(previous.revenue))),
+            Number(totals.hospital_revenue) > 0 ? { text: `з них стаціонар ${price(totals.hospital_revenue)}` } : undefined,
+          ]}
+        />
         <Kpi
           value={percent(totals.no_show_rate)}
           label="неявок"
@@ -220,6 +228,18 @@ function Content({ data, period, sorts }: { data: Data; period?: api.Period; sor
           <VetMeters rows={report.vets} />
         </section>
       </div>
+
+      <section className="a-section">
+        <h2 className="block-title">Стаціонар</h2>
+        <div className="a-kpis a-kpis-small">
+          <Kpi value={String(dashboard.hospital_now)} label="зараз у стаціонарі" />
+          <Kpi
+            value={price(totals.hospital_revenue)}
+            label="дохід стаціонару за період"
+            notes={[{ text: 'за датою виписки, уже в загальному доході' }]}
+          />
+        </div>
+      </section>
 
       <section className="a-section">
         <h2 className="block-title">Нагадування</h2>
@@ -269,8 +289,17 @@ function Content({ data, period, sorts }: { data: Data; period?: api.Period; sor
             <li key={service.service_id ?? 'none'}>
               <div className="a-row" style={SERVICE_COLUMNS}>
                 <strong>{service.name}</strong>
-                <span data-label="Прийоми">{service.appointments}</span>
-                <span data-label="Частка">{number(String(service.share))}%</span>
+                {service.days != null ? (
+                  <>
+                    <span data-label="Доби">{daysText(service.days)}</span>
+                    <span data-label="Частка">—</span>
+                  </>
+                ) : (
+                  <>
+                    <span data-label="Прийоми">{service.appointments}</span>
+                    <span data-label="Частка">{number(String(service.share))}%</span>
+                  </>
+                )}
                 <span data-label="Дохід">{price(service.revenue)}</span>
               </div>
             </li>

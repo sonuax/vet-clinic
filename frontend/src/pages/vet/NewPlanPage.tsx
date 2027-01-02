@@ -6,6 +6,7 @@ import alertIcon from '../../assets/plan-alert.svg'
 import moon from '../../assets/plan-moon.svg'
 import save from '../../assets/plan-save.svg'
 import scale from '../../assets/plan-scale.svg'
+import { daysText, guessHospital } from '../../components/hospital'
 import { notifyAttentionChanged } from '../../components/useAttention'
 import { needsCompositionCheck } from '../../components/vet/composition'
 import { DrugPicker, matchLine } from '../../components/vet/DrugPicker'
@@ -15,16 +16,16 @@ import '../../styles/owner.css'
 import '../../styles/pages.css'
 import '../../styles/vet.css'
 import { PetPhoto } from '../owner/PetPhoto'
-import { addDays, dayKey, dayLabel, fromClinicInput, fromKey, fullDate, number, plural, shortDate, timeLabel, toClinicInput, weekdayLabel, durationLabel, intervalLabel, splitHours, UNIT_HOURS, UNIT_LABEL, type TimeUnit } from '../owner/schedule'
+import { addDays, dayKey, dayLabel, fromClinicInput, fromKey, fullDate, number, plural, price, shortDate, timeLabel, toClinicInput, weekdayLabel, durationLabel, intervalLabel, splitHours, UNIT_HOURS, UNIT_LABEL, type TimeUnit } from '../owner/schedule'
 
 const KINDS = { MEDICATION: 'Препарат', PROCEDURE: 'Процедура', VACCINATION: 'Вакцинація' }
 const NAME_LABEL = { MEDICATION: 'Назва препарату', PROCEDURE: 'Назва процедури', VACCINATION: 'Назва вакцини' }
 
 const UNITS = ['мг', 'мл', 'таблетка', 'крапля', 'см пасти', 'капсула']
 
-const PLACES: Record<api.Place, string> = { HOME: 'вдома', CLINIC: 'у клініці' }
-/** Препарат — вдома, процедура й вакцинація — у клініці */
-const defaultPlace = (kind: api.Prescription['kind']): api.Place => (kind === 'MEDICATION' ? 'HOME' : 'CLINIC')
+const PLACES = api.PLACE_LABELS
+/** За замовчуванням — вдома для будь-якого типу; «у стаціонарі» лікар обирає сам (для щеплення — ніколи) */
+const defaultPlace = (): api.Place => 'HOME'
 
 const empty = () => ({
   name: '',
@@ -103,6 +104,8 @@ export default function NewPlanPage() {
   const form = useRef<HTMLFormElement>(null)
   // вибрані з довідника препарати: щоб «Змінити» повертало склад у форму
   const drugs = useRef(new Map<number, api.Drug>())
+  // дати стаціонару, які лікар змінив; null — типові (з графіка процедур «у стаціонарі»)
+  const [stay, setStay] = useState<{ admitted: string; discharge: string } | null>(null)
 
   // план створюється лише з медичного запису: тварина береться із запису
   const recordId = Number(params.get('record'))
@@ -151,7 +154,7 @@ export default function NewPlanPage() {
       setItems(list)
       setPreview(null)
       setChecked(false)
-      setDraft({ ...empty(), place: defaultPlace(kind), alert: defaultUnmarkedAlert(kind) })
+      setDraft({ ...empty(), place: defaultPlace(), alert: defaultUnmarkedAlert(kind) })
       const shifted = applied.prescriptions.filter((item) => item.shifted).map((item) => item.name)
       setTemplateNotice(
         `Заповнено з шаблону: ${list.length} ${plural(list.length, 'призначення', 'призначення', 'призначень')}. Перевірте й натисніть «Попередній перегляд».` +
@@ -189,7 +192,7 @@ export default function NewPlanPage() {
   const exact = Number(pet.weight_kg ?? 0) * (rate > 0 ? rate : 0)
   const step = exact < 1 ? 100 : 10
   const dose = Math.round(exact * step + 1e-6) / step || null
-  const fresh = (): Draft => ({ ...empty(), place: defaultPlace(kind), alert: defaultUnmarkedAlert(kind) })
+  const fresh = (): Draft => ({ ...empty(), place: defaultPlace(), alert: defaultUnmarkedAlert(kind) })
   const set = (key: keyof Draft) => (event: { target: { value: string } }) => setDraft({ ...draft, [key]: event.target.value })
 
   const linked = kind === 'MEDICATION' ? draft.drug : null
@@ -199,16 +202,24 @@ export default function NewPlanPage() {
     drug_id: linked?.id ?? null,
     dosage: fixed ? `${draft.qty.trim().replace('.', ',')} ${draft.unit}` : kind === 'MEDICATION' ? null : draft.dosage.trim() || null,
     dose_mg_per_kg: kind === 'MEDICATION' && !fixed && rate > 0 ? rate : null,
-    place: draft.place,
+    // щеплення «у стаціонарі» не буває
+    place: kind === 'VACCINATION' ? 'HOME' : draft.place,
     // без інтервалу «кінця курсу» немає
     on_missed: Number(draft.interval) ? draft.missed : 'NONE',
     interval_hours: Number(draft.interval) * UNIT_HOURS[draft.intervalUnit] || null,
     duration_days: (Number(draft.duration) * UNIT_HOURS[draft.durationUnit]) / 24 || null,
     first_dose_at: fromClinicInput(draft.first),
-    // правило діє лише для «вдома»: у клініці відмічає лікар
-    unmarked_alert: draft.place === 'HOME' && draft.alert,
+    // правило діє лише для «вдома»: у стаціонарі відмічає лікар
+    // щеплення відмічає лікар — нагадування про невідмічені йому не потрібне
+    unmarked_alert: draft.place === 'HOME' && kind !== 'VACCINATION' && draft.alert,
     unmarked_threshold: draft.threshold,
   })
+
+  /** Дати стаціонару для бекенду: лише змінені лікарем і лише коли є процедури «у стаціонарі» */
+  const hospitalDates = (list: api.PrescriptionInput[]): api.HospitalDates | null =>
+    stay && list.some(api.inHospital)
+      ? { admitted_at: fromClinicInput(stay.admitted), planned_discharge_at: fromClinicInput(stay.discharge) }
+      : null
 
   /** Будь-яка зміна призначень скасовує перегляд */
   function change(next: api.PrescriptionInput[]) {
@@ -235,7 +246,7 @@ export default function NewPlanPage() {
     setBusy(true)
     setError('')
     try {
-      setPreview(await api.previewPlan(pet.id, list))
+      setPreview(await api.previewPlan(pet.id, list, hospitalDates(list)))
       setWeek(0)
     } catch (err) {
       setPreview(null)
@@ -275,6 +286,7 @@ export default function NewPlanPage() {
         title: title.trim() || items.map((item) => item.name).join(', ').slice(0, 255),
         start_date: items.map((item) => dayKey(new Date(item.first_dose_at))).sort()[0],
         prescriptions: items,
+        hospital: hospitalDates(items),
         ...(mustCheck && { composition_checked: checked }),
       })
       notifyAttentionChanged()
@@ -300,6 +312,19 @@ export default function NewPlanPage() {
   const clashing = new Set(preview?.conflicts.flatMap((item) => [item.first, item.second]).map((item) => `${item.prescription_index}|${item.scheduled_at}`))
   const firstDay = preview?.procedures.length ? dayKey(new Date(preview.procedures[0].scheduled_at)) : null
   const lastDay = preview?.procedures.length ? dayKey(new Date(preview.procedures.at(-1)!.scheduled_at)) : null
+  // блок «Стаціонар» з'являється, щойно в плані є призначення «у стаціонарі»
+  // заповнене, але ще не додане призначення теж враховується
+  const planned = draft.name.trim() && draft.first ? [...items, fromDraft()] : items
+  const hasHospital = planned.some(api.inHospital)
+  const shown =
+    stay ??
+    (preview?.hospital
+      ? { admitted: toClinicInput(preview.hospital.admitted_at), discharge: toClinicInput(preview.hospital.planned_discharge_at) }
+      : guessHospital(planned))
+  const setStayField = (key: 'admitted' | 'discharge') => (event: { target: { value: string } }) => {
+    setStay({ ...shown!, [key]: event.target.value })
+    setPreview(null)
+  }
   const days = firstDay ? Array.from({ length: 7 }, (_, index) => addDays(firstDay, week * 7 + index)) : []
 
   return (
@@ -335,7 +360,7 @@ export default function NewPlanPage() {
                 <li key={index} className="drawer-head small">
                   <span className="row-body">
                     <strong>{item.name}</strong>
-                    <span className="muted">{[KINDS[item.kind], PLACES[item.place], every(item), unmarkedRule(item)].filter(Boolean).join(' · ')}</span>
+                    <span className="muted">{[KINDS[item.kind], api.placeLabel(item), every(item), unmarkedRule(item)].filter(Boolean).join(' · ')}</span>
                   </span>
                   <button className="text-button" onClick={() => editItem(index)}>Змінити</button>
                   <button className="text-button danger" onClick={() => change(items.filter((_, i) => i !== index))}>Прибрати</button>
@@ -346,7 +371,7 @@ export default function NewPlanPage() {
           <form className="column" ref={form} onSubmit={addItem}>
             <div className="segmented">
               {(Object.keys(KINDS) as api.Prescription['kind'][]).map((value) => (
-                <button type="button" key={value} aria-pressed={kind === value} onClick={() => (setKind(value), setDraft({ ...draft, place: defaultPlace(value), alert: defaultUnmarkedAlert(value) }))}>{KINDS[value]}</button>
+                <button type="button" key={value} aria-pressed={kind === value} onClick={() => (setKind(value), setDraft({ ...draft, place: defaultPlace(), alert: defaultUnmarkedAlert(value) }))}>{KINDS[value]}</button>
               ))}
             </div>
             {kind === 'MEDICATION' ? (
@@ -367,14 +392,20 @@ export default function NewPlanPage() {
               </label>
             )}
             <div className="field-pair">
-              <div className="field dose-mode">
-                Де виконується
-                <div className="segmented">
-                  {(Object.keys(PLACES) as api.Place[]).map((value) => (
-                    <button type="button" key={value} aria-pressed={draft.place === value} onClick={() => setDraft({ ...draft, place: value })}>{PLACES[value]}</button>
-                  ))}
+              {kind === 'VACCINATION' ? (
+                <p className="field wide small muted">
+                  Щеплення робить і відмічає лікар у клініці; власник отримає нагадування за 3 дні й за 30 хв.
+                </p>
+              ) : (
+                <div className="field dose-mode">
+                  Де виконується
+                  <div className="segmented">
+                    {(Object.keys(PLACES) as api.Place[]).map((value) => (
+                      <button type="button" key={value} aria-pressed={draft.place === value} onClick={() => setDraft({ ...draft, place: value })}>{PLACES[value]}</button>
+                    ))}
+                  </div>
                 </div>
-              </div>
+              )}
               {kind === 'MEDICATION' && (
                 <div className="field dose-mode">
                   Доза
@@ -442,7 +473,7 @@ export default function NewPlanPage() {
                   </div>
                 </div>
               )}
-              {draft.place === 'HOME' && (
+              {draft.place === 'HOME' && kind !== 'VACCINATION' && (
                 <div className="field wide unmarked-field">
                   <span className="unmarked-switch">
                     <button
@@ -482,6 +513,38 @@ export default function NewPlanPage() {
               Додати до плану
             </button>
           </form>
+          {hasHospital && shown && (
+            <section className="hospital-form" aria-labelledby="hospital-form-title">
+              <h2 className="block-title" id="hospital-form-title">Стаціонар</h2>
+              <p className="small muted">
+                У плані є призначення «у стаціонарі»: тварина перебуває в клініці, оплата за кожну розпочату добу. Власник отримає сповіщення про госпіталізацію.
+              </p>
+              <div className="field-pair">
+                <label className="field">
+                  Госпіталізація
+                  <input type="datetime-local" required value={shown.admitted} onChange={setStayField('admitted')} />
+                </label>
+                <label className="field">
+                  Орієнтовна виписка
+                  <input type="datetime-local" required min={shown.admitted} value={shown.discharge} onChange={setStayField('discharge')} />
+                </label>
+              </div>
+              {preview?.hospital ? (
+                <p className="hospital-estimate" role="status">
+                  Орієнтовно <strong>{daysText(preview.hospital.days)} · {price(preview.hospital.total)}</strong>{' '}
+                  <span className="small muted">({price(preview.hospital.price_per_day)} за добу)</span>
+                </p>
+              ) : (
+                <p className="small muted">
+                  {stay ? '' : 'За замовчуванням: за 30 хв до першої процедури «у стаціонарі», виписка — о 10:00 наступного дня після останньої. '}
+                  Кількість діб і вартість — у попередньому перегляді.
+                </p>
+              )}
+              {stay && (
+                <button type="button" className="text-button" onClick={() => (setStay(null), setPreview(null))}>Повернути типові дати</button>
+              )}
+            </section>
+          )}
           {mustCheck && pet && (
             <label className="composition-check">
               <input type="checkbox" required checked={checked} onChange={(e) => setChecked(e.target.checked)} />
@@ -550,7 +613,7 @@ export default function NewPlanPage() {
                   return (
                     <li key={index} className={`tone-${index % 3}`}>
                       <strong>{item.name}</strong>
-                      <span className="muted">{[PLACES[item.place], every(item), formula, item.on_missed === 'APPEND' && 'пропущене — в кінець курсу', unmarkedRule(item)].filter(Boolean).join(' · ')}</span>
+                      <span className="muted">{[api.placeLabel(item), every(item), formula, item.on_missed === 'APPEND' && 'пропущене — в кінець курсу', unmarkedRule(item)].filter(Boolean).join(' · ')}</span>
                       {linkedDrug && (
                         <span className="muted">
                           Склад: {[linkedDrug.drug.active_substance, linkedDrug.drug.excipients].filter(Boolean).join('; ')}

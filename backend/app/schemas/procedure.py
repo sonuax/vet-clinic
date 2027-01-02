@@ -4,9 +4,10 @@ from typing import Literal
 
 from pydantic import AwareDatetime, BaseModel, Field, computed_field
 
-from app.models import ProcedureStatus, TreatmentPlace, UserRole
+from app.models import PrescriptionKind, ProcedureStatus, TreatmentPlace, UserRole
 from app.schemas.common import Id, InputModel, ORMModel
 from app.schemas.drug import AllergenMatch, DrugBrief
+from app.schemas.hospital import HospitalEstimate, HospitalInput
 from app.schemas.treatment import PrescriptionCreate
 from app.services.treatment_schedule import dose_formula
 
@@ -36,6 +37,8 @@ class ProcedureRead(Dose):
     # додана в кінець курсу замість пропущеної процедури з цим id
     replaces_id: int | None
     place: TreatmentPlace
+    # тип призначення: щеплення відмічає лікар, навіть якщо place = HOME
+    kind: PrescriptionKind | None
     # хто відмітив: ім'я й роль (власник чи лікар)
     completed_by_name: str | None
     completed_by_role: UserRole | None
@@ -63,6 +66,8 @@ class UnmarkedAlert(BaseModel):
 class PreviewRequest(InputModel):
     pet_id: Id
     prescriptions: list[PrescriptionCreate] = Field(min_length=1, max_length=50)
+    # дати стаціонару з форми; без них — типові з процедур «у стаціонарі»
+    hospital: HospitalInput | None = None
 
 
 class PreviewItem(Dose):
@@ -103,3 +108,5 @@ class PreviewResponse(ORMModel):
     conflicts: list[Conflict]
     warnings: list[str]
     drugs: list[PreviewDrug]
+    # є призначення «у стаціонарі»: дати, орієнтовні доби й вартість
+    hospital: HospitalEstimate | None = None

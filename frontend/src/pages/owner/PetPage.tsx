@@ -9,6 +9,7 @@ import plus from '../../assets/plus.svg'
 import rowChevron from '../../assets/row-chevron.svg'
 import { CourseLegend, CourseWeek } from '../../components/courses/CourseWeek'
 import { FinishedCourses, isCourse } from '../../components/courses/FinishedCourses'
+import { HospitalNote, stayLine } from '../../components/owner/HospitalNote'
 import { PetForm } from '../../components/owner/PetForm'
 import { PetFacts } from '../../components/PetFacts'
 import { Vaccinations } from '../../components/Vaccinations'
@@ -89,6 +90,7 @@ export default function PetPage() {
     .sort((a, b) => b.created_at.localeCompare(a.created_at))[0]
   const followUp = latest?.follow_up_date ? latest : null
   const vetName = (id: number) => vets.find((vet) => vet.id === id)?.full_name ?? 'Лікар'
+  const inHospital = plans.map((plan) => plan.hospital_stay).find((stay) => stay?.status === 'ACTIVE') ?? null
 
   return (
     <div className="page">
@@ -110,6 +112,7 @@ export default function PetPage() {
             )}
           </div>
           <PetFacts pet={pet} />
+          {inHospital && <HospitalNote stay={inHospital} />}
           {followUp && (
             <p className="small">
               <strong>Рекомендований повторний огляд:</strong> {fullDate(fromKey(followUp.follow_up_date!))}{' '}
@@ -227,6 +230,7 @@ function Course({ plan, vet, doses, saving, onDone }: CourseProps) {
           {progress?.current && `день ${progress.day} з ${progress.total} · `}виконано {done} з {doses.length}
         </strong>
       </div>
+      {stayLine(plan.hospital_stay) && plan.hospital_stay?.status === 'DISCHARGED' && <p className="small muted">{stayLine(plan.hospital_stay)}</p>}
       <ul className="course-items">
         {plan.prescriptions.map((item) => {
           const formula = doses.find((dose) => dose.prescription_id === item.id && dose.dose_formula)?.dose_formula

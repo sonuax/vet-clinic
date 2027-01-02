@@ -9,7 +9,7 @@ import re
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
-from app.models import ALLERGEN_LABELS, AllergenGroup, Drug, Pet, PrescriptionKind, User
+from app.models import ALLERGEN_LABELS, AllergenGroup, Drug, Pet, PrescriptionKind, User, UserRole
 from app.schemas.drug import DrugCreate, DrugUpdate
 from app.services.common import apply_changes
 from app.services.errors import ConflictError, InvalidDataError, NotFoundError
@@ -188,7 +188,8 @@ def create_drug(db: Session, actor: User, data: DrugCreate) -> Drug:
     _check_name(db, data.name)
     values = data.model_dump()
     values["excipients"] = values["excipients"] or None
-    drug = Drug(**values, created_by_id=actor.id)
+    # від адміністратора — одразу перевірений; від лікаря — «не перевірено», доки адмін не підтвердить
+    drug = Drug(**values, created_by_id=actor.id, verified=actor.role == UserRole.ADMIN)
     db.add(drug)
     db.flush()
     db.refresh(drug)

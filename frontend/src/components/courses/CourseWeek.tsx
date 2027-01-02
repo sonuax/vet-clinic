@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import type { Procedure } from '../../api/clinic'
+import { ownerMarks, placeLabel, type Procedure } from '../../api/clinic'
 import doseAlert from '../../assets/dose-alert.svg'
 import doseCheck from '../../assets/dose-check.svg'
 import doseNext from '../../assets/dose-next.svg'
@@ -69,9 +69,9 @@ export function CourseWeek({ doses, focus, next, saving = [], onMark, changeOnly
                       {dose.replaces_id && <span className="small muted">замість пропущеної</span>}
                       {dose.status === 'CANCELLED' && <span className="small muted">скасовано</span>}
                       {markedBy(dose) && <span className="small muted">{markedBy(dose)}</span>}
-                      {dose.status === 'PLANNED' && dose.place === 'CLINIC' && <span className="small muted cell-place">у клініці</span>}
-                      {/* наперед не відмічаємо, щоб не сплутати день; у клініці відмічає лише лікар */}
-                      {onMark && !changeOnly && dose.status === 'PLANNED' && dose.place === 'HOME' && day <= today && (
+                      {dose.status === 'PLANNED' && !ownerMarks(dose) && <span className="small muted cell-place">{placeLabel(dose)}</span>}
+                      {/* наперед не відмічаємо, щоб не сплутати день; у стаціонарі відмічає лише лікар */}
+                      {onMark && !changeOnly && dose.status === 'PLANNED' && ownerMarks(dose) && day <= today && (
                         <span className="mark-icons">
                           <MarkIcon kind="done" label="Виконано" disabled={busy} onClick={() => onMark(dose.id, 'DONE')} />
                           <MarkIcon kind="skip" label="Пропущено" disabled={busy} onClick={() => onMark(dose.id, 'SKIPPED')} />

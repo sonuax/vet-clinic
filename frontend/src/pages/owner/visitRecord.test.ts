@@ -13,7 +13,7 @@ const rx = (extra: Partial<Prescription>): Prescription => ({
 })
 const dose = (extra: Partial<Procedure>): Procedure => ({
   id: 1, plan_id: 5, prescription_id: 7, dose_mg: null, pet_id: 1, name: 'Омепразол', dosage: null, dose_formula: null,
-  scheduled_at: '2026-12-21T08:00:00Z', status: 'PLANNED', replaces_id: null, rescheduled: false, place: 'HOME',
+  scheduled_at: '2026-12-21T08:00:00Z', status: 'PLANNED', replaces_id: null, rescheduled: false, place: 'HOME', kind: 'MEDICATION',
   completed_at: null, completed_by_name: null, completed_by_role: null, plan_closed: false, ...extra,
 })
 
@@ -61,7 +61,8 @@ test('рядки призначень: місце, інтервал, трива�
   ]
   expect(prescriptionRows(plan, doses)).toEqual([
     { id: 7, name: 'Омепразол', place: 'вдома', dose: '28 кг × 1 мг/кг = 28 мг', interval: 'щодня', duration: '3 дні', start: '21.12.2026', end: '22.12.2026' },
-    { id: 8, name: 'Сказ', place: 'у клініці', dose: '—', interval: 'одноразово', duration: '—', start: '21.12.2026', end: '21.12.2026' },
+    // вакцинація «у стаціонарі» не буває, навіть зі старим CLINIC у БД
+    { id: 8, name: 'Сказ', place: 'щеплення в клініці', dose: '—', interval: 'одноразово', duration: '—', start: '21.12.2026', end: '21.12.2026' },
   ])
 })
 

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import * as api from '../../api/admin'
-import { MISSED, type PlanTemplate, type RecordTemplate, type TemplateField } from '../../api/clinic'
+import { MISSED, ownerMarks, placeLabel, type PlanTemplate, type RecordTemplate, type TemplateField } from '../../api/clinic'
 import { durationLabel, intervalLabel, number, plural } from '../../pages/owner/schedule'
 import { Drawer } from './Drawer'
 import { SortHeader, type SortColumn } from './SortHeader'
@@ -20,7 +20,6 @@ const FIELD_LABELS: Record<TemplateField, string> = {
   complaints: 'Скарги', examination: 'Огляд', diagnosis: 'Діагноз або висновок', recommendations: 'Рекомендації',
   notes: 'Примітки', vaccine_name: 'Вакцина', vaccine_batch: 'Серія',
 }
-const PLACES = { HOME: 'вдома', CLINIC: 'у клініці' }
 const DAY = ['сьогодні', 'завтра']
 
 type Row = { kind: 'record'; template: RecordTemplate } | { kind: 'plan'; template: PlanTemplate }
@@ -158,7 +157,7 @@ function PlanTemplateView({ template }: { template: PlanTemplate }) {
               <strong>{item.name}</strong>
               <br />
               <span className="muted">
-                {[dose, PLACES[item.place], every, `перша доза ${first}`, item.on_missed === 'APPEND' && `пропущене — ${MISSED.APPEND}`, item.unmarked_alert && item.place === 'HOME' && `нагадати після ${item.unmarked_threshold} невідмічених`].filter(Boolean).join(' · ')}
+                {[dose, placeLabel(item), every, `перша доза ${first}`, item.on_missed === 'APPEND' && `пропущене — ${MISSED.APPEND}`, item.unmarked_alert && ownerMarks(item) && `нагадати після ${item.unmarked_threshold} невідмічених`].filter(Boolean).join(' · ')}
               </span>
             </li>
           )

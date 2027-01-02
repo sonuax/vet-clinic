@@ -124,8 +124,9 @@ def rx(**changes):
 
 
 def test_procedures_remind_30_minutes_before_and_vaccination_also_3_days(client, world, db):
+    # щеплення «вдома»: процедури «у стаціонарі» не нагадуються (test_hospital.py)
     plan(client, world, rx(), rx(kind="VACCINATION", name="Сказ", interval_hours=None, duration_days=None,
-                                first_dose_at="2027-01-20T09:00:00Z"))
+                                first_dose_at="2027-01-20T09:00:00Z", place="HOME"))
     medication = rows(db, kind="PROCEDURE")
     assert len(medication) == 5  # 4 дози + 1 щеплення за 30 хв
     first = min(medication, key=lambda r: r.event_at)

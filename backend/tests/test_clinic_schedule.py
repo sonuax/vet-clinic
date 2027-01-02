@@ -366,7 +366,7 @@ def test_due_reminder_only_at_home_without_email(client, clinical, db, sent):
     assert {r.channel.value for r in due} == {"IN_APP", "TELEGRAM"}
     assert all(r.remind_at == r.event_at == utc("2027-01-10T08:00:00") for r in due)
     assert {r.channel.value for r in rows(db, kind="PROCEDURE")} == {"IN_APP", "EMAIL", "TELEGRAM"}
-    plan(client, clinical, kind="PROCEDURE", name="Капельниця")
+    plan(client, clinical, kind="PROCEDURE", name="Капельниця", place="CLINIC")  # «у стаціонарі» обирають явно
     assert len(rows(db, kind="PROCEDURE_DUE")) == 2
 
 
@@ -396,8 +396,8 @@ def test_marking_or_moving_to_clinic_cancels_due_reminder(client, clinical, db, 
 
 
 def test_unmarked_clinic_procedure_needs_attention_after_a_day(client, clinical, travel):
-    # «Потребують дій» — лише процедури «у клініці»; домашні відмічає власник (тест нижче)
-    plan(client, clinical, kind="PROCEDURE", name="Інгаляція", interval_hours=48, duration_days=6)  # план лишається активним
+    # «Потребують дій» — лише процедури «у стаціонарі»; домашні відмічає власник (тест нижче)
+    plan(client, clinical, kind="PROCEDURE", name="Інгаляція", interval_hours=48, duration_days=6, place="CLINIC")  # план лишається активним
     total = lambda: client.get("/api/patients/attention", headers=clinical.auth["vet"]).json()["missed_procedures"]
     items = lambda: client.get("/api/patients/attention/items", headers=clinical.auth["vet"]).json()["missed"]
     travel("2027-01-11T07:59:00")  # ще не минула доба

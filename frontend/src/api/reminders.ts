@@ -6,6 +6,7 @@ export type ReminderChannel = 'EMAIL' | 'TELEGRAM' | 'IN_APP'
 export type ReminderKind =
   | 'APPOINTMENT_24H' | 'APPOINTMENT_2H' | 'PROCEDURE' | 'PROCEDURE_DUE' | 'VACCINATION' | 'NEXT_VACCINATION' | 'FOLLOW_UP'
   | 'VISIT_CANCELLED' | 'VISIT_MOVED' | 'PLAN_COMPLETED' | 'UNMARKED_DOSES'
+  | 'HOSPITAL_ADMITTED' | 'HOSPITAL_DISCHARGED'
 
 /** Одне нагадування в одному каналі. */
 export interface Reminder {
@@ -51,6 +52,8 @@ export const LEAD: Record<ReminderKind, string> = {
   VISIT_MOVED: 'зміна лікаря',
   PLAN_COMPLETED: 'курс завершено',
   UNMARKED_DOSES: 'дози без відмітки',
+  HOSPITAL_ADMITTED: 'госпіталізація',
+  HOSPITAL_DISCHARGED: 'виписка',
 }
 
 const DAY = 24 * 3_600_000

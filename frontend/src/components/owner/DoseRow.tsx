@@ -1,4 +1,4 @@
-import type { Procedure } from '../../api/clinic'
+import { ownerMarks, placeLabel, type Procedure } from '../../api/clinic'
 import clock from '../../assets/clock.svg?raw'
 import { MarkChange } from './MarkChange'
 import { markedBy, timeLabel } from '../../pages/owner/schedule'
@@ -27,8 +27,8 @@ export function DoseRow({ dose, isNext, petName, saving, onDone }: Props) {
         {dose.rescheduled && <span className="dose-note small muted">перенесено з нічних годин</span>}
         {markedBy(dose) && <span className="dose-note small muted">{markedBy(dose)}</span>}
       </span>
-      {dose.status === 'PLANNED' && dose.place === 'CLINIC' && <span className="status-tag">у клініці</span>}
-      {onDone && dose.status === 'PLANNED' && dose.place === 'HOME' && (
+      {dose.status === 'PLANNED' && !ownerMarks(dose) && <span className="status-tag">{placeLabel(dose)}</span>}
+      {onDone && dose.status === 'PLANNED' && ownerMarks(dose) && (
         <span className="dose-actions">
           <button className="dose-done" disabled={saving} onClick={() => onDone(dose.id, 'DONE')}>
             Виконано

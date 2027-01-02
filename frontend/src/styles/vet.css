@@ -15,8 +15,19 @@
 .timeline { position: relative; margin-top: 6px; }
 .hour { position: absolute; left: 0; right: 0; line-height: 0; }
 .hour::after { content: ''; position: absolute; left: 52px; right: 0; top: 0; height: 1px; background: var(--border); }
-.timeline ul { position: absolute; inset: 0 0 0 56px; margin: 0; padding: 0; list-style: none; }
-.timeline li { position: absolute; left: 0; right: 0; }
+.timeline > ul { position: absolute; inset: 0 0 0 56px; margin: 0; padding: 0; list-style: none; }
+.timeline > ul > li { position: absolute; left: 0; right: 0; }
+/* процедури «у стаціонарі»: окрема доріжка праворуч від прийомів, слотів не займає */
+.timeline.has-stays > ul { right: calc(40% + 8px); }
+.stay-lane { position: absolute; top: 0; right: 0; bottom: 0; width: 40%; }
+.stay-lane-title { display: none; }
+.stay-lane ol { margin: 0; padding: 0; list-style: none; }
+.stay-mark { position: absolute; left: 0; right: 0; display: flex; flex-direction: column; justify-content: center; gap: 2px; height: 56px; padding: 4px 10px; border: 1.5px dashed var(--primary); border-radius: 12px; background: var(--surface); font-size: 13px; line-height: 1.3; }
+.stay-mark.st-DONE, .stay-mark.st-SKIPPED { border-style: solid; border-color: var(--border); }
+.stay-mark-text { overflow: hidden; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
+.stay-mark-actions { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.stay-mark .dose-done { padding-block: 1px; }
+.stay-mark .status-tag { font-size: 12px; }
 .event { display: flex; align-items: center; gap: 10px; width: 100%; height: 100%; overflow: hidden; padding: 0 10px; border: 0; border-left: 5px solid var(--primary); border-radius: 12px; background: var(--bg); color: var(--text); font-size: 13px; line-height: 1.4; text-align: left; }
 .event.care { border-left-color: var(--soft); }
 .event.vaccine { border-left-color: var(--primary-light); }
@@ -119,8 +130,14 @@
   /* на телефоні замість сітки — список карток за часом */
   .timeline { height: auto !important; }
   .hour { display: none; }
-  .timeline ul { position: static; display: flex; flex-direction: column; gap: 8px; }
-  .timeline li { position: static; height: auto !important; }
+  .timeline > ul, .timeline.has-stays > ul { position: static; display: flex; flex-direction: column; gap: 8px; }
+  .timeline > ul > li { position: static; height: auto !important; }
+  /* на телефоні — окремий список над прийомами */
+  .stay-lane { position: static; width: auto; margin-bottom: 12px; }
+  .stay-lane-title { display: block; margin: 0 0 6px; font-weight: 900; }
+  .stay-lane ol { display: flex; flex-direction: column; gap: 6px; }
+  .stay-mark { position: static; height: auto; min-height: 52px; }
+  .stay-mark-text { white-space: normal; }
   .event { flex-wrap: wrap; gap: 4px 10px; min-height: 52px; padding-block: 8px; }
   .event-time { display: inline; font-weight: 900; }
   .event-text { flex-basis: 100%; white-space: normal; }
@@ -222,6 +239,7 @@
 .drug-options li { display: grid; gap: 2px; padding: 8px 10px; border-radius: 10px; cursor: pointer; font-weight: 400; }
 .drug-options li.active, .drug-options li:hover { background: var(--bg); }
 .drug-card { display: grid; gap: 6px; padding: 12px 14px; border: 1px solid var(--border); border-radius: 14px; background: var(--bg); }
+.drug-card-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
 .drug-card dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 12px; margin: 0; }
 .drug-card dt { color: var(--text-muted); font-weight: 700; }
 .drug-card dd { margin: 0; overflow-wrap: anywhere; }
@@ -247,3 +265,29 @@
 .plan-template-option { display: grid; gap: 2px; width: 100%; padding: 8px 10px; border: 0; border-radius: 10px; background: none; color: var(--text); text-align: left; cursor: pointer; }
 .plan-template-option:hover, .plan-template-option:focus-visible { background: var(--bg); }
 .plan-template-save { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+
+/* стаціонар: блок у формі плану, на сторінці плану, діалог виписки, «У стаціонарі» на розкладі */
+.hospital-form, .hospital-panel { display: flex; flex-direction: column; gap: 10px; padding: 16px; border: 1.5px solid var(--border); border-radius: 20px; background: var(--surface); }
+.hospital-panel.overdue { border-color: var(--accent); }
+.hospital-estimate { margin: 0; color: var(--primary-dark); }
+.hospital-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px 20px; margin: 0; }
+.hospital-facts dt { color: var(--text-muted); font-size: 13px; font-weight: 700; }
+.hospital-facts dd { display: flex; flex-direction: column; gap: 2px; margin: 0; overflow-wrap: break-word; }
+.hospital-edit { display: grid; gap: 10px; max-width: 360px; }
+.discharge-choice { display: grid; gap: 10px; margin: 0; padding: 0; border: 0; }
+.discharge-choice legend { margin-bottom: 8px; font-weight: 700; }
+.discharge-choice label { display: flex; align-items: flex-start; gap: 10px; padding: 12px 14px; border: 1.5px solid var(--border); border-radius: 16px; cursor: pointer; }
+.discharge-choice label:has(input:checked) { border-color: var(--primary); }
+.discharge-choice input { flex-shrink: 0; margin-top: 3px; }
+.discharge-choice label > span > span { display: block; }
+.hospital-now { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.hospital-now h2 { display: flex; align-items: center; gap: 8px; margin: 0; font-weight: 900; }
+/* не терміново: лічильник основним кольором, а не як у «Потребують дій» */
+.hospital-now .needs-count { background: var(--primary); }
+.hospital-now ul { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.hospital-chip { display: flex; flex-wrap: wrap; gap: 0 8px; padding: 6px 12px; border-radius: 14px; background: var(--bg); color: var(--text); text-decoration: none; }
+.hospital-chip:hover, .hospital-chip:focus-visible { background: color-mix(in srgb, var(--primary) 12%, var(--bg)); }
+.event .event-stay { flex-shrink: 0; }
+@media (max-width: 719.98px) {
+  .event .event-stay { order: 3; }
+}

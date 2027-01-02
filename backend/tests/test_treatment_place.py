@@ -45,9 +45,9 @@ def mark(client, world, role, procedure_id, status="DONE"):
 
 @pytest.fixture
 def plan(client, world, monkeypatch):
-    """Препарат (вдома), процедура й вакцинація (у клініці) — за замовчуванням."""
+    """Препарат вдома, процедура «у стаціонарі» (обрано явно), вакцинація — місце не обирається, відмічає лікар."""
     created = make_plan(
-        client, world, rx(name="Паста"), rx("PROCEDURE", "Капельниця"), rx("VACCINATION", "Сказ")
+        client, world, rx(name="Паста"), rx("PROCEDURE", "Капельниця", place="CLINIC"), rx("VACCINATION", "Сказ")
     )
     by_name = {}
     for item in procedures(client, world):
@@ -57,13 +57,36 @@ def plan(client, world, monkeypatch):
     return created, by_name
 
 
-def test_default_place_by_kind(plan):
-    created, _ = plan
+def test_default_place_is_home_for_every_kind(client, world):
+    created = make_plan(client, world, rx(name="Паста"), rx("PROCEDURE", "Капельниця"), rx("VACCINATION", "Сказ"))
     assert [(p["kind"], p["place"]) for p in created["prescriptions"]] == [
         ("MEDICATION", "HOME"),
-        ("PROCEDURE", "CLINIC"),
-        ("VACCINATION", "CLINIC"),
+        ("PROCEDURE", "HOME"),
+        ("VACCINATION", "HOME"),
     ]
+    assert created["hospital_stay"] is None
+    # призначення, додане до плану пізніше, теж «вдома»
+    added = client.post(
+        f"/api/treatment-plans/{created['id']}/prescriptions", json=rx("PROCEDURE", "Укол"), headers=world.auth["vet"]
+    )
+    assert added.status_code == 201, added.text
+    assert added.json()["place"] == "HOME"
+
+
+def test_vaccination_is_never_in_hospital(client, world, plan):
+    created, by_name = plan
+    # явне CLINIC для вакцинації (наприклад, зі старого шаблону) стає «вдома»
+    again = make_plan(client, world, rx("VACCINATION", "Чума", place="CLINIC"))
+    assert again["prescriptions"][0]["place"] == "HOME" and again["hospital_stay"] is None
+    # і перевести її «у стаціонарі» не можна
+    vaccine = next(p for p in created["prescriptions"] if p["kind"] == "VACCINATION")
+    moved = client.patch(
+        f"/api/treatment-plans/{created['id']}/prescriptions/{vaccine['id']}", json={"place": "CLINIC"}, headers=world.auth["vet"]
+    )
+    assert moved.status_code == 422
+    # щеплення «вдома» однаково відмічає лікар, не власник
+    assert mark(client, world, "owner", by_name["Сказ"]["id"]).status_code == 403
+    assert mark(client, world, "vet", by_name["Сказ"]["id"]).status_code == 200
 
 
 def test_place_can_be_set_explicitly(client, world):
@@ -212,11 +235,13 @@ def test_home_reminder_has_buttons_and_clinic_has_none(client, world, plan, bot,
     # план створено до підключення в `bot`; приводимо нагадування у відповідність
     reminders.sync_owner(db, world.owner)
     db.commit()
-    # за 30 хв — усі без кнопок
+    # за 30 хв — «вдома» і щеплення, без кнопок: процедури «у стаціонарі» не нагадуються
     deliver_telegram(db, monkeypatch)
-    assert sum("за 30 хв" in text for _, text, _ in bot["messages"]) == 3
+    assert sum("за 30 хв" in text for _, text, _ in bot["messages"]) == 2
+    assert any("Сказ" in text and "приведіть тварину на щеплення" in text for _, text, _ in bot["messages"])
+    assert not any("Капельниця" in text for _, text, _ in bot["messages"])
     assert all(buttons is None for _, _, buttons in bot["messages"])
-    # у момент процедури — друге, лише для «вдома», з кнопками
+    # у момент процедури — лише для «вдома» (щеплення відмічає лікар), з кнопками
     bot["messages"].clear()
     deliver_telegram(db, monkeypatch, 8, 1)
     [(_, text, buttons)] = bot["messages"]
@@ -285,7 +310,9 @@ def test_reminder_list_exposes_place_and_status_of_procedure(client, world, plan
     assert response.status_code == 200
     found = {(r["procedure_id"], r["procedure_place"], r["procedure_status"]) for r in response.json()["items"]}
     # відмічену процедуру нагадування вже не стосуються, але ті, що лишились, мають поля
-    assert any(p == "CLINIC" and s == "PLANNED" for _, p, s in found)
+    assert any(p == "HOME" and s == "PLANNED" for _, p, s in found)
+    # процедури «у стаціонарі» нагадувань не мають зовсім
+    assert not any(p == "CLINIC" for _, p, s in found)
 
 
 def test_button_follows_same_time_limit(world, plan, bot, db, monkeypatch):

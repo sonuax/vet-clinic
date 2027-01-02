@@ -183,7 +183,7 @@ function VetForm({ vet, close, onSaved }: { vet: User | null; close: () => void;
   const [species, setSpecies] = useState<string[]>(vet?.vet_species ?? [])
 
   useEffect(() => {
-    api.fetchAllServices().then((list) => setServices(list.filter((item) => item.is_active || serviceIds.includes(item.id)))).catch((err) => setError(err.message))
+    api.fetchAllServices().then((list) => setServices(list.filter((item) => item.record_type !== 'HOSPITAL' && (item.is_active || serviceIds.includes(item.id))))).catch((err) => setError(err.message))
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 

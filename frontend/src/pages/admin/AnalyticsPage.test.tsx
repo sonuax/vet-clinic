@@ -12,6 +12,7 @@ const totals = (appointments: number, revenue: string, extra: Partial<api.Totals
   no_show: 0,
   cancelled: 2,
   revenue,
+  hospital_revenue: '0.00',
   no_show_rate: 0,
   ...extra,
 })
@@ -30,9 +31,12 @@ const SUMMARIES: Record<string, api.Summary> = {
   '2026-12-01|2026-12-31': {
     date_from: '2026-12-01',
     date_to: '2026-12-31',
-    totals: totals(30, '9000.00'),
+    totals: totals(30, '9900.00', { hospital_revenue: '900.00' }),
     vets: [vet('Андрій Мельник', 18), vet('Ірина Бойко', 12)],
-    services: [{ service_id: 1, name: 'Огляд', appointments: 30, revenue: '9000.00', share: 100 }],
+    services: [
+      { service_id: 1, name: 'Огляд', appointments: 30, revenue: '9000.00', share: 100 },
+      { service_id: 9, name: 'Стаціонар (доба)', appointments: 0, revenue: '900.00', share: 0, days: 2 },
+    ],
   },
   '2026-11-01|2026-11-30': {
     date_from: '2026-11-01',
@@ -58,9 +62,11 @@ function dashboard(period: api.Period, from: string, to: string): api.Dashboard 
     reminders_sent: 11,
     reminders_failed: 1,
     reminders_change: null,
+    hospital_now: 1,
     granularity: period === 'year' ? 'month' : 'day',
     series: [],
-    services: summary.services,
+    // на дашборді (графік «Популярні послуги») рядка стаціонару немає, як на бекенді
+    services: summary.services.filter((service) => service.days == null),
     vets: summary.vets,
     recent: [],
   }
@@ -130,7 +136,12 @@ test('за замовчуванням — цей місяць: картки, г�
   expect(calls).toContain('/api/reports/summary?date_from=2026-12-01&date_to=2026-12-31')
   // порядок: картки → графіки → таблиці
   const headings = screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)
-  expect(headings).toEqual(['Прийоми по днях', 'Популярні послуги', 'Завантаженість лікарів', 'Нагадування', 'Лікарі', 'Послуги', 'Останні прийоми'])
+  expect(headings).toEqual(['Прийоми по днях', 'Популярні послуги', 'Завантаженість лікарів', 'Стаціонар', 'Нагадування', 'Лікарі', 'Послуги', 'Останні прийоми'])
+  // стаціонар: картка «зараз», дохід за датою виписки й окремий рядок у таблиці послуг — з добами, а не прийомами
+  expect(card('зараз у стаціонарі')).toBe('1')
+  expect(card('дохід стаціонару за період')).toBe('900 ₴')
+  const hospitalRow = within(screen.getByRole('heading', { name: 'Послуги' }).closest('section')!).getByText('Стаціонар (доба)').closest('.a-row')!
+  expect(hospitalRow.textContent).toContain('2 доби')
   expect(card('прийомів сьогодні')).toBe('4')
   expect(card('прийомів за період')).toBe('30')
   expect(card('нових пацієнти')).toBe('3')

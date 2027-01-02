@@ -1,6 +1,6 @@
 from datetime import datetime
 
-from sqlalchemy import CheckConstraint, ForeignKey, Index, String, Text, func, text, true
+from sqlalchemy import CheckConstraint, ForeignKey, Index, String, Text, false, func, text, true
 from sqlalchemy.dialects.postgresql import ARRAY
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -33,6 +33,8 @@ class Drug(Base):
     allergen_groups: Mapped[list[str]] = mapped_column(ARRAY(String(20)), default=list, server_default="{}")
     instruction_url: Mapped[str | None] = mapped_column(String(500))
     is_active: Mapped[bool] = mapped_column(server_default=true())
+    # склад підтверджено адміністратором; додані лікарем через «Додати в довідник» — ні, доки адмін не перевірить
+    verified: Mapped[bool] = mapped_column(server_default=false())
     created_by_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
     created_at: Mapped[datetime] = mapped_column(TZDateTime, server_default=func.now())
 

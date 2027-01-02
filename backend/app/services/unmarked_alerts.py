@@ -15,6 +15,7 @@ from app.core.config import get_settings
 from app.models import (
     Pet,
     Prescription,
+    PrescriptionKind,
     ProcedureStatus,
     ReminderKind,
     TreatmentPlace,
@@ -106,6 +107,8 @@ def run(db: Session) -> int:
     rule = (
         Prescription.unmarked_alert.is_(True),
         Prescription.place == TreatmentPlace.HOME,
+        # щеплення відмічає лікар — власнику про нього не нагадуємо
+        Prescription.kind != PrescriptionKind.VACCINATION,
         Prescription.plan_id.in_(active),
     )
     ids = list(db.scalars(select(Prescription.id).where(*rule).order_by(Prescription.id)))
@@ -145,6 +148,7 @@ def owner_alerts(db: Session, actor: User) -> list[dict]:
             TreatmentPlan.status == TreatmentPlanStatus.ACTIVE,
             Prescription.unmarked_alert.is_(True),
             Prescription.place == TreatmentPlace.HOME,
+            Prescription.kind != PrescriptionKind.VACCINATION,
         )
         .options(selectinload(Prescription.plan).selectinload(TreatmentPlan.pet))
         .order_by(Prescription.id)

@@ -10,6 +10,7 @@ from app.models import (
     Pet,
     Prescription,
     PrescriptionKind,
+    TreatmentPlace,
     TreatmentPlan,
     TreatmentPlanStatus,
     TreatmentProcedure,
@@ -23,7 +24,7 @@ from app.schemas.treatment import (
     TreatmentPlanCreate,
     TreatmentPlanUpdate,
 )
-from app.services import drugs, medical_records, pets, reminders, treatment_schedule
+from app.services import drugs, hospital, medical_records, pets, reminders, treatment_schedule
 from app.services.common import apply_changes, paginate
 from app.services.errors import ConflictError, ForbiddenError, InvalidDataError, NotFoundError
 
@@ -118,8 +119,16 @@ def create_plan(db: Session, actor: User, data: TreatmentPlanCreate) -> Treatmen
         _check_new(item)
         drugs.linked_drug(db, item.kind, item.drug_id)
     _check_composition(db.get(Pet, record.pet_id), (item.kind for item in data.prescriptions), data.composition_checked)
+    # вакцинацію схема вже перевела «вдома»: стаціонар створюють лише інші призначення CLINIC
+    in_hospital = any(item.place == TreatmentPlace.CLINIC for item in data.prescriptions)
+    if in_hospital:
+        # перевірки до створення плану: одна активна госпіталізація на тварину, послуга стаціонару є
+        hospital.check_can_admit(db, record.pet_id)
+        hospital.hospital_service(db)
+        if data.hospital is not None:
+            hospital.check_period(data.hospital.admitted_at, data.hospital.planned_discharge_at)
     plan = TreatmentPlan(
-        **data.model_dump(exclude={"prescriptions"} | CHECKED),
+        **data.model_dump(exclude={"prescriptions", "hospital"} | CHECKED),
         pet_id=record.pet_id,
         vet_id=actor.id,
         prescriptions=[Prescription(**item.model_dump()) for item in data.prescriptions],
@@ -128,6 +137,14 @@ def create_plan(db: Session, actor: User, data: TreatmentPlanCreate) -> Treatmen
     db.flush()
     for prescription in plan.prescriptions:
         treatment_schedule.generate(db, plan, prescription)
+    if in_hospital:
+        if data.hospital is not None:
+            admitted_at, discharge_at = data.hospital.admitted_at, data.hospital.planned_discharge_at
+        else:
+            admitted_at, discharge_at = hospital.defaults(
+                [procedure.scheduled_at for procedure in plan.procedures if procedure.in_hospital]
+            )
+        hospital.admit(db, plan, admitted_at, discharge_at)
     return plan
 
 
@@ -162,6 +179,8 @@ def update_plan(
     db.flush()
     if closing:
         treatment_schedule.cancel_unmarked(db, plan)
+        # тварину в стаціонарі виписано в цей момент, з підрахунком діб
+        hospital.discharge_on_close(db, plan)
         if plan.status == TreatmentPlanStatus.COMPLETED:
             reminders.notify_plan_completed(db, plan)
     # завершений чи скасований план більше не нагадує
@@ -189,12 +208,15 @@ def add_prescription(
 ) -> Prescription:
     plan = _open_plan(db, actor, plan_id)
     _check_new(data)
+    if data.place == TreatmentPlace.CLINIC:
+        hospital.check_readmission(plan)
     drugs.linked_drug(db, data.kind, data.drug_id)
     _check_composition(db.get(Pet, plan.pet_id), [data.kind], data.composition_checked)
     prescription = Prescription(**data.model_dump(exclude=CHECKED))
     plan.prescriptions.append(prescription)
     db.flush()
     treatment_schedule.generate(db, plan, prescription)
+    hospital.sync_plan(db, plan)
     return prescription
 
 
@@ -216,11 +238,15 @@ def update_prescription(
         drugs.linked_drug(db, kind, drug_id)
     if renamed or retyped or (relinked and drug_id is not None):
         _check_composition(db.get(Pet, plan.pet_id), [kind], data.composition_checked)
+    if kind == PrescriptionKind.VACCINATION and data.place == TreatmentPlace.CLINIC:
+        raise InvalidDataError("Вакцинація не буває «у стаціонарі»: щеплення робить і відмічає лікар")
     moves = data.place is not None and data.place != prescription.place
     if moves and not treatment_schedule.has_unmarked_future(db, prescription):
         raise InvalidDataError(
             "Місце виконання змінити не можна: невідмічених майбутніх процедур немає"
         )
+    if moves and data.place == TreatmentPlace.CLINIC:
+        hospital.check_readmission(plan)
     apply_changes(prescription, data, exclude=CHECKED)
     treatment_schedule.check_prescription(prescription)
     db.flush()
@@ -230,8 +256,10 @@ def update_prescription(
         treatment_schedule.regenerate(db, plan, prescription)
     if moves:
         treatment_schedule.move_unmarked(db, prescription)
-        # «вдома» має ще нагадування в момент процедури, «у клініці» — ні
+        # «вдома» має ще нагадування в момент процедури, «у стаціонарі» нагадувань немає
         reminders.sync_plan(db, plan)
+    # усі призначення тепер «вдома» — виписка з підрахунком; з'явилось «у стаціонарі» — госпіталізація
+    hospital.sync_plan(db, plan)
     return prescription
 
 
@@ -243,3 +271,4 @@ def delete_prescription(db: Session, actor: User, plan_id: int, prescription_id:
     plan.prescriptions.remove(prescription)
     db.flush()
     treatment_schedule.sync_status(db, plan)
+    hospital.sync_plan(db, plan)

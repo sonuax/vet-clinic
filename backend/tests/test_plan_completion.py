@@ -70,6 +70,11 @@ def notices(db):
     return list(db.scalars(select(Reminder).where(Reminder.kind == "PLAN_COMPLETED").order_by(Reminder.id)))
 
 
+def completion_sent(sent):
+    """Надіслані звістки про завершення курсу (без звісток стаціонару для планів «у стаціонарі»)."""
+    return [item for item in sent if "завершено" in item[1][1]]
+
+
 def missed(client, world):
     return client.get("/api/patients/attention", headers=world.auth["vet"]).json()["missed_procedures"]
 
@@ -96,13 +101,13 @@ def test_plan_completes_when_nothing_is_left_and_reopens(client, world, db, trav
         (channel, "SENT") for channel in ("IN_APP", "EMAIL", "TELEGRAM")
     }
     assert found[0].message.startswith(f"Курс лікування {genitive(world.pet.name, world.pet.sex)} завершено")
-    assert len(sent) == 2
+    assert len(completion_sent(sent)) == 2
     # скасована відмітка повертає план, повторна не надсилає звістку вдруге
     assert mark(client, world, last, "PLANNED", role="vet").status_code == 200
     assert plan_of(client, world, plan)["status"] == "ACTIVE"
     assert mark(client, world, last, role="vet").status_code == 200
     assert plan_of(client, world, plan)["status"] == "COMPLETED"
-    assert len(notices(db)) == 3 and len(sent) == 2
+    assert len(notices(db)) == 3 and len(completion_sent(sent)) == 2
 
 
 def test_missed_dose_with_append_keeps_plan_open(client, world, travel):

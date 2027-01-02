@@ -49,13 +49,16 @@ export interface Named {
 }
 
 /** Тип послуги визначає форму «Завершити прийом» і вигляд запису в медкартці */
-export type RecordType = 'EXAM' | 'VACCINATION' | 'PROCEDURE'
+export type RecordType = 'EXAM' | 'VACCINATION' | 'PROCEDURE' | 'HOSPITAL'
 
 export const RECORD_TYPES: [RecordType, string][] = [
   ['EXAM', 'Огляд'],
   ['VACCINATION', 'Вакцинація'],
   ['PROCEDURE', 'Процедура'],
 ]
+
+/** Послуга стаціонару одна, її тип не змінюється й на прийом не записуються */
+export const HOSPITAL_TYPE_LABEL = 'Стаціонар (за добу)'
 
 export interface Service extends Named {
   record_type: RecordType
@@ -76,8 +79,21 @@ export interface Vet {
   service_ids: number[]
 }
 
-/** Де виконується призначення: вдома відмічає власник чи лікар, у клініці — лише лікар */
+/** Де виконується призначення: вдома відмічає власник чи лікар, у стаціонарі (CLINIC) — лише лікар */
 export type Place = 'HOME' | 'CLINIC'
+
+export const PLACE_LABELS: Record<Place, string> = { HOME: 'вдома', CLINIC: 'у стаціонарі' }
+
+type Kind = 'MEDICATION' | 'PROCEDURE' | 'VACCINATION'
+/** Щеплення «у стаціонарі» не буває: місце для нього не обирається, робить і відмічає лікар */
+export const VACCINATION_PLACE = 'щеплення в клініці'
+/** Підпис місця з урахуванням типу (у старих вакцинацій у БД може бути CLINIC) */
+export const placeLabel = (item: { place: Place; kind?: Kind | null }) =>
+  item.kind === 'VACCINATION' ? VACCINATION_PLACE : PLACE_LABELS[item.place]
+/** Відмічає власник: «вдома», крім щеплення */
+export const ownerMarks = (item: { place: Place; kind?: Kind | null }) => item.place === 'HOME' && item.kind !== 'VACCINATION'
+/** «У стаціонарі»: CLINIC, крім щеплення */
+export const inHospital = (item: { place: Place; kind?: Kind | null }) => item.place === 'CLINIC' && item.kind !== 'VACCINATION'
 
 /** Якщо дозу пропущено: нічого не робити або додати одну в кінець курсу */
 export type MissedPolicy = 'NONE' | 'APPEND'
@@ -119,6 +135,8 @@ export interface DrugBrief {
   allergen_groups: AllergenGroup[]
   instruction_url: string | null
   is_active: boolean
+  /** склад підтверджено адміністратором; додані лікарем — ні, доки адмін не перевірить */
+  verified: boolean
 }
 
 export interface Drug extends DrugBrief {
@@ -171,7 +189,49 @@ export interface TreatmentPlan {
   start_date: string
   end_date: string | null
   prescriptions: Prescription[]
+  /** є призначення «у стаціонарі» — госпіталізація за цим планом */
+  hospital_stay: HospitalStay | null
 }
+
+export interface HospitalStay {
+  id: number
+  plan_id: number
+  plan_title: string
+  pet_id: number
+  pet_name: string
+  vet_id: number
+  vet_name: string
+  price_per_day: string
+  admitted_at: string
+  planned_discharge_at: string
+  discharged_at: string | null
+  /** підсумок виписки; в активного — null, поточні значення в current_* */
+  days: number | null
+  total: string | null
+  status: 'ACTIVE' | 'DISCHARGED'
+  current_days: number
+  current_total: string
+  /** орієнтовна виписка минула, а тварину не виписано */
+  overdue: boolean
+  /** невідмічені процедури «у стаціонарі» після цього моменту */
+  remaining: number
+}
+
+export type HospitalDates = { admitted_at: string; planned_discharge_at: string }
+
+export interface HospitalEstimate extends HospitalDates {
+  price_per_day: string
+  days: number
+  total: string
+}
+
+export const fetchHospitalStays = (active = true) =>
+  request<Page<HospitalStay>>(`/hospital-stays?active=${active}&limit=100`)
+export const updateHospitalStay = (id: number, planned_discharge_at: string) =>
+  request<HospitalStay>(`/hospital-stays/${id}`, json('PATCH', { planned_discharge_at }))
+/** Виписка; `remaining` — доля невідмічених процедур «у стаціонарі» після неї */
+export const dischargeHospitalStay = (id: number, remaining: 'home' | 'cancel' | null) =>
+  request<HospitalStay>(`/hospital-stays/${id}/discharge`, json('POST', remaining ? { remaining } : {}))
 
 export interface MedicalRecord {
   id: number
@@ -231,6 +291,8 @@ export interface Patient {
   vaccination_soon: boolean
   /** останній минулий прийом — неявка */
   last_no_show: boolean
+  /** тварина зараз у стаціонарі — з якого моменту */
+  hospital_since: string | null
 }
 
 export type PatientFilter = 'treatment' | 'vaccination' | 'cats' | 'dogs' | 'birds'
@@ -274,6 +336,8 @@ export interface Preview {
   warnings: string[]
   /** склад препаратів з довідника за індексом призначення і збіги з алергіями */
   drugs: { prescription_index: number; drug: DrugBrief; matches: AllergenMatch[] }[]
+  /** є призначення «у стаціонарі»: дати, орієнтовні доби й вартість */
+  hospital: HospitalEstimate | null
 }
 
 export interface Procedure {
@@ -292,6 +356,8 @@ export interface Procedure {
   replaces_id: number | null
   rescheduled: boolean
   place: Place
+  /** тип призначення; щеплення відмічає лікар навіть з place = HOME */
+  kind: Kind | null
   completed_at: string | null
   completed_by_name: string | null
   completed_by_role: 'ADMIN' | 'VET' | 'OWNER' | null
@@ -450,10 +516,11 @@ export const searchDrugs = (query: string, petId?: number) => {
   return request<Drug[]>(`/drugs?${params}`)
 }
 export const createDrug = (data: DrugInput) => request<Drug>('/drugs', json('POST', data))
-export const previewPlan = (petId: number, prescriptions: PrescriptionInput[]) =>
-  request<Preview>('/treatment-plans/preview', json('POST', { pet_id: petId, prescriptions }))
+/** `hospital` — дати стаціонару з форми; без них бекенд бере типові з процедур «у стаціонарі» */
+export const previewPlan = (petId: number, prescriptions: PrescriptionInput[], hospital?: HospitalDates | null) =>
+  request<Preview>('/treatment-plans/preview', json('POST', { pet_id: petId, prescriptions, ...(hospital ? { hospital } : {}) }))
 /** План створюється лише з медичного запису: тварина береться із запису */
-export const createPlan = (data: { medical_record_id: number; title: string; start_date: string; prescriptions: PrescriptionInput[]; composition_checked?: boolean }) =>
+export const createPlan = (data: { medical_record_id: number; title: string; start_date: string; prescriptions: PrescriptionInput[]; composition_checked?: boolean; hospital?: HospitalDates | null }) =>
   request<TreatmentPlan>('/treatment-plans', json('POST', data))
 /** План без відміток видаляється, з відмітками — лише скасовується */
 export const deletePlan = (id: number) => requestVoid(`/treatment-plans/${id}`, { method: 'DELETE' })
@@ -484,6 +551,8 @@ export interface Attention {
   missed_procedures: number
   /** прийоми, скасовані через деактивацію акаунта власника */
   cancelled_visits: number
+  /** стаціонари цього лікаря з минулою орієнтовною випискою */
+  overdue_stays: number
   total: number
 }
 
@@ -495,6 +564,7 @@ export interface AttentionItems {
   need_plan: { pet_id: number; pet_name: string; record_id: number }[]
   missed: { plan_id: number; plan_title: string; pet_id: number; pet_name: string; count: number; unmarked: number }[]
   cancelled: { appointment_id: number; pet_id: number; pet_name: string; service: string | null; starts_at: string }[]
+  overdue_stays: HospitalStay[]
 }
 /** Лікар побачив, що прийом скасовано */
 export const acknowledgeCancelled = (id: number) => requestVoid(`/patients/attention/cancelled/${id}/ack`, { method: 'POST' })

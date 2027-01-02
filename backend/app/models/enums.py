@@ -20,7 +20,10 @@ class PrescriptionKind(StrEnum):
 
 
 class TreatmentPlace(StrEnum):
-    """Де виконується призначення: вдома відмічає власник або лікар, у клініці — лише лікар."""
+    """Де виконується призначення: вдома відмічає власник, у стаціонарі (CLINIC) — лише лікар.
+
+    Призначення «у стаціонарі» в плані означає госпіталізацію (`hospital_stays`). Назву значення в БД не змінюємо.
+    """
 
     HOME = "HOME"
     CLINIC = "CLINIC"
@@ -32,6 +35,8 @@ class RecordType(StrEnum):
     EXAM = "EXAM"
     VACCINATION = "VACCINATION"
     PROCEDURE = "PROCEDURE"
+    # «Стаціонар (доба)»: ціна за добу перебування, як прийом не записується
+    HOSPITAL = "HOSPITAL"
 
 
 class ReminderChannel(StrEnum):
@@ -57,6 +62,11 @@ class TreatmentPlanStatus(StrEnum):
     ACTIVE = "ACTIVE"
     COMPLETED = "COMPLETED"
     CANCELLED = "CANCELLED"
+
+
+class HospitalStayStatus(StrEnum):
+    ACTIVE = "ACTIVE"
+    DISCHARGED = "DISCHARGED"
 
 
 class ProcedureStatus(StrEnum):
@@ -100,6 +110,9 @@ class ReminderKind(StrEnum):
     PLAN_COMPLETED = "PLAN_COMPLETED"
     # одразу: власник кілька доз поспіль не відмітив процедури «вдома» (правило в призначенні)
     UNMARKED_DOSES = "UNMARKED_DOSES"
+    # одразу: тварину госпіталізовано / можна забрати зі стаціонару
+    HOSPITAL_ADMITTED = "HOSPITAL_ADMITTED"
+    HOSPITAL_DISCHARGED = "HOSPITAL_DISCHARGED"
 
 
 class AllergenGroup(StrEnum):

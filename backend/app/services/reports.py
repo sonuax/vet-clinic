@@ -10,7 +10,19 @@ from typing import Any
 from sqlalchemy import Date, case, cast, func, select
 from sqlalchemy.orm import Session, aliased
 
-from app.models import CANCELLED_STATUSES, Appointment, AppointmentStatus, Pet, Reminder, ReminderStatus, Service, User, UserRole
+from app.models import (
+    CANCELLED_STATUSES,
+    Appointment,
+    AppointmentStatus,
+    HospitalStay,
+    HospitalStayStatus,
+    Pet,
+    Reminder,
+    ReminderStatus,
+    Service,
+    User,
+    UserRole,
+)
 from app.services import scheduling
 from app.services.common import UK, sort_by
 from app.services.errors import InvalidDataError
@@ -47,6 +59,37 @@ def _in_period(start: datetime, end: datetime):
     return (Appointment.starts_at >= start) & (Appointment.starts_at < end)
 
 
+def _discharged(start: datetime, end: datetime):
+    """Дохід стаціонару належить до періоду за датою виписки."""
+    return (
+        (HospitalStay.status == HospitalStayStatus.DISCHARGED)
+        & (HospitalStay.discharged_at >= start)
+        & (HospitalStay.discharged_at < end)
+    )
+
+
+def _hospital_revenue(db: Session, start: datetime, end: datetime) -> Decimal:
+    return Decimal(db.scalar(select(func.coalesce(func.sum(HospitalStay.total), 0)).where(_discharged(start, end))))
+
+
+def _hospital_rows(db: Session, start: datetime, end: datetime) -> list[dict[str, Any]]:
+    """Рядок «Стаціонар (доба)» у таблиці послуг: доби й сума виписаних за період (не прийоми)."""
+    query = (
+        select(Service.id, Service.name, func.sum(HospitalStay.days), func.sum(HospitalStay.total))
+        .join(Service, Service.id == HospitalStay.service_id)
+        .where(_discharged(start, end))
+        .group_by(Service.id, Service.name)
+    )
+    return [
+        {"service_id": service_id, "name": name, "appointments": 0, "share": 0.0, "days": int(days), "revenue": Decimal(money)}
+        for service_id, name, days, money in db.execute(query)
+    ]
+
+
+def hospital_now(db: Session) -> int:
+    return db.scalar(select(func.count(HospitalStay.id)).where(HospitalStay.status == HospitalStayStatus.ACTIVE))
+
+
 def _totals(db: Session, start: datetime, end: datetime) -> dict[str, Any]:
     query = (
         select(Appointment.status, func.count(), func.coalesce(func.sum(Service.price), 0))
@@ -62,13 +105,16 @@ def _totals(db: Session, start: datetime, end: datetime) -> dict[str, Any]:
         if status == AppointmentStatus.COMPLETED:
             revenue = Decimal(money)
     done = count[AppointmentStatus.COMPLETED] + count[AppointmentStatus.NO_SHOW]
+    hospital = _hospital_revenue(db, start, end)
     return {
         "appointments": sum(count.values()) - sum(count[status] for status in CANCELLED_STATUSES),
         "scheduled": count[AppointmentStatus.SCHEDULED],
         "completed": count[AppointmentStatus.COMPLETED],
         "no_show": count[AppointmentStatus.NO_SHOW],
         "cancelled": sum(count[status] for status in CANCELLED_STATUSES),
-        "revenue": revenue,
+        # прийоми (завершені) + стаціонар (виписані за період)
+        "revenue": revenue + hospital,
+        "hospital_revenue": hospital,
         "no_show_rate": percent(count[AppointmentStatus.NO_SHOW], done),
     }
 
@@ -130,7 +176,8 @@ def summary(db: Session, date_from: date, date_to: date) -> dict[str, Any]:
         "date_to": date_to,
         "totals": _totals(db, start, end),
         "vets": _vets(db, start, end),
-        "services": _services(db, start, end),
+        # послуги прийомів, а в кінці — стаціонар (доби й сума)
+        "services": _services(db, start, end) + _hospital_rows(db, start, end),
     }
 
 
@@ -293,6 +340,7 @@ def dashboard(db: Session, period: str) -> dict[str, Any]:
         "appointments_change": change(totals["appointments"], before["appointments"]),
         "revenue_change": change(totals["revenue"], before["revenue"]),
         "new_patients": new_patients,
+        "hospital_now": hospital_now(db),
         "reminders_sent": sent,
         "reminders_failed": failed,
         "reminders_change": change(sent, sent_before),
@@ -331,6 +379,7 @@ def to_csv(data: dict[str, Any]) -> str:
         ("Неявки", totals["no_show"]),
         ("Скасовано", totals["cancelled"]),
         ("Дохід, грн", totals["revenue"]),
+        ("  з них стаціонар, грн", totals["hospital_revenue"]),
         ("Частка неявок, %", "" if totals["no_show_rate"] is None else totals["no_show_rate"]),
     ):
         writer.writerow([label, number(value)])
@@ -340,7 +389,11 @@ def to_csv(data: dict[str, Any]) -> str:
         rate = "" if vet["no_show_rate"] is None else vet["no_show_rate"]
         writer.writerow([_safe(vet["full_name"]), vet["appointments"], vet["completed"], vet["no_show"], number(rate), number(vet["revenue"])])
     writer.writerow([])
-    writer.writerow(["Послуга", "Прийоми", "Частка, %", "Дохід, грн"])
+    writer.writerow(["Послуга", "Прийоми", "Частка, %", "Дохід, грн", "Діб (стаціонар)"])
     for service in data["services"]:
-        writer.writerow([_safe(service["name"]), service["appointments"], number(service["share"]), number(service["revenue"])])
+        days = service.get("days")
+        if days is None:
+            writer.writerow([_safe(service["name"]), service["appointments"], number(service["share"]), number(service["revenue"]), ""])
+        else:
+            writer.writerow([_safe(service["name"]), "", "", number(service["revenue"]), days])
     return out.getvalue()

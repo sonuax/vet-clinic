@@ -3,15 +3,17 @@
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.models import Appointment, Service, User, UserRole
+from app.models import Appointment, HospitalStay, RecordType, Service, User, UserRole
 from app.schemas.service import ServiceCreate, ServiceUpdate
 from app.services.common import apply_changes, paginate
-from app.services.errors import ConflictError, NotFoundError
+from app.services.errors import ConflictError, InvalidDataError, NotFoundError
 
 
 def get_service(db: Session, actor: User, service_id: int) -> Service:
     service = db.get(Service, service_id)
-    if service is None or (actor.role == UserRole.OWNER and not service.is_active):
+    if service is None or (
+        actor.role == UserRole.OWNER and (not service.is_active or service.record_type == RecordType.HOSPITAL)
+    ):
         raise NotFoundError("Послугу не знайдено")
     return service
 
@@ -27,7 +29,8 @@ def list_services(
 ):
     query = select(Service).order_by(Service.name, Service.id)
     if actor.role == UserRole.OWNER:
-        query = query.where(Service.is_active)
+        # стаціонар власник не обирає: його призначає лікар у плані лікування
+        query = query.where(Service.is_active, Service.record_type != RecordType.HOSPITAL)
     if is_active is not None:
         query = query.where(Service.is_active == is_active)
     if search:
@@ -36,7 +39,24 @@ def list_services(
 
 
 def active_services(db: Session) -> list[Service]:
-    return list(db.scalars(select(Service).where(Service.is_active).order_by(Service.id)))
+    """Послуги, на які можна записатися (лендинг): без стаціонару."""
+    return list(
+        db.scalars(
+            select(Service).where(Service.is_active, Service.record_type != RecordType.HOSPITAL).order_by(Service.id)
+        )
+    )
+
+
+def _check_hospital_type(service: Service | None, record_type: RecordType | None) -> None:
+    """Послуга стаціонару в клініці одна (створює міграція 0019): тип не призначається й не знімається."""
+    was = service is not None and service.record_type == RecordType.HOSPITAL
+    if record_type is None or (record_type == RecordType.HOSPITAL) == was:
+        return
+    raise InvalidDataError(
+        "Тип «Стаціонар» має лише послуга «Стаціонар (доба)»"
+        if record_type == RecordType.HOSPITAL
+        else "Тип послуги стаціонару змінити не можна"
+    )
 
 
 def _check_name(db: Session, name: str | None, service_id: int | None = None) -> None:
@@ -52,6 +72,7 @@ def _check_name(db: Session, name: str | None, service_id: int | None = None) ->
 
 def create_service(db: Session, data: ServiceCreate) -> Service:
     _check_name(db, data.name)
+    _check_hospital_type(None, data.record_type)
     service = Service(**data.model_dump())
     db.add(service)
     db.flush()
@@ -61,6 +82,7 @@ def create_service(db: Session, data: ServiceCreate) -> Service:
 def update_service(db: Session, actor: User, service_id: int, data: ServiceUpdate) -> Service:
     service = get_service(db, actor, service_id)
     _check_name(db, data.name, service.id)
+    _check_hospital_type(service, data.record_type)
     apply_changes(service, data)
     db.flush()
     return service
@@ -69,7 +91,8 @@ def update_service(db: Session, actor: User, service_id: int, data: ServiceUpdat
 def delete_service(db: Session, actor: User, service_id: int) -> None:
     service = get_service(db, actor, service_id)
     used = select(Appointment.id).where(Appointment.service_id == service.id).limit(1)
-    if db.scalar(used) is not None:
+    stays = select(HospitalStay.id).where(HospitalStay.service_id == service.id).limit(1)
+    if db.scalar(used) is not None or db.scalar(stays) is not None:
         raise ConflictError("Послуга використана в прийомах: деактивуйте її замість видалення")
     db.delete(service)
     db.flush()

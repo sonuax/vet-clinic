@@ -10,7 +10,10 @@ export const matchLine = (match: api.AllergenMatch) => `⚠ Містить: ${ma
 export function DrugComposition({ drug, matches }: { drug: api.DrugBrief; matches: api.AllergenMatch[] }) {
   return (
     <div className="drug-card small" aria-label={`Склад: ${drug.name}`} role="group">
-      <strong>Склад</strong>
+      <span className="drug-card-head">
+        <strong>Склад</strong>
+        {!drug.verified && <span className="status-tag st-UNVERIFIED">склад не перевірено адміністратором</span>}
+      </span>
       <dl>
         <dt>Діюча речовина</dt>
         <dd>{drug.active_substance}</dd>

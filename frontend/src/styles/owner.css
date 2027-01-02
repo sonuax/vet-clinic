@@ -36,6 +36,8 @@
 .dose.next .dose-mark { background: var(--accent); color: var(--surface); }
 .dose.past .dose-mark { color: var(--text-muted); }
 .dose.next .dose-name { font-weight: 900; }
+/* сірий --text-muted на --primary-light — 4,1:1; темно-бірюзовий — 6:1 */
+.dose.next .muted { color: var(--primary-dark); }
 
 .date-chip { display: flex; flex-direction: column; align-items: center; justify-content: center; flex-shrink: 0; width: 56px; height: 58px; border-radius: 16px; background: var(--soft); font-size: 13px; font-weight: 700; line-height: 1.4; }
 .date-chip .display { font-size: 28px; color: var(--text); }
@@ -82,3 +84,8 @@
 .unmarked-banner .row-body > * { display: block; }
 .unmarked-banner .btn { border-color: var(--surface); }
 .course { scroll-margin-top: 96px; }
+
+/* власник: тварина зараз у стаціонарі */
+.hospital-note { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; padding: 10px 14px; border-radius: 16px; background: var(--bg); color: var(--primary-dark); }
+.hospital-note .status-tag { max-width: 100%; }
+.hospital-note { scroll-margin-top: 96px; }

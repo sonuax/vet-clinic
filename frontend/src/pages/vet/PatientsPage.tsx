@@ -10,6 +10,7 @@ import '../../styles/pages.css'
 import '../../styles/vet.css'
 import { PetPhoto } from '../owner/PetPhoto'
 import { fullDate, joinFilled, number, plural } from '../owner/schedule'
+import { stayMoment } from '../../components/hospital'
 
 /** Календар із хрестиком: остання неявка (окрема від трикутника алергії) */
 function NoShowIcon() {
@@ -118,7 +119,7 @@ export default function PatientsPage() {
           <span>Статус</span>
         </div>
         <ul className="lined">
-          {data.items.map(({ pet, last_visit: visit, vaccination_soon: due, last_no_show: noShow, status: state }) => (
+          {data.items.map(({ pet, last_visit: visit, vaccination_soon: due, last_no_show: noShow, status: state, hospital_since: hospital }) => (
             <li key={pet.id}>
               <Link className={`patient tap${state === 'DONE' ? ' patient-done' : ''}`} to={`/vet/records/${pet.id}`}>
                 <span className="patient-pet">
@@ -142,6 +143,7 @@ export default function PatientsPage() {
                 <strong className="small">{pet.weight_kg ? `${number(pet.weight_kg)} кг` : '—'}</strong>
                 <span className="patient-status">
                   <PatientStatusLabel status={state} />
+                  {hospital && <span className="status-tag st-SCHEDULED" title={`У стаціонарі з ${stayMoment(hospital)}`}>У стаціонарі</span>}
                   {due && <span className="status-tag due" title="Щеплення скоро">Щеплення скоро</span>}
                 </span>
                 <img className="patient-chevron chev" src={chevron} alt="" />

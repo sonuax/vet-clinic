@@ -10,19 +10,21 @@ from app.models import (
     CANCELLED_STATUSES,
     Appointment,
     AppointmentStatus,
+    HospitalStay,
+    HospitalStayStatus,
     MedicalRecord,
     Pet,
     Prescription,
     PrescriptionKind,
     ProcedureStatus,
     Service,
-    TreatmentPlace,
     TreatmentPlan,
     TreatmentPlanStatus,
     TreatmentProcedure,
     User,
     UserRole,
 )
+from app.models.treatment import OWNER_MARKS, VET_MARKS
 from app.services import pets as pet_access
 from app.services import scheduling
 from app.services.common import paginate
@@ -61,11 +63,11 @@ MISSED_AFTER = timedelta(hours=24)
 
 
 def _unmarked():
-    """Процедура без відмітки: «вдома» — після кінця її дня, «у клініці» — понад добу."""
+    """Процедура без відмітки: «вдома» — після кінця її дня, «у стаціонарі» й щеплення — понад добу."""
     now = scheduling.now()
     today = datetime.combine(scheduling.local_day(now), time(), tzinfo=scheduling.clinic_tz())
     return (TreatmentProcedure.status == ProcedureStatus.PLANNED) & case(
-        (TreatmentProcedure.place == TreatmentPlace.HOME, TreatmentProcedure.scheduled_at < today),
+        (OWNER_MARKS, TreatmentProcedure.scheduled_at < today),
         else_=TreatmentProcedure.scheduled_at < now - MISSED_AFTER,
     )
 
@@ -89,15 +91,25 @@ def acknowledge_cancelled(db: Session, actor: User, appointment_id: int) -> None
     db.flush()
 
 
+def _overdue_stays(actor: User):
+    """Стаціонар цього лікаря (автора плану), у якого минула орієнтовна виписка, а тварину не виписано."""
+    return (
+        HospitalStay.vet_id == actor.id,
+        HospitalStay.status == HospitalStayStatus.ACTIVE,
+        HospitalStay.planned_discharge_at < scheduling.now(),
+    )
+
+
 def attention(db: Session, actor: User) -> dict:
     """Що потребує уваги лікаря: лічильники для вкладки «Розклад» і дзвіночка.
 
     - незакриті прийоми: його SCHEDULED, що вже закінчились (статус автоматично не змінюється);
     - пацієнти, яким потрібен план: його пацієнти з його ж записом «потрібен план» без плану
       (записи інших лікарів сюди не потрапляють: план створює лише автор запису);
-    - пропущені процедури «у клініці»: у активних планах його пацієнтів — SKIPPED або не відмічені вчасно
+    - пропущені процедури «у стаціонарі»: у активних планах його пацієнтів — SKIPPED або не відмічені вчасно
       (`_unmarked`); домашні відмічає власник, про них йому нагадує правило призначення (`unmarked_alerts`);
-    - прийоми, скасовані через деактивацію акаунта власника, поки лікар їх не переглянув (`_cancelled`).
+    - прийоми, скасовані через деактивацію акаунта власника, поки лікар їх не переглянув (`_cancelled`);
+    - стаціонар із минулою орієнтовною випискою, де тварину ще не виписано (`_overdue_stays`).
     """
     now = scheduling.now()
     unclosed = db.scalar(
@@ -115,7 +127,8 @@ def attention(db: Session, actor: User) -> dict:
         .where(
             TreatmentPlan.pet_id.in_(pet_access.patient_ids(actor)),
             TreatmentPlan.status == TreatmentPlanStatus.ACTIVE,
-            TreatmentProcedure.place == TreatmentPlace.CLINIC,
+            # відмічає лікар: «у стаціонарі» й щеплення
+            VET_MARKS,
             or_(
                 TreatmentProcedure.status == ProcedureStatus.SKIPPED,
                 _unmarked(),
@@ -123,12 +136,14 @@ def attention(db: Session, actor: User) -> dict:
         )
     )
     cancelled = db.scalar(select(func.count(Appointment.id)).where(*_cancelled(actor)))
+    overdue = db.scalar(select(func.count(HospitalStay.id)).where(*_overdue_stays(actor)))
     return {
         "unclosed_appointments": unclosed,
         "patients_need_plan": need_plan,
         "missed_procedures": missed,
         "cancelled_visits": cancelled,
-        "total": unclosed + need_plan + missed + cancelled,
+        "overdue_stays": overdue,
+        "total": unclosed + need_plan + missed + cancelled + overdue,
     }
 
 
@@ -170,7 +185,8 @@ def attention_items(db: Session, actor: User) -> dict:
         .where(
             Pet.id.in_(patient_ids),
             TreatmentPlan.status == TreatmentPlanStatus.ACTIVE,
-            TreatmentProcedure.place == TreatmentPlace.CLINIC,
+            # відмічає лікар: «у стаціонарі» й щеплення
+            VET_MARKS,
             or_(
                 TreatmentProcedure.status == ProcedureStatus.SKIPPED,
                 _unmarked(),
@@ -186,7 +202,11 @@ def attention_items(db: Session, actor: User) -> dict:
         .where(*_cancelled(actor))
         .order_by(Appointment.starts_at)
     ).all()
+    overdue = db.scalars(
+        select(HospitalStay).where(*_overdue_stays(actor)).order_by(HospitalStay.planned_discharge_at)
+    ).all()
     return {
+        "overdue_stays": overdue,
         "cancelled": [
             {"appointment_id": a, "pet_id": p, "pet_name": n, "service": s, "starts_at": t}
             for a, p, n, s, t in cancelled
@@ -331,6 +351,14 @@ def list_patients(
         .order_by(Appointment.pet_id, Appointment.starts_at.desc())
     )
     no_show = {pet_id for pet_id, state in latest if state == AppointmentStatus.NO_SHOW}
+    # «У стаціонарі з …»
+    hospital = dict(
+        db.execute(
+            select(HospitalStay.pet_id, HospitalStay.admitted_at).where(
+                HospitalStay.pet_id.in_(ids), HospitalStay.status == HospitalStayStatus.ACTIVE
+            )
+        ).all()
+    )
     ranks = dict(db.execute(select(Pet.id, rank).where(Pet.id.in_(ids))).all())
     treated = set(db.scalars(select(Pet.id).where(Pet.id.in_(ids), _on_treatment())))
     due = set(db.scalars(select(Pet.id).where(Pet.id.in_(ids), _vaccination_soon())))
@@ -347,6 +375,7 @@ def list_patients(
                 "on_treatment": pet.id in treated,
                 "vaccination_soon": pet.id in due,
                 "last_no_show": pet.id in no_show,
+                "hospital_since": hospital.get(pet.id),
                 "status": STATUS_ORDER[ranks[pet.id]],
             }
             for pet in pets

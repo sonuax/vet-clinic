@@ -12,6 +12,9 @@ import now_ from '../../assets/slot-now.svg'
 import * as remindersApi from '../../api/reminders'
 import { SidePanel } from '../../components/SidePanel'
 import { notifyAttentionChanged, useAttentionItems } from '../../components/useAttention'
+import { daysText, stayMoment } from '../../components/hospital'
+import { HospitalMarks, layoutMarks, MARK_HEIGHT } from '../../components/vet/HospitalMarks'
+import { DischargeDialog } from '../../components/vet/HospitalStay'
 import { NoPlanButton } from '../../components/vet/NoPlanButton'
 import { CancelByClinic } from '../../components/schedule/CancelByClinic'
 import { MyAbsence } from '../../components/vet/MyAbsence'
@@ -30,6 +33,8 @@ interface Data {
   pets: api.Pet[]
   services: api.Service[]
   appointments: api.Appointment[]
+  /** тварини зараз у стаціонарі (пацієнти лікаря) */
+  stays: api.HospitalStay[]
   procedures: api.Procedure[]
 }
 
@@ -117,12 +122,34 @@ export default function VetDashboard() {
   const [absence, setAbsence] = useState(false)
   const [cancelling, setCancelling] = useState<number | null>(null)
   const [finishing, setFinishing] = useState<api.Appointment | null>(null)
+  const [discharging, setDischarging] = useState<api.HospitalStay | null>(null)
+  // стаціонари з минулою орієнтовною випискою
+  const overdue = attention.overdue_stays
+  // процедури «у стаціонарі» пацієнтів на обраний день: окрема доріжка шкали, слотів не займають
+  const [marks, setMarks] = useState<api.Procedure[]>([])
 
   const load = useCallback(() => {
-    Promise.all([api.fetchPets(), api.fetchServices(), api.fetchAppointments(), api.fetchProcedures(dayKey(new Date()))])
-      .then(([pets, services, appointments, procedures]) => setData({ pets, services, appointments, procedures }))
+    Promise.all([
+      api.fetchPets(),
+      api.fetchServices(),
+      api.fetchAppointments(),
+      api.fetchProcedures(dayKey(new Date())),
+      api.fetchHospitalStays().then((page) => page.items).catch(() => []),
+    ])
+      .then(([pets, services, appointments, procedures, stays]) => setData({ pets, services, appointments, procedures, stays }))
       .catch((err) => setError(err.message))
   }, [])
+
+  useEffect(() => {
+    let cancelled = false
+    api
+      .fetchProcedures(day)
+      .then((list) => !cancelled && setMarks(list.filter(api.inHospital)))
+      .catch(() => !cancelled && setMarks([]))
+    return () => {
+      cancelled = true
+    }
+  }, [day])
 
   useEffect(() => {
     load()
@@ -146,9 +173,11 @@ export default function VetDashboard() {
   const serviceOf = (item: api.Appointment) => data.services.find((service) => service.id === item.service_id)?.name ?? 'Прийом'
   const pet = active && petOf(active)
   const days = Array.from({ length: 6 }, (_, index) => addDays(monday(day), index))
-  const open = Math.min(9, ...shown.map((item) => Math.floor(minutes(new Date(item.starts_at)) / 60)))
-  const close = Math.max(18, ...shown.map((item) => Math.ceil(minutes(new Date(item.ends_at)) / 60)))
+  const markTimes = marks.map((item) => minutes(new Date(item.scheduled_at)))
+  const open = Math.min(9, ...shown.map((item) => Math.floor(minutes(new Date(item.starts_at)) / 60)), ...markTimes.map((value) => Math.floor(value / 60)))
+  const close = Math.max(18, ...shown.map((item) => Math.ceil(minutes(new Date(item.ends_at)) / 60)), ...markTimes.map((value) => Math.ceil((value + 1) / 60)))
   const hours = Array.from({ length: close - open + 1 }, (_, index) => open + index)
+  const markTop = (at: Date) => (minutes(at) - open * 60) * SCALE
   const procedures = data.procedures.filter((item) => item.status === 'PLANNED').length
   // прийом, що закінчився, але лишився SCHEDULED: статус автоматично не змінюється
   const unclosed = mine.filter((item) => item.status === 'SCHEDULED' && new Date(item.ends_at) < now).sort((a, b) => a.starts_at.localeCompare(b.starts_at))
@@ -203,10 +232,25 @@ export default function VetDashboard() {
             <button className="btn btn-secondary a-small" onClick={() => setAbsence(true)}>Моя відсутність</button>
           </div>
         </div>
-        {unclosed.length + needPlan.length + unmarked.length > 0 && (
+        {unclosed.length + needPlan.length + unmarked.length + overdue.length > 0 && (
           <section className="needs-action" aria-label="Потребують дій">
-            <h2>Потребують дій <span className="needs-count">{unclosed.length + needPlan.length + unmarked.length}</span></h2>
+            <h2>Потребують дій <span className="needs-count">{unclosed.length + needPlan.length + unmarked.length + overdue.length}</span></h2>
             <ul>
+              {overdue.map((stay) => (
+                <li key={`stay-${stay.id}`} className="needs-row">
+                  <img src={planIcon} alt="" />
+                  <span className="needs-text small">
+                    <strong>{stay.pet_name}</strong>
+                    <span className="muted">
+                      час виписки минув ({stayMoment(stay.planned_discharge_at)}) · у стаціонарі {daysText(stay.current_days)}
+                    </span>
+                  </span>
+                  <span className="needs-actions">
+                    <Link className="text-button small" to={`/vet/plans/${stay.plan_id}`}>Відкрити план</Link>
+                    <button className="btn btn-primary a-small" onClick={() => setDischarging(stay)}>Виписати</button>
+                  </span>
+                </li>
+              ))}
               {unclosed.map((item) => (
                 <li key={item.id} className="needs-row">
                   <Icon svg={clockIcon} className="needs-clock" />
@@ -257,6 +301,21 @@ export default function VetDashboard() {
             </ul>
           </section>
         )}
+        {data.stays.length > 0 && (
+          <section className="hospital-now" aria-label="У стаціонарі">
+            <h2 className="small">У стаціонарі <span className="needs-count">{data.stays.length}</span></h2>
+            <ul>
+              {data.stays.map((stay) => (
+                <li key={stay.id}>
+                  <Link className="hospital-chip small" to={`/vet/plans/${stay.plan_id}`}>
+                    <strong>{stay.pet_name}</strong>
+                    <span className="muted">з {stayMoment(stay.admitted_at)} · виписка {stayMoment(stay.planned_discharge_at)}</span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
         <p className="kinds small muted">
           <span>{shown.length} {plural(shown.length, 'прийом', 'прийоми', 'прийомів')}</span>
           <span className="kind exam">огляд</span>
@@ -264,7 +323,18 @@ export default function VetDashboard() {
           <span className="kind vaccine">вакцинація</span>
         </p>
         {shown.length === 0 && <p className="muted">{isSunday(day) ? 'Вихідний.' : 'На цей день записів немає.'}</p>}
-        <div className="timeline" style={{ height: (close - open) * 60 * SCALE + 18 }}>
+        <div
+          className={`timeline${marks.length ? ' has-stays' : ''}`}
+          style={{ height: Math.max((close - open) * 60 * SCALE + 18, ...layoutMarks(marks, markTop).map(({ top }) => top + MARK_HEIGHT)) }}
+        >
+          {marks.length > 0 && (
+            <HospitalMarks
+              procedures={marks}
+              petName={(id) => data.pets.find((item) => item.id === id)?.name}
+              top={markTop}
+              onChange={(changed) => setMarks((list) => list.map((item) => (item.id === changed.id ? changed : item)))}
+            />
+          )}
           {hours.map((hour) => (
             <div key={hour} className="hour small muted" style={{ top: (hour - open) * 60 * SCALE }}>
               {String(hour).padStart(2, '0')}:00
@@ -284,6 +354,7 @@ export default function VetDashboard() {
                     <span className="event-time">{timeLabel(start)}</span>
                     <strong>{petOf(item)?.name}</strong>
                     <span className="event-text muted">{serviceOf(item)} · {petOf(item)?.owner.full_name}</span>
+                    {data.stays.some((stay) => stay.pet_id === item.pet_id) && <span className="status-tag st-SCHEDULED event-stay">У стаціонарі</span>}
                     {status(item)}
                   </button>
                 </li>
@@ -388,6 +459,16 @@ export default function VetDashboard() {
         )}
       </SidePanel>
       {absence && <MyAbsence onClose={() => setAbsence(false)} onChanged={load} />}
+      {discharging && (
+        <DischargeDialog
+          stay={discharging}
+          onClose={() => setDischarging(null)}
+          onDone={() => {
+            notifyAttentionChanged()
+            load()
+          }}
+        />
+      )}
       {finishing && petOf(finishing) && (
         <RecordForm
           pet={petOf(finishing)!}

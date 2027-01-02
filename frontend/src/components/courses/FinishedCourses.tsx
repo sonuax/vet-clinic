@@ -4,6 +4,7 @@ import type { Procedure, TreatmentPlan } from '../../api/clinic'
 import rowChevron from '../../assets/row-chevron.svg'
 import { courseProgress, dayKey, fromKey, longDate } from '../../pages/owner/schedule'
 import { CourseWeek } from './CourseWeek'
+import { stayLine } from '../owner/HospitalNote'
 
 type Mark = 'DONE' | 'SKIPPED' | 'PLANNED'
 
@@ -66,6 +67,7 @@ export function FinishedCourses({ plans, procedures, vetName, openLatest, saving
                     {vetName(plan.vet_id)} · {start === end ? longDate(fromKey(start)) : `${longDate(fromKey(start))} — ${longDate(fromKey(end))}`} · виконано {done} з {counted.length}
                   </span>
                   {plan.close_reason && <span className="muted">Завершено достроково: {plan.close_reason}</span>}
+                  {stayLine(plan.hospital_stay) && <span className="muted">{stayLine(plan.hospital_stay)}</span>}
                 </span>
                 <img src={rowChevron} alt="" />
               </button>

@@ -209,6 +209,36 @@ def test_admin_edits_and_deactivates(client, world, db):
     assert client.delete(f"{URL}/{drug_id}", headers=headers).status_code == 405
 
 
+# --- перевірка складу адміністратором ---
+
+
+def test_seed_drugs_are_verified(db):
+    assert db.scalars(select(Drug)).all() and all(drug.verified for drug in db.scalars(select(Drug)))
+
+
+def test_vet_drug_needs_review_admin_drug_is_verified(client, world):
+    by_vet = client.post(URL, json=BODY, headers=world.auth["vet"]).json()
+    assert by_vet["verified"] is False
+    by_admin = client.post(URL, json=BODY | {"name": "Тестовий препарат А"}, headers=world.auth["admin"]).json()
+    assert by_admin["verified"] is True
+    # лікар не може сам позначити препарат перевіреним: поле verified у створенні не приймається
+    forced = client.post(URL, json=BODY | {"name": "Тестовий препарат Б", "verified": True}, headers=world.auth["vet"])
+    assert forced.status_code == 422
+
+
+def test_admin_confirms_vet_drug(client, world):
+    drug_id = client.post(URL, json=BODY, headers=world.auth["vet"]).json()["id"]
+    # лікар не підтверджує й не змінює (ні свій, ні підтверджений)
+    assert client.patch(f"{URL}/{drug_id}", json={"verified": True}, headers=world.auth["vet"]).status_code == 403
+    assert client.patch(f"{URL}/{drug_id}", json={"excipients": "вода"}, headers=world.auth["vet"]).status_code == 403
+    confirmed = client.patch(f"{URL}/{drug_id}", json={"verified": True}, headers=world.auth["admin"])
+    assert confirmed.status_code == 200 and confirmed.json()["verified"] is True
+    assert client.patch(f"{URL}/{drug_id}", json={"excipients": "вода"}, headers=world.auth["vet"]).status_code == 403
+    # у пошуку лікаря видно, що склад перевірено
+    found = client.get(f"{URL}?query=Фуросемід", headers=world.auth["vet"]).json()
+    assert [item["verified"] for item in found] == [True]
+
+
 # --- призначення і preview плану ---
 
 

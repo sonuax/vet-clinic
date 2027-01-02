@@ -4,6 +4,8 @@ import * as api from '../../api/clinic'
 import crumb from '../../assets/crumb.svg'
 import alert from '../../assets/health-alert.svg'
 import { notifyAttentionChanged } from '../../components/useAttention'
+import { HospitalPanel } from '../../components/vet/HospitalStay'
+import { useAuth } from '../../context/AuthContext'
 import { PlaceSettings } from '../../components/vet/PlaceSettings'
 import { ProcedureList } from '../../components/vet/ProcedureList'
 import '../../styles/owner.css'
@@ -26,6 +28,7 @@ export default function PlanPage() {
   const [busy, setBusy] = useState(false)
   const [actionError, setActionError] = useState('')
   const navigate = useNavigate()
+  const userId = useAuth().user?.id
 
   useEffect(() => {
     let cancelled = false
@@ -102,7 +105,7 @@ export default function PlanPage() {
             ? `План завершено достроково, причина: ${plan.close_reason}. Невідмічені процедури та їхні нагадування скасовано.`
             : plan.status === 'COMPLETED'
               ? 'Усі процедури відмічено, план завершено. Якщо скасувати відмітку, він знову стане активним.'
-              : 'Майбутні дні відмічати не можна. Процедури вдома відмічає власник, у клініці — лікар.'}
+              : 'Майбутні дні відмічати не можна. Процедури вдома відмічає власник, у стаціонарі — лікар.'}
       </p>
       {(removable || plan.status === 'ACTIVE') && (
         <div className="plan-close">
@@ -146,6 +149,16 @@ export default function PlanPage() {
           )}
           {actionError && <p className="small error" role="alert">{actionError}</p>}
         </div>
+      )}
+      {plan.hospital_stay && (
+        <HospitalPanel
+          stay={plan.hospital_stay}
+          author={plan.vet_id === userId}
+          onChanged={() => {
+            notifyAttentionChanged()
+            refresh().catch((err) => setActionError(err.message))
+          }}
+        />
       )}
       <PlaceSettings
         plan={plan}

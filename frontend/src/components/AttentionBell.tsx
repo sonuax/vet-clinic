@@ -4,11 +4,13 @@ import { acknowledgeCancelled } from '../api/clinic'
 import bell from '../assets/tab-bell.svg?raw'
 import { dayKey, shortDate, timeLabel } from '../pages/owner/schedule'
 import { notifyAttentionChanged, useAttention, useAttentionItems } from './useAttention'
+import { stayMoment } from './hospital'
 import { NoPlanButton } from './vet/NoPlanButton'
 import { Icon } from './Icon'
 
 /**
- * Дзвіночок лікаря: рахує незакриті прийоми, пацієнтів без плану, пропущені процедури й прийоми, скасовані через деактивацію акаунта;
+ * Дзвіночок лікаря: рахує незакриті прийоми, пацієнтів без плану, пропущені процедури, стаціонари з минулою випискою
+ * й прийоми, скасовані через деактивацію акаунта;
  * по кліку відкриває список цих справ, кожна справа веде туди, де її можна зробити.
  */
 export function AttentionBell() {
@@ -31,7 +33,7 @@ export function AttentionBell() {
 
   const label = attention.total ? `Потребують дій: ${attention.total}` : 'Усе закрито'
   const close = () => setOpen(false)
-  const empty = !items.unclosed.length && !items.need_plan.length && !items.missed.length && !items.cancelled.length
+  const empty = !items.unclosed.length && !items.need_plan.length && !items.missed.length && !items.cancelled.length && !items.overdue_stays.length
 
   return (
     <div className="bell-box" ref={box}>
@@ -82,6 +84,21 @@ export function AttentionBell() {
                     </li>
                   )
                 })}
+              </ul>
+            </section>
+          )}
+          {items.overdue_stays.length > 0 && (
+            <section>
+              <h3 className="small">Час виписки минув</h3>
+              <ul>
+                {items.overdue_stays.map((stay) => (
+                  <li key={stay.id}>
+                    <Link to={`/vet/plans/${stay.plan_id}`} onClick={close}>
+                      <strong>{stay.pet_name}</strong>
+                      <span className="small muted">Орієнтовна виписка — {stayMoment(stay.planned_discharge_at)} · Виписати</span>
+                    </Link>
+                  </li>
+                ))}
               </ul>
             </section>
           )}

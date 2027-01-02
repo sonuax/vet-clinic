@@ -16,6 +16,7 @@ from app.models import (
     MissedPolicy,
     Pet,
     Prescription,
+    PrescriptionKind,
     ProcedureStatus,
     TreatmentPlan,
     TreatmentPlace,
@@ -248,8 +249,14 @@ def allergy_warnings(pet: Pet, name: str) -> list[str]:
     ]
 
 
-def preview(db: Session, actor: User, pet_id: int, prescriptions: list) -> dict:
-    """Графік без збереження: процедури, конфлікти та попередження."""
+def preview(db: Session, actor: User, pet_id: int, prescriptions: list, hospital_input=None) -> dict:
+    """Графік без збереження: процедури, конфлікти та попередження.
+
+    Якщо є призначення «у стаціонарі» — ще й стаціонар: дати (з форми або типові), доби й вартість;
+    попередження про процедури «вдома» в період стаціонару.
+    """
+    from app.services import hospital
+
     pet = pets.get_pet(db, actor, pet_id)
     items: list[Item] = []
     warnings: list[str] = []
@@ -267,11 +274,32 @@ def preview(db: Session, actor: User, pet_id: int, prescriptions: list) -> dict:
         items += built
         warnings += notes
     items.sort(key=lambda item: item.scheduled_at)
+    stay = None
+    # вакцинація (місце None) не входить у стаціонар і не дає попереджень про його період
+    def place(item):
+        prescription = prescriptions[item.prescription_index]
+        return None if prescription.kind == PrescriptionKind.VACCINATION else prescription.place
+
+    placed = [(item.name, item.scheduled_at, place(item)) for item in items]
+    clinic = [at for _, at, place in placed if place == TreatmentPlace.CLINIC]
+    if clinic:
+        admitted_at, discharge_at = (
+            (hospital_input.admitted_at, hospital_input.planned_discharge_at) if hospital_input else hospital.defaults(clinic)
+        )
+        stay = hospital.estimate(db, admitted_at, discharge_at)
+        warnings += hospital.period_warnings(placed, admitted_at, discharge_at)
+        current = hospital.active_stay(db, pet_id)
+        if current is not None:
+            warnings.append(
+                f"Тварина вже в стаціонарі за планом «{current.plan.title}»: такий план не збережеться, "
+                "поки її не виписано"
+            )
     return {
         "procedures": items,
         "conflicts": find_conflicts(items, _planned_for_pet(db, pet_id)),
         "warnings": list(dict.fromkeys(warnings)),
         "drugs": linked,
+        "hospital": stay,
     }
 
 
@@ -563,7 +591,7 @@ def mark(
     """DONE, SKIPPED або PLANNED (скасувати відмітку).
 
     «Вдома» відмічає й виправляє лише власник тварини (до 23:59 наступного дня після `scheduled_at`),
-    «у клініці» — лише лікар, у якого тварина пацієнт. Процедуру пізнішого дня відмітити не можна нікому.
+    «у стаціонарі» — лише лікар, у якого тварина пацієнт. Процедуру пізнішого дня відмітити не можна нікому.
     Відмітка останньої процедури завершує план, скасована відмітка знову робить його активним.
     """
     procedure = db.scalar(
@@ -574,11 +602,13 @@ def mark(
         raise NotFoundError("Процедуру не знайдено")
     if actor.role == UserRole.ADMIN:
         raise ForbiddenError("Адміністратор лише переглядає процедури")
-    if procedure.place == TreatmentPlace.HOME:
+    if procedure.owner_marks:
         if actor.role != UserRole.OWNER:
             raise ForbiddenError("Процедуру, що виконується вдома, відмічає лише власник")
     elif actor.role != UserRole.VET:
-        raise ForbiddenError("Процедуру, що виконується в клініці, відмічає лише лікар")
+        raise ForbiddenError(
+            "Щеплення відмічає лише лікар" if procedure.is_vaccination else "Процедуру «у стаціонарі» відмічає лише лікар"
+        )
     if procedure.plan.status == TreatmentPlanStatus.CANCELLED:
         raise ConflictError("План лікування скасовано")
     if procedure.plan.close_reason is not None:

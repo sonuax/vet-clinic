@@ -4,6 +4,7 @@ from pydantic import BaseModel
 
 from app.services.patients import PatientStatus
 from app.schemas.common import ORMModel, Page
+from app.schemas.hospital import HospitalStayDetails
 from app.schemas.pet import PetRead
 
 
@@ -19,6 +20,8 @@ class Patient(BaseModel):
     vaccination_soon: bool
     # останній минулий прийом — неявка
     last_no_show: bool
+    # тварина зараз у стаціонарі: з якого часу (госпіталізація), інакше null
+    hospital_since: datetime | None
     # обчислюється при кожному запиті, не зберігається
     status: PatientStatus
 
@@ -62,6 +65,8 @@ class AttentionItems(BaseModel):
     missed: list[MissedItem]
     # скасовані через деактивацію акаунта власника
     cancelled: list[UnclosedItem]
+    # стаціонар лікаря з минулою орієнтовною випискою (тварину не виписано): кнопка «Виписати»
+    overdue_stays: list[HospitalStayDetails]
 
 
 class Attention(BaseModel):
@@ -71,4 +76,5 @@ class Attention(BaseModel):
     patients_need_plan: int
     missed_procedures: int
     cancelled_visits: int
+    overdue_stays: int
     total: int

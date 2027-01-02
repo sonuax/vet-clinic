@@ -12,6 +12,8 @@ export interface Totals {
   no_show: number
   cancelled: number
   revenue: string
+  /** дохід стаціонару (виписані за датою виписки); уже входить у revenue */
+  hospital_revenue: string
   no_show_rate: number | null
 }
 
@@ -31,6 +33,8 @@ export interface ServiceRow {
   appointments: number
   revenue: string
   share: number
+  /** рядок «Стаціонар (доба)»: кількість діб; у звичайних послуг — немає */
+  days?: number | null
 }
 
 export interface Summary {
@@ -73,6 +77,8 @@ export interface Dashboard {
   services: ServiceRow[]
   vets: VetRow[]
   recent: AdminAppointment[]
+  /** тварин зараз у стаціонарі */
+  hospital_now: number
 }
 
 export interface AppointmentFilters {
@@ -134,7 +140,8 @@ export const anonymize = (id: number, email: string) => request<User>(`/deletion
 
 /** Довідник препаратів повністю, з деактивованими */
 export const fetchAllDrugs = () => request<Drug[]>('/drugs?include_inactive=true')
-export const updateDrug = (id: number, data: Partial<DrugInput> & { is_active?: boolean }) =>
+export const createDrug = (data: DrugInput) => request<Drug>('/drugs', json('POST', data))
+export const updateDrug = (id: number, data: Partial<DrugInput> & { is_active?: boolean; verified?: boolean }) =>
   request<Drug>(`/drugs/${id}`, json('PATCH', data))
 
 /** Усі шаблони, з деактивованими (лише адміністратор) */

@@ -7,6 +7,7 @@ import '../../styles/admin.css'
 import '../../styles/report.css'
 import { fromKey, fullDate, number, plural, price, timeLabel } from '../owner/schedule'
 import { change, daysIn, documentTitle, loadReport, parseSource, periodName, type Report } from './reportData'
+import { daysText } from '../../components/hospital'
 
 const NO_DATA = 'Немає даних'
 
@@ -123,7 +124,7 @@ export default function ReportPrintPage() {
           value={report.newPatients === null ? '—' : String(report.newPatients)}
           hint={report.newPatients === null ? 'рахуються лише за тиждень, місяць чи рік' : 'тварини, додані за період'}
         />
-        <Card label="Дохід" value={price(totals.revenue)} note={notes.revenue} hint="лише завершені" />
+        <Card label="Дохід" value={price(totals.revenue)} note={notes.revenue} hint={Number(totals.hospital_revenue) > 0 ? `завершені прийоми й стаціонар (${price(totals.hospital_revenue)})` : "лише завершені"} />
         <Card
           label="Частка неявок"
           value={percent(totals.no_show_rate)}
@@ -211,8 +212,8 @@ export default function ReportPrintPage() {
               summary.services.map((service) => (
                 <tr key={service.service_id ?? 'none'}>
                   <td>{service.name}</td>
-                  <td>{service.appointments}</td>
-                  <td>{percent(service.share)}</td>
+                  <td>{service.days != null ? daysText(service.days) : service.appointments}</td>
+                  <td>{service.days != null ? '—' : percent(service.share)}</td>
                   <td>{number(service.revenue)}</td>
                 </tr>
               ))

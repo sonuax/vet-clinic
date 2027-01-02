@@ -7,6 +7,7 @@ from pydantic import AwareDatetime, Field, model_validator
 from app.models import MissedPolicy, PrescriptionKind, TreatmentPlace, TreatmentPlanStatus
 from app.schemas.common import Id, InputModel, ORMModel, PatchModel, Str100, Str255, Text
 from app.schemas.drug import DrugBrief
+from app.schemas.hospital import HospitalInput, HospitalStayDetails
 
 IntervalHours = Annotated[int, Field(gt=0, le=8760)]
 DurationDays = Annotated[int, Field(gt=0, le=3650)]
@@ -34,11 +35,10 @@ class PrescriptionCreate(InputModel):
 
     @model_validator(mode="after")
     def default_place(self):
-        """Препарат — вдома, процедура й вакцинація — у клініці."""
-        if self.place is None:
-            self.place = (
-                TreatmentPlace.HOME if self.kind == PrescriptionKind.MEDICATION else TreatmentPlace.CLINIC
-            )
+        """За замовчуванням — вдома для будь-якого типу. Вакцинація «у стаціонарі» не буває: місце для неї
+        не обирається (щеплення робить і відмічає лікар), тож CLINIC, наприклад зі старого шаблону, стає HOME."""
+        if self.place is None or self.kind == PrescriptionKind.VACCINATION:
+            self.place = TreatmentPlace.HOME
         return self
 
 
@@ -102,6 +102,8 @@ class TreatmentPlanCreate(InputModel):
     end_date: date | None = None
     prescriptions: list[PrescriptionCreate] = Field(default_factory=list, max_length=50)
     composition_checked: CompositionChecked = False
+    # дати стаціонару, якщо є призначення «у стаціонарі»; без них — типові (services/hospital.defaults)
+    hospital: HospitalInput | None = None
 
 
 class TreatmentPlanUpdate(PatchModel):
@@ -129,3 +131,5 @@ class TreatmentPlanRead(ORMModel):
     # не порожня лише в плану, завершеного лікарем достроково
     close_reason: str | None
     prescriptions: list[PrescriptionRead]
+    # стаціонар за призначеннями «у стаціонарі» (власник бачить його лише тут)
+    hospital_stay: HospitalStayDetails | None

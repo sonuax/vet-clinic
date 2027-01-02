@@ -49,6 +49,8 @@ DEMO_SERVICES = [
     ("УЗД", "900.00", 40, False, RecordType.PROCEDURE),
     ("Чистка зубів", "1800.00", 60, False, RecordType.PROCEDURE),
     ("Обробка від паразитів", "400.00", 20, False, RecordType.PROCEDURE),
+    # ціна доби в стаціонарі; тривалість не використовується (як прийом не записується)
+    ("Стаціонар (доба)", "450.00", 1440, False, RecordType.HOSPITAL),
 ]
 
 # демо-послуги з попередніх версій: не видаляємо (на них є прийоми), а деактивуємо
@@ -136,6 +138,8 @@ def seed_services(db: Session) -> int:
         )
         for name, price, minutes, required, record_type in DEMO_SERVICES
         if name not in existing
+        # стаціонар у клініці один (міграція 0019 уже могла створити його з іншою назвою)
+        and not (record_type == RecordType.HOSPITAL and any(s.record_type == RecordType.HOSPITAL for s in existing.values()))
     ]
     db.add_all(new)
     return len(new)
@@ -174,7 +178,7 @@ def seed_pets(db: Session) -> int:
 
 def _past_visit(db: Session, pet_id: int, vet_id: int, at: datetime) -> Appointment:
     """Завершений прийом у минулому, до якого прив'язується запис."""
-    service = db.scalar(select(Service).where(Service.is_active).order_by(Service.id))
+    service = db.scalar(select(Service).where(Service.is_active, Service.record_type != RecordType.HOSPITAL).order_by(Service.id))
     visit = Appointment(
         pet_id=pet_id,
         vet_id=vet_id,
@@ -268,7 +272,7 @@ def seed_drugs(db: Session) -> int:
     existing = {_key(name) for name in db.scalars(select(Drug.name))}
     new = [
         Drug(name=name, active_substance=substance, excipients=excipients,
-             allergen_groups=list(groups), created_by_id=admin.id)
+             allergen_groups=list(groups), created_by_id=admin.id, verified=True)
         for name, substance, excipients, groups in DEMO_DRUGS
         if _key(name) not in existing
     ]

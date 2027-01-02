@@ -18,6 +18,7 @@ const PROBIOTIC: Drug = {
   allergen_groups: ['CEREALS', 'DAIRY'],
   instruction_url: 'https://example.com/probio',
   is_active: true,
+  verified: true,
   created_by_id: 1,
   created_by_name: 'Ірина Бондар',
   created_at: '2026-12-01T10:00:00Z',
@@ -54,6 +55,7 @@ test('вибір з довідника показує «Склад» і черв
   expect((input() as HTMLInputElement).value).toBe(PROBIOTIC.name)
   const card = screen.getByRole('group', { name: `Склад: ${PROBIOTIC.name}` })
   expect(card.textContent).toContain('Enterococcus faecium')
+  expect(card.textContent).not.toContain('не перевірено')
   expect(card.textContent).toContain('крохмаль (пшениця), молочна сироватка, декстроза')
   expect(card.textContent).toContain('злаки, молочні (лактоза)')
   expect(screen.getByRole('link', { name: /Інструкція/ }).getAttribute('href')).toBe('https://example.com/probio')
@@ -127,4 +129,14 @@ test('помилка довідника (дубль назви) показуєт
   fireEvent.change(screen.getByLabelText('Діюча речовина'), { target: { value: 'омепразол' } })
   fireEvent.keyDown(screen.getByLabelText('Діюча речовина'), { key: 'Enter' })
   expect(await screen.findByText('Препарат з такою назвою вже є в довіднику')).toBeTruthy()
+})
+
+test('непідтверджений препарат: біля складу плашка «склад не перевірено адміністратором»', async () => {
+  const added = { ...PROBIOTIC, id: 10, name: 'Фуросемід', verified: false, matches: [] }
+  vi.stubGlobal('fetch', vi.fn(() => reply([added])))
+  render(<Harness />)
+  fireEvent.change(input(), { target: { value: 'фуро' } })
+  fireEvent.mouseDown(await screen.findByRole('option', { name: /Фуросемід/ }))
+  const card = screen.getByRole('group', { name: 'Склад: Фуросемід' })
+  expect(card.querySelector('.status-tag')?.textContent).toBe('склад не перевірено адміністратором')
 })

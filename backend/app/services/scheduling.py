@@ -10,7 +10,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
-from app.models import CANCELLED_STATUSES, Appointment, ClinicClosure, Pet, Service, User, UserRole, VetAbsence
+from app.models import CANCELLED_STATUSES, Appointment, ClinicClosure, Pet, RecordType, Service, User, UserRole, VetAbsence
 from app.services.errors import ConflictError, InvalidDataError
 
 
@@ -88,6 +88,8 @@ def get_active_service(db: Session, service_id: int) -> Service:
     service = db.get(Service, service_id)
     if service is None or not service.is_active:
         raise InvalidDataError("service_id має вказувати на активну послугу")
+    if service.record_type == RecordType.HOSPITAL:
+        raise InvalidDataError("Стаціонар не записується як прийом: його призначає лікар у плані лікування")
     return service
 
 

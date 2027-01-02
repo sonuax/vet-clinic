@@ -6,6 +6,7 @@ import chevron from '../../assets/chevron.svg'
 import plus from '../../assets/plus.svg'
 import * as clinicApi from '../../api/clinic'
 import { DoseRow } from '../../components/owner/DoseRow'
+import { stayText } from '../../components/hospital'
 import { UnmarkedBanner } from '../../components/owner/UnmarkedBanner'
 import { PetSwitch } from '../../components/owner/PetSwitch'
 import { useGreeting } from '../../components/useGreeting'
@@ -46,17 +47,24 @@ function Home({ data }: { data: OwnerData }) {
     plan.prescriptions.map((item) => ({ item, plan, pet: petById.get(plan.pet_id)! })),
   )
 
-  const doses = procedures.filter((dose) => visible(dose.pet_id))
+  // процедури «у стаціонарі» виконує й відмічає лікар: власнику на головній їх не показуємо
+  const doses = procedures.filter((dose) => visible(dose.pet_id) && !clinicApi.inHospital(dose))
   const planned = doses.filter((dose) => dose.status === 'PLANNED')
   const next = planned.find((dose) => new Date(dose.scheduled_at) >= now)
   // прострочені теж ще треба виконати
   const remaining = planned.length
 
   const upcoming = prescriptions
+    .filter((entry) => !clinicApi.inHospital(entry.item))
     .map((entry) => ({ ...entry, date: new Date(entry.item.first_dose_at) }))
     .filter((entry) => dayKey(entry.date) > today)
     .sort((a, b) => a.date.getTime() - b.date.getTime())
     .slice(0, 3)
+
+  // замість процедур — один пункт на кожен активний стаціонар
+  const stays = plans.flatMap((plan) =>
+    plan.hospital_stay?.status === 'ACTIVE' ? [{ stay: plan.hospital_stay, pet: petById.get(plan.pet_id)! }] : [],
+  )
 
   const appointments = data.appointments.filter((item) => visible(item.pet_id)).slice(0, 3)
   const serviceName = (id: number | null) => data.services.find((s) => s.id === id)?.name ?? 'Прийом'
@@ -152,6 +160,18 @@ function Home({ data }: { data: OwnerData }) {
         <section className="appear" style={{ '--dot': 'var(--accent)' } as React.CSSProperties}>
           <h2 className="section-title">Не забудьте</h2>
           <ul className="rows">
+            {stays.map(({ stay, pet }) => (
+              <li key={`stay-${stay.id}`}>
+                <Link className="row tap" to={`/owner/pets/${pet.id}#hospital`}>
+                  <PetPhoto pet={pet} size={56} radius={16} />
+                  <span className="row-body">
+                    <strong>{pet.name}: стаціонар</strong>
+                    <span className="small soon">{stayText(stay)}</span>
+                  </span>
+                  <img className="chev" src={chevron} alt="" />
+                </Link>
+              </li>
+            ))}
             {upcoming.map(({ item, pet, date }) => (
               <li key={item.id} className="row">
                 <PetPhoto pet={pet} size={56} radius={16} />

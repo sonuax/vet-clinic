@@ -15,7 +15,7 @@ interface Props {
 const DONE = { DONE: 'виконано', SKIPPED: 'пропущено', PLANNED: 'заплановано', CANCELLED: 'скасовано' }
 
 /**
- * Процедури з відмітками. Лікар відмічає й виправляє лише «у клініці»; «вдома» відмічає власник,
+ * Процедури з відмітками. Лікар відмічає й виправляє лише «у стаціонарі»; «вдома» відмічає власник,
  * тому для них лише статус і «відмітка: Ім'я, час» без кнопок. Майбутні дні відмічати не можна.
  */
 export function ProcedureList({ procedures, onChange, readOnly: locked, caption }: Props) {
@@ -44,7 +44,7 @@ export function ProcedureList({ procedures, onChange, readOnly: locked, caption 
           const at = new Date(item.scheduled_at)
           const readOnly = locked || item.plan_closed
           // «вдома» без відмітки до кінця дня: власник не відмітив
-          const unmarked = item.place === 'HOME' && item.status === 'PLANNED' && dayKey(at) < today
+          const unmarked = api.ownerMarks(item) && item.status === 'PLANNED' && dayKey(at) < today
           return (
             <li key={item.id} className="procedure">
               <span className="procedure-time">
@@ -57,11 +57,11 @@ export function ProcedureList({ procedures, onChange, readOnly: locked, caption 
                   {[caption?.(item), item.dose_formula ?? item.dosage, item.rescheduled && 'перенесено з ночі', item.replaces_id && 'додано замість пропущеної'].filter(Boolean).join(' · ')}
                 </span>
                 <span className="small muted">
-                  {item.place === 'HOME' ? 'вдома' : 'у клініці'}
+                  {api.placeLabel(item)}
                   {markedBy(item) && ` · ${markedBy(item)}`}
                 </span>
               </span>
-              {!readOnly && item.place === 'CLINIC' && item.status === 'PLANNED' && dayKey(at) <= today ? (
+              {!readOnly && !api.ownerMarks(item) && item.status === 'PLANNED' && dayKey(at) <= today ? (
                 <span className="procedure-actions">
                   <button className="dose-done" disabled={saving === item.id} onClick={() => mark(item.id, 'DONE')}>Виконано</button>
                   <button className="text-button danger" disabled={saving === item.id} onClick={() => mark(item.id, 'SKIPPED')}>Пропущено</button>
@@ -69,8 +69,8 @@ export function ProcedureList({ procedures, onChange, readOnly: locked, caption 
               ) : (
                 <span className="procedure-actions">
                   <span className={item.status === 'SKIPPED' || unmarked ? 'status-tag missed' : 'status-tag'}>{unmarked ? 'не відмічено' : DONE[item.status]}</span>
-                  {/* лікар виправляє або скасовує лише свої відмітки «у клініці» */}
-                  {!readOnly && item.place === 'CLINIC' && item.status !== 'PLANNED' && (
+                  {/* лікар виправляє або скасовує лише свої відмітки «у стаціонарі» */}
+                  {!readOnly && !api.ownerMarks(item) && item.status !== 'PLANNED' && (
                     <>
                       <button className="text-button small" disabled={saving === item.id} onClick={() => mark(item.id, item.status === 'DONE' ? 'SKIPPED' : 'DONE')}>
                         {item.status === 'DONE' ? 'Позначити пропущеною' : 'Позначити виконаною'}
