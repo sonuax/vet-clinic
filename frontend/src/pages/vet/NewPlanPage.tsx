@@ -517,7 +517,7 @@ export default function NewPlanPage() {
             <section className="hospital-form" aria-labelledby="hospital-form-title">
               <h2 className="block-title" id="hospital-form-title">Стаціонар</h2>
               <p className="small muted">
-                У плані є призначення «у стаціонарі»: тварина перебуває в клініці, оплата за кожну розпочату добу. Власник отримає сповіщення про госпіталізацію.
+                У плані є призначення «у стаціонарі»: тварина перебуває в клініці, оплата за кожну ніч (щонайменше одна доба). Власник отримає сповіщення про госпіталізацію.
               </p>
               <div className="field-pair">
                 <label className="field">
